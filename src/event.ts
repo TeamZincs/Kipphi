@@ -19,7 +19,16 @@ export class EventNodeLike<T extends NodeType, VT extends EventValueESType = num
     next: [EventStartNode<VT>, null, ENOrTail<VT>][T] | null = null;
     /** 前一个事件节点 */
     previous: [null, EventStartNode<VT>, ENOrHead<VT>][T] | null = null;
-    parentSeq!: EventNodeSequence<VT>;
+    /**
+     * `declare` 而不是 `parentSeq!: …`：
+     *
+     * 带 `!` 断言又没有初始化器的字段，在 `useDefineForClassFields: true`（ES2022 默认）
+     * 下会被发射成自有属性，把子类（`EventEndNode`）原型上的 get/set 访问器**遮蔽**掉，
+     * 于是 end 节点的 `parentSeq` 恒为 undefined（事件面板"没选中事件"）。
+     *
+     * `declare` 只声明类型、不发射，访问器才能正常工作。
+     */
+    declare parentSeq: EventNodeSequence<VT>;
     constructor(type: T) {
         this.type = type;
     }
@@ -598,6 +607,9 @@ export class EventNodeSequence<VT extends EventValueESType = number> { // 泛型
         EventNode.connect(tail, seq.tail)
         seq.listLength = listLength;
         seq.initJump();
+        if (!tail.parentSeq) {
+            console.log("tail.parentSeq is falsy")
+        }
         if (type === EventType.speed) {
             const speedSeq = seq as unknown as SpeedENS;
             speedSeq.updateFloorPositionAfter(speedSeq.head.next!, chart.timeCalculator)
@@ -649,6 +661,8 @@ export class EventNodeSequence<VT extends EventValueESType = number> { // 泛型
         for (let index = 0; index < length; index++) {
             const event = data[index]!;
             const [start, end] = chart.createEventFromData<VT>(event, valueType, `${pos}.events[${index}]`);
+            start.parentSeq = seq;
+            end.parentSeq = seq;
 
             // 收集被截的模板缓动
             const evaluator = start.evaluator;
@@ -707,6 +721,9 @@ export class EventNodeSequence<VT extends EventValueESType = number> { // 泛型
         EventNode.connect(final, seq.tail)
         seq.listLength = listLength;
         seq.initJump();
+        if (!final.parentSeq) {
+            console.log("tail.parentSeq is falsy")
+        }
         if (type === EventType.speed) {
             const speedSeq = seq as unknown as SpeedENS;
             speedSeq.updateFloorPositionAfter(speedSeq.head.next!, chart.timeCalculator)
