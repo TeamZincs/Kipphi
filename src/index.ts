@@ -19,3 +19,17 @@ export * from "./version";
 export { default as Environment, KPAError } from "./env";
 export { RPEChartCompiler } from "./rpeChartCompiler";
 export { ExtraJsonCompiler } from "./extra"
+
+import { NoteType } from "./chartTypes";
+import { easingArray, easingFns, easingMap, rpeEasingArray } from "./easing";
+import { setExpressionEvaluatorContext, getExpressionEvaluatorContext } from "./expressionEvaluatorContext";
+import TC from "./time";
+setExpressionEvaluatorContext({
+    NoteType,
+    TC,
+    easingArray,
+    easingFns,
+    rpeEasingArray,
+    easingMap
+})
+export { getExpressionEvaluatorContext };

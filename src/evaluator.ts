@@ -14,6 +14,7 @@ import type { JudgeLine } from "./judgeline";
 import { Chart } from "./chart";
 import { EVENT_MACROS } from "./macro";
 import { type TimeCalculator } from "./bpm";
+import { ExpressionEvaluatorContext, getExpressionEvaluatorContext } from "./expressionEvaluatorContext";
 
 
 /// #declaration:global
@@ -314,10 +315,13 @@ export class MacroEvaluator<T extends EventValueESType> extends Evaluator<T> {
 }
 
 export class ExpressionEvaluator<T extends EventValueESType> extends Evaluator<T> {
-    readonly func: (t: number) => T;
+    readonly func: (t: number, node: NonLastStartNode<T>, ctx: ExpressionEvaluatorContext) => T;
     constructor(public readonly jsExpr: string) {
         super();
-        this.func = new Function("t", "return " + jsExpr) as (t: number) => T;
+        const ctx = getExpressionEvaluatorContext();
+        const s = "const { sin, cos, pow, PI, E } = Math;" +
+            `const { ${Object.keys(ctx).join(", ")} } = ctx; `;
+        this.func = new Function("t", "node", "ctx", s + "return (" + jsExpr + ")") as (t: number) => T;
     }
     override eval(startNode: NonLastStartNode<T>, beats: number): T;
     override eval(startNode: NonLastStartNode<T>, seconds: number, timeCalculator: TimeCalculator): T;
@@ -327,12 +331,12 @@ export class ExpressionEvaluator<T extends EventValueESType> extends Evaluator<T
             const endSecs = timeCalculator.toSeconds(TC.toBeats(startNode.next.time));
             const current = beatsOrSecs - startSecs;
             const timeDelta = endSecs - startSecs;
-            return this.func(current / timeDelta);
+            return this.func(current / timeDelta, startNode, getExpressionEvaluatorContext());
         } else {    
             const next = startNode.next;
             const timeDelta = TC.getDelta(next.time, startNode.time)
             const current = beatsOrSecs - TC.toBeats(startNode.time)
-            return this.func(current / timeDelta);
+            return this.func(current / timeDelta, startNode, getExpressionEvaluatorContext());
         }
     }
     override dumpFor(): ExpressionEvaluatorDataKPA2 {
