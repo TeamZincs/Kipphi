@@ -1,0 +1,28 @@
+{
+    // 只用来生成「给编辑器和消费方看」的类型声明：根目录产出单个 index.d.ts。
+    //
+    // `outFile` + `module: system` 是唯一能让 tsc 把整棵树吐成**一个**自包含文件的
+    // 组合（输出是 `declare module "time" { ... }` 这种模块块）。应用那边把这份
+    // 文本整段塞给 monaco 当额外类型库，所以必须是单文件、且不能有相对路径 import。
+    //
+    // 发布前重跑：`bun run types`（或 `tsc -p .`）
+    "compilerOptions": {
+        "lib": ["ES2021", "DOM"],
+        "target": "ES2020",
+        "module": "system",
+        "moduleResolution": "node",
+        "moduleDetection": "force",
+
+        "declaration": true,
+        "emitDeclarationOnly": true,
+        "outFile": "./index.d.ts",
+
+        "skipLibCheck": true,
+        "strict": true,
+        "strictPropertyInitialization": false,
+        "noUnusedLocals": false,
+        "noUnusedParameters": false
+    },
+    "include": ["src/index.ts"],
+    "exclude": ["node_modules", "packages", "dist", "docs"]
+}

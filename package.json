@@ -12,12 +12,15 @@
   "main": "./src/index.ts",
   "module": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./index.d.ts": "./index.d.ts"
   },
   "files": [
-    "src"
+    "src",
+    "index.d.ts"
   ],
   "scripts": {
+    "types": "node node_modules/typescript/bin/tsc -p .",
     "test": "bun test",
     "docs": "typedoc",
     "release": "py ignore/release.py"

@@ -1,0 +1,5233 @@
+declare module "chartTypes" {
+    /** 尽管JSON中有布尔值字面量，RPEJSON中没有使用它 */
+    export type Bool = 1 | 0;
+    /** 三元组，用带分数表示的时间 */
+    export type TimeT = [number, number, number];
+    export type RGB = [number, number, number];
+    export interface ChartDataRPE {
+        /** BPM列表 */
+        BPMList: BPMSegmentData[];
+        /** 元数据 */
+        META: MetaData;
+        /** 判定线组 */
+        judgeLineGroup: string[];
+        /** 判定线列表 */
+        judgeLineList: JudgeLineDataRPE[];
+        chartTime?: number;
+        kpaChartTime?: number;
+        multiLineString: string;
+        multiScale: number;
+    }
+    export interface BPMSegmentData {
+        bpm: number;
+        startTime: TimeT;
+    }
+    export interface MetaData {
+        /** RPE版本（int） */
+        RPEVersion: number;
+        /** 背景图片路径 */
+        background: string;
+        /** 画师名称 */
+        illustration: string;
+        /** 谱师名称 */
+        charter: string;
+        /** 曲师名称 */
+        composer: string;
+        /** 谱面ID，即Resources文件夹下的文件夹名称 */
+        id: string;
+        /** 谱面难度 */
+        level: string;
+        /** 谱面名称 */
+        name: string;
+        /** 谱面偏移（以毫秒计量） */
+        offset: number;
+        /** 音乐文件路径 */
+        song: string;
+        /** 音乐时长（1.6(存疑)新增） */
+        duration?: number;
+    }
+    export interface NoteDataRPE {
+        /** 音符是否在判定线上方 （2为下方） */
+        above: Bool | 2;
+        /** 音符不透明度 */
+        alpha: number;
+        /** 音符结束时间，无论是否为Hold都有该属性 */
+        endTime: TimeT;
+        /** 音符是否为假 */
+        isFake: Bool;
+        /** 音符在判定线上落点位置 */
+        positionX: number;
+        /** 音符大小（默认1.0） */
+        size: number;
+        /** 音符速度 */
+        speed: number;
+        /** 音符开始时间 */
+        startTime: TimeT;
+        /** 音符类型（1 为 Tap，2 为 Hold，3 为 Flick，4 为 Drag）*/
+        type: NoteType;
+        /** 音符可视时间（打击前多少秒开始显现，默认99999.0） */
+        visibleTime: number;
+        /** y值偏移，使音符被打击时的位置偏离判定线 */
+        yOffset: number;
+        /** Sets the Z index for the object. */
+        zIndex?: number;
+        /**
+         * Sets the Z index for the hit effects of the note. Defaults to 7.
+         */
+        zIndexHitEffects?: number;
+        /**
+         * Sets the tint for the hit effects of the note. Defaults to null.
+         *
+         * @alias color
+         */
+        tint?: RGB;
+        /**
+         * @see {@linkcode tint}
+         */
+        color?: RGB;
+        tintHitEffects?: RGB;
+        /**
+         * Determines the width of the judgment area of the note. Defaults to size.
+         * @alias judgeSize
+         */
+        judgeArea?: number;
+        /**
+         * @see {@linkcode judgeArea}
+         */
+        judgeSize?: number;
+    }
+    export interface NoteDataKPA {
+        /** 音符是否在判定线上方 （2为下方） */
+        above: Bool | 2;
+        /** 音符不透明度 */
+        alpha: number;
+        /** 音符结束时间，无论是否为Hold都有该属性 */
+        endTime: TimeT;
+        /** 音符是否为假 */
+        isFake: Bool;
+        /** 音符在判定线上落点位置 */
+        positionX: number;
+        /** 音符大小（默认1.0） */
+        size: number;
+        /** 音符速度 */
+        speed: number;
+        /** 音符开始时间 */
+        startTime: TimeT;
+        /** 音符类型（1 为 Tap，2 为 Hold，3 为 Flick，4 为 Drag）*/
+        type: NoteType;
+        /** 音符可视时间（打击前多少秒开始显现，默认99999.0） */
+        visibleTime?: number;
+        /**
+         * y值偏移，使音符被打击时的位置偏离判定线
+         *
+         * @deprecated 使用{@linkcode absoluteYOffset}代替。
+         */
+        yOffset: number;
+        /** Sets the Z index for the object. */
+        zIndex?: number;
+        /**
+         * Sets the Z index for the hit effects of the note. Defaults to 7.
+         */
+        zIndexHitEffects?: number;
+        /**
+         * Sets the tint for the hit effects of the note. Defaults to null.
+         */
+        tint?: RGB;
+        tintHitEffects?: RGB;
+        judgeSize?: number;
+        visibleBeats?: number;
+        absoluteYOffset: number;
+        macro?: MacroData;
+    }
+    /** 事件 */
+    export interface EventDataRPELike<T = number> {
+        /** 是否使用贝塞尔曲线 */
+        bezier: Bool;
+        /** 贝塞尔控制点 */
+        bezierPoints: [number, number, number, number];
+        /** 截取缓动左边界 */
+        easingLeft: number;
+        /** 截取缓动右边界 */
+        easingRight: number;
+        /** 缓动类型。贝塞尔/模板/包装缓动无法用RPE的缓动编号表达时为null */
+        easingType: number | string | null;
+        /** 结束值 */
+        end: T;
+        /** 结束时间 */
+        endTime: TimeT;
+        /** 链接组 */
+        linkgroup: number;
+        /** 开始值 */
+        start: T;
+        /** 开始时间 */
+        startTime: TimeT;
+    }
+    export enum InterpreteAs {
+        str = 0,
+        int = 1,
+        float = 2
+    }
+    export interface EventDataKPA<T = number> extends EventDataRPELike<T> {
+        /** 若设为真，则easingType当做JS表达式解读 */
+        isParametric?: boolean;
+        interpreteAs?: InterpreteAs;
+    }
+    export enum EasingType {
+        normal = 0,
+        template = 1,
+        bezier = 2,
+        segmented = 3,
+        wrapper = 4
+    }
+    export interface NormalEasingData {
+        type: EasingType.normal;
+        identifier: number;
+    }
+    export interface TemplateEasingData {
+        identifier: string;
+        type: EasingType.template;
+    }
+    export interface WrapperEasingData {
+        type: EasingType.wrapper;
+        identifier: string;
+    }
+    export interface BezierEasingData {
+        type: EasingType.bezier;
+        bezier: [number, number, number, number];
+    }
+    export interface SegmentedEasingData {
+        type: EasingType.segmented;
+        left: number;
+        right: number;
+        inner: EasingDataKPA2;
+    }
+    export type EasingDataKPA2 = NormalEasingData | TemplateEasingData | BezierEasingData | SegmentedEasingData | WrapperEasingData;
+    export enum EvaluatorType {
+        eased = 0,
+        expressionbased = 1,
+        macro = 2
+    }
+    interface EasedEvaluatorDataKPA2<T> {
+        type: EvaluatorType.eased;
+        easing: EasingDataKPA2;
+    }
+    export type NumericEasedEvaluatorKPA2 = EasedEvaluatorDataKPA2<number>;
+    export type ColorEasedEvaluatorKPA2 = EasedEvaluatorDataKPA2<RGB>;
+    export interface TextEasedEvaluatorKPA2 extends EasedEvaluatorDataKPA2<string> {
+        interpretedAs: InterpreteAs;
+    }
+    export type EasedEvaluatorDataOfType<T> = T extends number ? NumericEasedEvaluatorKPA2 : T extends RGB ? ColorEasedEvaluatorKPA2 : TextEasedEvaluatorKPA2;
+    export interface ExpressionEvaluatorDataKPA2 {
+        type: EvaluatorType.expressionbased;
+        jsExpr: string;
+    }
+    export interface MacroEvaluatorDataKPA2 {
+        type: EvaluatorType.macro;
+        name: string;
+        compiled: string;
+    }
+    export type EvaluatorDataKPA2<T> = EasedEvaluatorDataOfType<T> | ExpressionEvaluatorDataKPA2 | MacroEvaluatorDataKPA2;
+    export type MacroData = [id: string, proto: number] | string;
+    export type MacroLink = [macroTypeAndId: `${'value' | 'time'}:${string}`, nodeId: number];
+    export type NoteMacroLink = [macroId: string, noteId: number];
+    export interface EventDataKPA2<T = number> {
+        /** 开始时间 */
+        startTime: TimeT;
+        /** 结束时间 */
+        endTime: TimeT;
+        /** 起始值 */
+        start: T;
+        /** 终值 */
+        end: T;
+        /** 求值器 */
+        evaluator: EvaluatorDataKPA2<T>;
+        /** 终值绑定的宏的ID */
+        macroEnd?: MacroData;
+        /** 起始值绑定的宏的ID */
+        macroStart?: MacroData;
+        /** 起始时间绑定的宏的ID */
+        macroStartTime?: MacroData;
+        /** 将该事件的起始节点关联到一个宏的某个参数 */
+        startLinkedMacro?: MacroLink[];
+        endLinkedMacro?: MacroLink[];
+    }
+    export interface FinalEventStartNodeDataKPA2<T = number> {
+        /** 开始时间 */
+        startTime: TimeT;
+        /** 起始值 */
+        start: T;
+        /** 求值器 */
+        evaluator: EvaluatorDataKPA2<T>;
+        /** 起始值绑定的宏的ID */
+        macro?: MacroData;
+        /** 起始时间绑定的宏的ID */
+        macroTime?: MacroData;
+        /** 将该事件的起始节点关联到一个宏的某个参数 */
+        linkedMacro?: MacroLink[];
+    }
+    /**
+     * 视频缩放模式
+     *
+     * 与Phira的`"cropCenter" | "inside" | "fit"`一一对应
+     *
+     * @since 2.2.0
+     */
+    export enum VideoScale {
+        /** 裁剪并居中 */
+        cropCenter = 0,
+        /** 完整置于内部 */
+        inside = 1,
+        /** 拉伸适配 */
+        fit = 2
+    }
+    /**
+     * 视频事件节点数据
+     *
+     * 与{@linkcode EventDataKPA2}不同，视频节点没有缓动、宏和求值器，
+     * 其值在节点到下一节点之间保持恒定。
+     *
+     * @since 2.2.0
+     */
+    export interface VideoEventNodeDataKPA2 {
+        /** 节点时间 */
+        time: TimeT;
+        /** 视频路径，空串表示无视频 */
+        value: string;
+        /** 缩放模式，缺省为{@linkcode VideoScale.cropCenter} */
+        scale?: VideoScale;
+    }
+    /**
+     * 视频事件节点序列数据
+     *
+     * @since 2.2.0
+     */
+    export interface VideoEventNodeSequenceDataKPA2 {
+        /** 按时间升序排列的节点，首个节点必须位于[0, 0, 1] */
+        events: VideoEventNodeDataKPA2[];
+        /** 序列ID */
+        id: string;
+    }
+    export enum EventValueType {
+        numeric = 0,
+        color = 1,
+        text = 2,
+        /** 数值向量（vec2 / vec4），用于Phira特效的uniform变量 @since 2.3.0 */
+        vector = 3
+    }
+    export type EventValueTypeOfType<T extends EventValueESType> = T extends number ? EventValueType.numeric : T extends RGB ? EventValueType.color : T extends string ? EventValueType.text : EventValueType.vector;
+    /**
+     * 二元/四元数值向量
+     *
+     * Phira特效的uniform变量可以是vec2或vec4，与RGB（三元组）区分开。
+     *
+     * @since 2.3.0
+     */
+    export type PhiraAnimVarTuple = [number, number] | [number, number, number, number];
+    /**
+     * Phira动画变量的取值形态：标量或数值向量
+     *
+     * @since 2.3.0
+     */
+    export type PhiraAnimVarESType = number | PhiraAnimVarTuple;
+    export type EventValueESType = string | number | RGB | PhiraAnimVarTuple;
+    /**
+     * 特效事件节点数据
+     *
+     * 与Phira的extra.json中的特效对象基本一致（`start`/`end`对应`startTime`/`endTime`），
+     * 但uniform变量表里的每个变量都是完整的KPA2事件序列，
+     * 且时间区间被裁剪进特效区间。
+     *
+     * @since 2.3.0
+     */
+    /**
+     * 特效的作用范围（PhiZone Player 对 Phira 的扩展）
+     *
+     * 限定一个特效只作用于 Z 轴上一段相邻的绘制对象。`global` 为 `true` 时该字段无效。
+     *
+     * 注意：Z 序号是**各播放器自己的图层划分**，不同实现之间并不通用，
+     * 只能按自己的图层约定来解释（kipphi 播放器里 0 是底图、3~8 是音符层、
+     * 9 是谱面 UI、10 是只放帧率/时间的覆盖层）。
+     *
+     * @since 3.0.0
+     */
+    export interface PhiraTargetRange {
+        /** 最小 Z 序号，含 */
+        minZIndex: number;
+        /** 最大 Z 序号，不含 */
+        maxZIndex: number;
+        /**
+         * 与另一个特效的范围相交、但彼此都不包含对方时，是否把交集「吞掉」（归本特效）
+         *
+         * 缺省 `false`。
+         */
+        exclusive?: boolean;
+    }
+    export interface EffectEventDataKPA2 {
+        /** 特效起始时间 */
+        startTime: TimeT;
+        /** 特效结束时间，必须晚于{@linkcode startTime} */
+        endTime: TimeT;
+        /** 着色器名，可以是内置着色器或自定义着色器 */
+        shader: string;
+        /** 是否影响UI元素（连击、暂停按钮等） */
+        global: boolean;
+        /** uniform变量表：变量名 -> 事件序列，可缺省 */
+        vars?: {
+            [name: string]: EventNodeSequenceDataKPA2<PhiraAnimVarESType>;
+        };
+        /** 作用范围（PhiZone Player 的扩展），可缺省；`global` 为 `true` 时无效 */
+        targetRange?: PhiraTargetRange;
+    }
+    /**
+     * 特效事件节点序列数据
+     *
+     * 序列内的特效互不重叠。`line`是该序列在`chart.effects`中的下标，
+     * **与判定线无关**，仅为兼容RPE侧“事件序列归属某条线”的编号习惯而存在。
+     *
+     * @since 2.3.0
+     */
+    export interface EffectNodeSequenceDataKPA2 {
+        /** 按时间升序排列、互不重叠的特效段 */
+        events: EffectEventDataKPA2[];
+        /** 序列ID */
+        id: string;
+        /** 序列在`chart.effects`中的下标，与判定线无关 */
+        line: number;
+    }
+    /**
+     * 五个种类的事件的start/end含义：
+     * X/Y方向移动：像素
+     * 旋转：角度（以度计）
+     * 不透明度改变：不透明度（0-255的整数）
+     * 速度改变：RPE速度单位（每个单位代表每秒下降120px）
+     */
+    /** 每条判定线的前四个事件层级。第五个是特殊事件，这里没有列入 */
+    export interface EventLayerDataRPE {
+        moveXEvents?: EventDataRPELike[];
+        moveYEvents?: EventDataRPELike[];
+        rotateEvents?: EventDataRPELike[];
+        alphaEvents?: EventDataRPELike[];
+        speedEvents?: EventDataRPELike[];
+    }
+    export interface Control {
+        easing: number;
+        x: number;
+    }
+    export interface AlphaControl extends Control {
+        alpha: number;
+    }
+    export interface PosControl extends Control {
+        pos: number;
+    }
+    export interface SizeControl extends Control {
+        size: number;
+    }
+    export interface SkewControl extends Control {
+        skew: number;
+    }
+    export interface YControl extends Control {
+        y: number;
+    }
+    /** 判定线 */
+    export interface JudgeLineDataRPE {
+        /** 音符数据
+         * 对音符的顺序没有要求，但RPE生成的标准RPEJSON中应当按照时间升序排列，
+         * 且非Hold类型与Hold分开排列，非Hold在前
+         */
+        notes: NoteDataRPE[];
+        /** 所在的判定线组，对应judgeLineGroup数组中的字符串的下标 */
+        Group: number;
+        /** 线名 */
+        Name: string;
+        /** 纹理图片的路径 */
+        Texture: string;
+        /** BPM因数 */
+        bpmfactor: 1.0;
+        /** 事件层级，这里没有介绍第五个 */
+        eventLayers: (EventLayerDataRPE | null)[];
+        /** 扩展事件 */
+        extended?: {
+            colorEvents?: EventDataRPELike<RGB>[];
+            inclineEvents?: EventDataRPELike[];
+            scaleXEvents?: EventDataRPELike[];
+            scaleYEvents?: EventDataRPELike[];
+            textEvents?: EventDataRPELike<string>[];
+            gifEvents?: EventDataRPELike<number>[];
+        };
+        /** 父线线号，没有父线则为-1 */
+        father: number;
+        /** 有无遮罩 */
+        isCover: Bool;
+        /** 音符数量 */
+        numOfNotes: number;
+        alphaControl?: AlphaControl[];
+        posControl?: PosControl[];
+        sizeControl?: SizeControl[];
+        skewControl?: SkewControl[];
+        yControl?: YControl[];
+        /** z轴顺序，决定重叠的顺序 */
+        zOrder?: number;
+        anchor: [number, number];
+        /** 背景是否为GIF */
+        isGif: Bool;
+        rotateWithFather?: boolean;
+        attachUI?: "pause" | "combonumber" | "combo" | "score" | "bar" | "name" | "level";
+        /** Decides how scaleX events affect notes. Defaults to 0.
+         * 0: none; 1: scale; 2: clip
+        */
+        scaleOnNotes?: 0 | 1 | 2;
+        /** Decides how the line will be displayed when a UI component or any video is attached to it.
+         * Color events will override the color defined by these options. Defaults to 0.
+         * 0: hidden; 1: white colored; 2: FC/AP colored
+         */
+        appearanceOnAttach?: 0 | 1 | 2;
+        /** Sets the Z index for the object.
+         * For a judgeline, this property, if set, overrides the zOrder property,
+         * allowing for more control over on which layer the line should be displayed. */
+        zIndex?: number;
+    }
+    export interface TemplateEasingBodyData {
+        content: string;
+        name: string;
+    }
+    export interface EventLayerDataKPA {
+        moveX: string;
+        moveY: string;
+        rotate: string;
+        alpha: string;
+        speed: string;
+    }
+    export interface EventLayerDataKPA2 {
+        moveX: string;
+        moveY: string;
+        rotate: string;
+        alpha: string;
+    }
+    export interface NoteNodeDataKPA {
+        notes: NoteDataKPA[];
+        startTime: TimeT;
+    }
+    export interface NNListDataKPA {
+        speed: number;
+        medianYOffset: number;
+        noteNodes: NoteNodeDataKPA[];
+    }
+    export interface JudgeLineDataKPA {
+        cover: boolean;
+        id: number;
+        group: number;
+        nnLists: {
+            [k: string]: NNListDataKPA;
+        };
+        hnLists: {
+            [k: string]: NNListDataKPA;
+        };
+        Name: string;
+        Texture: string;
+        eventLayers: EventLayerDataKPA[];
+        children: JudgeLineDataKPA[];
+        rotatesWithFather: boolean;
+        anchor: [number, number];
+        extended?: {
+            scaleXEvents?: string;
+            scaleYEvents?: string;
+            textEvents?: string;
+            colorEvents?: string;
+        };
+        zOrder?: number;
+    }
+    export interface JudgeLineDataKPA2 {
+        cover: boolean;
+        id: number;
+        group: number;
+        nnLists: {
+            [k: string]: NNListDataKPA;
+        };
+        hnLists: {
+            [k: string]: NNListDataKPA;
+        };
+        name: string;
+        texture: string;
+        eventLayers: EventLayerDataKPA2[];
+        speedEventNodeSeq: string;
+        children: JudgeLineDataKPA2[];
+        rotatesWithFather: boolean;
+        anchor: [number, number];
+        extended?: {
+            scaleXEvents?: string;
+            scaleYEvents?: string;
+            textEvents?: string;
+            colorEvents?: string;
+        };
+        zOrder?: number;
+    }
+    export interface EventNodeSequenceDataKPA<VT> {
+        events: EventDataKPA<VT>[];
+        id: string;
+        type: EventType;
+        endValue: VT;
+    }
+    export interface EventNodeSequenceDataKPA2<VT> {
+        events: EventDataKPA2<VT>[];
+        id: string;
+        type: EventType;
+        final: FinalEventStartNodeDataKPA2<VT>;
+    }
+    export interface WrapperEasingBodyData {
+        jsExpr: string;
+        start: number;
+        end: number;
+        id: string;
+    }
+    export interface MacroEvaluatorBodyData {
+        macro: string;
+        id: string;
+    }
+    export interface MacroTimeBodyData {
+        id: string;
+        macro: string;
+        parametric?: boolean;
+    }
+    export interface MacroValueBodyData {
+        id: string;
+        macro: string;
+        parametric?: boolean;
+    }
+    export interface NoteMacroBodyData {
+        id: string;
+        macro: string;
+        parametric?: boolean;
+    }
+    export interface ChartDataKPA {
+        version: number;
+        offset: number;
+        duration: number;
+        info: {
+            level: string;
+            name: string;
+            charter: string;
+            illustrator: string;
+            composer: string;
+        };
+        ui: {
+            pause: number;
+            combonumber: number;
+            combo: number;
+            score: number;
+            bar: number;
+            name: number;
+            level: number;
+        };
+        envEasings: TemplateEasingBodyData[];
+        eventNodeSequences: EventNodeSequenceDataKPA<any>[];
+        orphanLines: JudgeLineDataKPA[];
+        bpmList: BPMSegmentData[];
+        judgeLineGroups: string[];
+        chartTime?: number;
+        rpeChartTime?: number;
+    }
+    export interface ChartDataKPA2 {
+        version: number;
+        $schema: string;
+        offset: number;
+        duration: number;
+        info: {
+            level: string;
+            name: string;
+            charter: string;
+            illustrator: string;
+            composer: string;
+        };
+        ui: {
+            pause?: number;
+            combonumber?: number;
+            combo?: number;
+            score?: number;
+            bar?: number;
+            name?: number;
+            level?: number;
+        };
+        video: {
+            /** 视频路径序列 */
+            name: VideoEventNodeSequenceDataKPA2;
+            /** 视频变暗序列，取值0~1，全谱拉通 */
+            dim: EventNodeSequenceDataKPA2<number>;
+            /** 视频不透明度序列，取值0~1，全谱拉通 */
+            alpha: EventNodeSequenceDataKPA2<number>;
+        };
+        /**
+         * 谱面级特效序列
+         *
+         * 每个元素对应一条"线"，`line`即其在数组中的下标。
+         * KPA1没有该字段，此时保留默认的空数组。
+         *
+         * @since 2.3.0
+         */
+        effects?: EffectNodeSequenceDataKPA2[];
+        templateEasings: TemplateEasingBodyData[];
+        wrapperEasings: WrapperEasingBodyData[];
+        macroEvaluators: MacroEvaluatorBodyData[];
+        timeMacros: MacroTimeBodyData[];
+        valueMacros: MacroValueBodyData[];
+        noteMacros: NoteMacroBodyData[];
+        eventNodeSequences: EventNodeSequenceDataKPA2<unknown>[];
+        orphanLines: JudgeLineDataKPA2[];
+        bpmList: BPMSegmentData[];
+        judgeLineGroups: string[];
+        chartTime?: number;
+        rpeChartTime?: number;
+    }
+    export enum EventType {
+        moveX = 0,
+        moveY = 1,
+        rotate = 2,
+        alpha = 3,
+        speed = 4,
+        easing = 5,
+        bpm = 6,
+        scaleX = 7,
+        scaleY = 8,
+        text = 9,
+        color = 10,
+        /** 视频路径序列 @since 2.2.0 */
+        video = 11,
+        /** 视频不透明度序列，取值0~1 @since 2.2.0 */
+        videoAlpha = 12,
+        /** 视频变暗程度序列，取值0~1 @since 2.2.0 */
+        videoDim = 13,
+        /** 谱面级特效序列，值为着色器名 @since 2.3.0 */
+        effect = 14
+    }
+    export enum NoteType {
+        tap = 1,
+        drag = 4,
+        flick = 3,
+        hold = 2
+    }
+    export type ValueTypeOfEventType<T extends EventType> = [number, number, number, number, number, number, number, number, number, string, RGB, string, number, number, string][T];
+    export type ExtendedEventTypeName = "scaleX" | "scaleY" | "text" | "color";
+}
+declare module "version" {
+    export const VERSION = 220;
+    export const SCHEMA = "https://cdn.jsdelivr.net/npm/kipphi@2.1.0/chartType2.schema.json";
+}
+declare module "util" {
+    import type { RGB, TimeT } from "chartTypes";
+    export enum NodeType {
+        HEAD = 0,
+        TAIL = 1,
+        MIDDLE = 2
+    }
+    export type TupleCoord = [x: number, y: number];
+    /**
+     * 检查值的类型
+     * @param value
+     * @param type 为字符串时，用typeof检测，为构造函数时，用instanceof检测，为数组时，识别为元组类型。
+     */
+    export const checkType: (value: unknown, type: string | (string | typeof Function)[] | typeof Function) => boolean;
+    export const rgb2hex: (rgb: RGB) => number;
+    export const hex2rgb: (hex: number) => RGB;
+    export const numberToRatio: (num: number) => [number, number];
+    export const toTimeString: (beaT: TimeT) => string;
+}
+declare module "jumparray" {
+    import { NodeType } from "util";
+    type EndNextFn<T extends TwoDirectionNodeLike> = (node: T) => [endBeats: number, next: T] | [endBeats: null, next: null];
+    /**
+     * 跳数组对节点的要求：只需要能读 type，并能顺着 next 走。
+     *
+     * 这里不对 next/previous 的具体类型做约束 —— 链表节点、HEAD/TAIL 哨兵
+     * 的结构各不相同，用 this 或联合类型都会让实现方无法满足。
+     */
+    interface TwoDirectionNodeLike {
+        next: unknown;
+        previous: unknown;
+        type: NodeType;
+    }
+    export class JumpArray<T extends TwoDirectionNodeLike> {
+        endNextFn: EndNextFn<T>;
+        nextFn: (node: T, beats: number) => T | false;
+        resolveLastNode: (node: T) => T;
+        header: T;
+        tailer: T;
+        array: (T[] | T)[];
+        averageBeats: number;
+        effectiveBeats: number;
+        goPrev: (node: T) => T;
+        readonly MINOR_SCALE_COUNT: number;
+        /**
+         *
+         * @param head 链表头
+         * @param tail 链表尾
+         * @param originalListLength
+         * @param effectiveBeats 有效拍数（等同于音乐拍数）
+         * @param endNextFn 接收一个节点，返回该节点分管区段拍数，并给出下个节点。若抵达尾部，返回[null, null]（停止遍历的条件是抵达尾部而不是得到null）
+         * @param nextFn 接收一个节点，返回下个节点。如果应当停止，返回false。
+         */
+        constructor(head: T, tail: T, originalListLength: number, effectiveBeats: number, endNextFn: EndNextFn<T>, nextFn: (node: T, beats: number) => T | false, resolveLastNode?: (node: T) => T);
+        updateEffectiveBeats(val: number): void;
+        updateAverageBeats(): void;
+        /**
+         *
+         * @param firstNode 不含
+         * @param lastNode 含
+         */
+        updateRange(firstNode: T, lastNode: T): void;
+        getPreviousOf(node: T, beats: number): T;
+        /**
+         *
+         * @param beats 拍数
+         * @ param usePrev 可选，若设为true，则在取到事件头部时会返回前一个事件（即视为左开右闭）
+         * @returns 时间索引链表的节点，一般不是head
+         */
+        getNodeAt(beats: number): T;
+    }
+}
+declare module "extraTypes" {
+    import { PhiraAnimVarESType, PhiraTargetRange, TimeT } from "chartTypes";
+    export interface PhiraExtraJson {
+        bpm: PhiraBpmSegment[];
+        effects: PhiraEffect[];
+        videos: PhiraVideo[];
+    }
+    export interface PhiraBpmSegment {
+        time: TimeT;
+        bpm: number;
+    }
+    export type { PhiraAnimVarESType };
+    export type PhiraAnimVar<T extends PhiraAnimVarESType> = T | PhiraAnimVarEvent<T>[];
+    export interface PhiraAnimVarEvent<T extends PhiraAnimVarESType> {
+        start: T;
+        end: T;
+        startTime: TimeT;
+        endTime: TimeT;
+        easingType: number;
+        /** 缓动窗口左端，缺省0。kipphi扩展字段，Phira的JSON中没有 */
+        easingLeft?: number;
+        /** 缓动窗口右端，缺省1。kipphi扩展字段，Phira的JSON中没有 */
+        easingRight?: number;
+    }
+    /**
+     * 特效的着色器uniform变量表
+     *
+     * 键为uniform变量名，值为常量或动画（关键帧数组）。
+     * @since 2.3.0
+     */
+    export type PhiraEffectVars = {
+        [name: string]: PhiraAnimVar<PhiraAnimVarESType>;
+    };
+    export type { PhiraTargetRange };
+    /**
+     * Phira谱面特效
+     *
+     * 在`[start, end]`区间内对整个谱面应用着色器特效。
+     * 见 [Phira谱面标准·特效](https://teamflos.github.io/phira-docs/chart-standard/extra/effect/index.html)。
+     *
+     * @since 2.3.0
+     */
+    export interface PhiraEffect {
+        /** 特效起始时间，`[小节, 分子, 分母]` */
+        start: TimeT;
+        /** 特效结束时间，必须晚于{@linkcode start} */
+        end: TimeT;
+        /** 着色器名，可以是内置着色器或自定义着色器 */
+        shader: string;
+        /** 是否影响UI元素（连击、暂停按钮等），缺省`false` */
+        global?: boolean;
+        /** 着色器uniform变量表，可缺省 */
+        vars?: PhiraEffectVars;
+        /**
+         * 作用范围（PhiZone Player 的扩展），缺省表示整个谱面
+         *
+         * `global` 为 `true` 时该字段无效。
+         */
+        targetRange?: PhiraTargetRange;
+    }
+    export interface PhiraVideo {
+        path: string;
+        time: TimeT;
+        scale: "cropCenter" | "inside" | "fit";
+        /** 不透明度，可以是常量或动画序列 */
+        alpha: PhiraAnimVar<number>;
+        /** 变暗程度，可以是常量或动画序列 */
+        dim: PhiraAnimVar<number>;
+    }
+}
+declare module "bpm" {
+    import { type BPMSegmentData, type TimeT } from "chartTypes";
+    import { EventEndNode, EventNodeLike, EventNodeSequence, EventStartNode, type ENOrHead, type ENOrTail } from "event";
+    import { JumpArray } from "jumparray";
+    import { NodeType } from "util";
+    import { PhiraBpmSegment } from "extraTypes";
+    /**
+     * BPM起始节点类，表示BPM变化的开始点
+     * 每个BPMStartNode代表一个BPM值的开始，直到下一个BPM节点
+     */
+    export class BPMStartNode extends EventStartNode {
+        /** 缓存的起始积分值，用于时间计算 */
+        cachedStartIntegral?: number;
+        /** 缓存的积分值，用于时间计算 */
+        cachedIntegral?: number;
+        /** 下一个BPM结束节点或尾部节点 */
+        next: BPMEndNode | BPMNodeLike<NodeType.TAIL>;
+        /** 上一个BPM结束节点或头部节点 */
+        previous: BPMEndNode | BPMNodeLike<NodeType.HEAD>;
+        /**
+         * 创建一个新的BPM起始节点
+         * @param startTime 节点开始时间
+         * @param bpm BPM值
+         */
+        constructor(startTime: TimeT, bpm: number);
+        /**
+         * 计算指定拍数对应的秒数
+         * @param beats 拍数
+         * @returns 对应的秒数
+         */
+        getSeconds(beats: number): number;
+        /**
+         * 获取当前BPM段的完整持续时间（秒）
+         * @this NonLastBPMStartNode 非最后一个BPM节点
+         * @returns 当前BPM段的持续时间（秒）
+         */
+        getFullSeconds(this: NonLastBPMStartNode): number;
+    }
+    /**
+     * BPM结束节点类，表示BPM段的结束点
+     * 用于标记BPM段的结束位置
+     */
+    export class BPMEndNode extends EventEndNode {
+        /** 每拍的秒数(Seconds Per Beat) */
+        spb: number;
+        /** 前一个BPM起始节点 */
+        previous: BPMStartNode;
+        /** 下一个BPM起始节点 */
+        next: BPMStartNode;
+        get value(): number;
+        set value(value: number);
+        /**
+         * 创建一个新的BPM结束节点
+         * @param endTime 节点结束时间
+         */
+        constructor(endTime: TimeT);
+    }
+    /** 非最后一个BPM起始节点类型 */
+    type NonLastBPMStartNode = BPMStartNode & {
+        next: BPMEndNode;
+    };
+    /**
+     * BPM节点接口，定义了BPM节点的基本结构
+     */
+    interface BPMNodeLike<T extends NodeType> extends EventNodeLike<T> {
+        /** 下一个节点 */
+        next: [BPMStartNode, null, BNOrTail][T] | null;
+        /** 上一个节点 */
+        previous: [null, BPMStartNode, BNOrHead][T] | null;
+    }
+    /** BPM节点类型 */
+    type BPMNode = BPMStartNode | BPMEndNode;
+    /** BPM节点或尾部节点类型 */
+    type BNOrTail = BPMNode | BPMNodeLike<NodeType.TAIL>;
+    /** BPM节点或头部节点类型 */
+    type BNOrHead = BPMNode | BPMNodeLike<NodeType.HEAD>;
+    /**
+     * BPM序列类，管理BPM变化序列
+     * 拥有与事件类似的逻辑，每对节点之间代表一个BPM相同的片段
+     * 片段之间BPM可以发生改变。
+     *
+     * @example
+     * const bpmList = [{ startTime: [0, 0, 0], bpm: 120 }];
+     * const bpmSequence = new BPMSequence(bpmList, 180);
+     * // JumpArray 在构造器中自动初始化。
+     */
+    export class BPMSequence extends EventNodeSequence {
+        duration: number;
+        /** 头部节点 */
+        head: BPMNodeLike<NodeType.HEAD>;
+        /** 尾部节点 */
+        tail: BPMNodeLike<NodeType.TAIL>;
+        /** 从拍数访问节点的跳转数组
+         *
+         * JumpArray在入参上是逆变的，而BPM节点是EventNode的派生，所以这里用any
+         */
+        jump: JumpArray<any>;
+        /** 以秒计时的跳转数组，处理从秒访问节点 */
+        secondJump: JumpArray<any>;
+        /**
+         * 创建BPM序列
+         * @param bpmList BPM片段数据列表
+         * @param duration 总持续时间
+         */
+        constructor(bpmList: BPMSegmentData[], duration: number);
+        /**
+         * 初始化跳转数组
+         */
+        initJump(): void;
+        /**
+         * 更新秒跳转数组。
+         *
+         * 缓存每个节点的秒数发生在这里。
+         */
+        updateSecondJump(): void;
+        /**
+         * 更新跳转数组
+         * @param from 起始节点
+         * @param to 结束节点
+         */
+        updateJump(from: ENOrHead, to: ENOrTail): void;
+        /**
+         * 根据秒数获取BPM起始节点
+         * @param seconds 秒数
+         * @returns 对应的BPM起始节点
+         */
+        getNodeBySeconds(seconds: number): BPMStartNode;
+        /**
+         * 导出BPM数据
+         * @returns BPM片段数据数组
+         */
+        dumpBPM(): BPMSegmentData[];
+        dumpPhiraBPM(): PhiraBpmSegment[];
+        /**
+         * 根据拍数获取节点
+         *
+         * @param beats 拍数
+         * @param usePrev 是否使用前一个节点。假设有两个BPM片段，0-2拍，2-无穷，`getNodeAt(2, true)` 会返回第一个片段的开始节点
+         * @returns 对应的BPM起始节点
+         */
+        getNodeAt(beats: number, usePrev?: boolean): BPMStartNode;
+    }
+    /**
+     * 时间计算器类，用于处理拍数与秒数之间的转换
+     *
+     * @example
+     * const bpmList = = [
+     *     { bpm: 120, startTime: [0, 0, 1] }
+     * ];
+     * const tc = new TimeCalculator();
+     * tc.bpmList = bpmList;
+     * tc.duration = 131; // 这两者都是必需的。
+     * tc.initSequence();
+     */
+    export class TimeCalculator {
+        /** BPM片段数据列表 */
+        bpmList: BPMSegmentData[];
+        /** BPM序列 */
+        readonly bpmSequence: BPMSequence;
+        /** 总持续时间 */
+        duration: number;
+        /**
+         * 创建时间计算器
+         */
+        constructor();
+        /**
+         * 初始化BPM序列
+         */
+        initSequence(): void;
+        /**
+         * 将拍数转换为秒数
+         * @param beats 拍数
+         * @returns 对应的秒数
+         */
+        toSeconds(beats: number): number;
+        /**
+         * 获取从beats1到beats2的秒数
+         * @param beats1 起始拍数
+         * @param beats2 结束拍数
+         * @returns 两拍数之间的秒数差
+         */
+        segmentToSeconds(beats1: number, beats2: number): number;
+        /**
+         * 将秒数转换为拍数
+         * @param seconds 秒数
+         * @returns 对应的拍数
+         */
+        secondsToBeats(seconds: number): number;
+        /**
+         * 导出BPM数据
+         * @returns BPM片段数据数组
+         */
+        dump(): BPMSegmentData[];
+    }
+}
+declare module "macro" {
+    import type { Chart } from "chart";
+    import type { EventValueESType, MacroData, MacroEvaluatorBodyData, MacroLink, MacroTimeBodyData, MacroValueBodyData, NoteMacroBodyData, NoteMacroLink, NoteType, PhiraAnimVarTuple, RGB, TimeT } from "chartTypes";
+    import { KPAError } from "env";
+    import { MacroEvaluator } from "evaluator";
+    import type { EventNode, EventStartNode } from "event";
+    import { Note } from "note";
+    export const EVENT_MACROS: {
+        "line.id": (node: EventStartNode<EventValueESType>, chart: Chart) => number | undefined;
+        "line.name": (node: EventStartNode<EventValueESType>, chart: Chart) => string | undefined;
+        "line.group": (node: EventStartNode<EventValueESType>, chart: Chart) => import("chart").JudgeLineGroup | undefined;
+        "node.time": (node: EventStartNode<EventValueESType>) => TimeT;
+        "node.value": (node: EventStartNode<EventValueESType>) => EventValueESType;
+        "seq.id": (node: EventStartNode<EventValueESType>) => string;
+        "seq.type": (node: EventStartNode<EventValueESType>) => import("chartTypes").EventType;
+    };
+    export const NOTE_MACROS: {
+        "note.type": (note: Note) => NoteType;
+        "note.size": (note: Note) => number;
+        "note.speed": (note: Note) => number;
+        "note.alpha": (note: Note) => number;
+        "note.yOffset": (note: Note) => number;
+        "note.positionX": (note: Note) => number;
+        "note.visibleBeats": (note: Note) => number;
+        "note.above": (note: Note) => boolean;
+        "note.isFake": (note: Note) => boolean;
+        "note.startTime": (note: Note) => [number, number, number];
+        "note.endTime": (note: Note) => [number, number, number];
+        "line.id": (note: Note) => number;
+        "line.name": (note: Note) => string;
+        "line.group": (note: Note) => import("chart").JudgeLineGroup;
+    };
+    export interface MNote {
+        above?: boolean;
+        alpha?: number;
+        endTime?: TimeT;
+        isFake?: boolean;
+        positionX?: number;
+        size?: number;
+        speed?: number;
+        startTime?: TimeT;
+        type?: NoteType;
+        visibleBeats?: number;
+        yOffset?: number;
+    }
+    export type Macroable = number | string | TimeT | RGB | boolean | MNote | PhiraAnimVarTuple;
+    export type Macroee = EventNode<EventValueESType> | Note;
+    export abstract class Macro<T extends Macroable, C extends Macroee, P extends Macroee> {
+        macro: string;
+        id: string;
+        readonly parametric: boolean;
+        readonly consumers: Map<C, number>;
+        /**
+         * **原形节点**
+         *
+         * 作为参数，向其他节点派生数值。
+         *
+         * 需要parametric为true。
+         *
+         * 如：若节点A存在于这个数组，下标为1：
+         *
+         * 节点B设有数值宏，即这个宏，宏表达式： @proto.value + 2。
+         *
+         * 那么评估B的宏时可以调用节点A的数值。
+         *
+         * 在转储时，是节点存储宏的ID，而不是宏去找节点，因为节点并没有全谱面编号系统。
+         */
+        readonly protoNodes: P[];
+        /**
+         *
+         * @param macro
+         * @param id
+         * @param parametric 是否为参数宏，即是否可以把一个节点作为参数。
+         */
+        constructor(macro: string, id: string, parametric: boolean);
+        abstract eval(consumer: C, chart: Chart): T;
+    }
+    export abstract class EventMacro<T extends Macroable> extends Macro<T, EventNode<any>, EventNode<any>> {
+        eval(node: EventNode<any>, chart: Chart): T;
+        checkSyntax(): KPAError<any> | null;
+        bindNode(node: EventNode<any>, macroData: MacroData, pos?: string): void;
+        linkProtoNode(node: EventNode<any>, id: number): void;
+        dumpContent(): MacroValueBodyData;
+        /**
+         * 为单个节点导出宏名称和参数（若有）
+         * @param node
+         * @example
+         * return {
+         *     start: node.value,
+         *     end: node.next.value,
+         *     macroStart: node.valueMacro.dumpForNode(node),
+         *     macroEnd: node.valueMacro.dumpForNode(node.next),
+         *     ...
+         * } satisfies EvenDataKPA2
+         *
+         */
+        dumpForNode(node: EventNode<any>): MacroData;
+        abstract dumpLinkForNode(node: EventNode<any>): MacroLink;
+    }
+    export class EventMacroValue extends EventMacro<EventValueESType> {
+        dumpLinkForNode(node: EventNode<any>): MacroLink;
+    }
+    export class EventMacroTime extends EventMacro<TimeT> {
+        dumpLinkForNode(node: EventNode<any>): MacroLink;
+    }
+    export class NoteMacro extends Macro<MNote, Note, Note> {
+        eval(note: Note, chart: Chart): MNote;
+        checkSyntax(): KPAError<any> | null;
+        bindNote(note: Note, macroData: MacroData, pos?: string): void;
+        linkProtoNote(note: Note, id: number): void;
+        dumpContent(): NoteMacroBodyData;
+        /**
+         * 为单个节点导出宏名称和参数（若有）
+         * @param node
+         * @example
+         * return {
+         *     start: node.value,
+         *     end: node.next.value,
+         *     macroStart: node.valueMacro.dumpForNode(node),
+         *     macroEnd: node.valueMacro.dumpForNode(node.next),
+         *     ...
+         * } satisfies EvenDataKPA2
+         *
+         */
+        dumpForNote(node: Note): MacroData;
+        dumpLinkForNote(note: Note): NoteMacroLink;
+    }
+    export class MacroLib {
+        timeMacros: Map<string, EventMacroTime>;
+        valueMacros: Map<string, EventMacroValue>;
+        noteMacros: Map<string, NoteMacro>;
+        macroEvaluators: Map<string, MacroEvaluator<EventValueESType>>;
+        dumpTimeMacros(): MacroTimeBodyData[];
+        readTimeMacros(data: MacroTimeBodyData[]): void;
+        dumpNoteMacros(): NoteMacroBodyData[];
+        readNoteMacros(data: NoteMacroBodyData[]): void;
+        dumpValueMacros(): MacroValueBodyData[];
+        readValueMacros(data: MacroValueBodyData[]): void;
+        dumpMacroEvaluators(): MacroEvaluatorBodyData[];
+        readMacroEvaluators(data: MacroEvaluatorBodyData[]): void;
+    }
+}
+declare module "note" {
+    /**
+     * @author Zes M Young
+     */
+    import type { Chart } from "chart";
+    import { NoteType, type NNListDataKPA, type NoteDataKPA, type NoteDataRPE, type NoteNodeDataKPA, type TimeT } from "chartTypes";
+    import type { JudgeLine } from "judgeline";
+    import { JumpArray } from "jumparray";
+    import { type TimeCalculator } from "bpm";
+    import { NodeType } from "util";
+    import { NoteMacro } from "macro";
+    export type HEX = number;
+    export const notePropTypes: {
+        above: string;
+        alpha: string;
+        endTime: string[];
+        isFake: string;
+        positionX: string;
+        size: string;
+        speed: string;
+        startTime: string[];
+        type: string;
+        visibleTime: string;
+        visibleBeats: string;
+        yOffset: string;
+        tint: string[];
+        tintHitEffects: string[];
+        judgeSize: string;
+    };
+    /**
+     * 音符
+     * Basic element in music game.
+     * Has 4 types: tap, drag, flick and hold.
+     * Only hold has endTime; others' endTime is equal to startTime.
+     * For this reason, holds are store in a special list (HNList),
+     * which is sorted by both startTime and endTime,
+     * so that they are accessed correctly and rapidly in the renderer.
+     * Note that Hold and HoldNode are not individually-declared classes.
+     * Hold is a note with type being NoteType.hold,
+     * while HoldNode is a node that contains holds.
+     */
+    export class Note {
+        above: boolean;
+        alpha: number;
+        endTime: [number, number, number];
+        isFake: boolean;
+        /** x coordinate in the judge line */
+        positionX: number;
+        size: number;
+        speed: number;
+        startTime: [number, number, number];
+        type: NoteType;
+        /** @deprecated */
+        visibleTime: number;
+        visibleBeats: number;
+        yOffset: number;
+        parentNode: NoteNode;
+        /** 未设置时为undefined */
+        tint: HEX | undefined;
+        tintHitEffects: HEX | undefined;
+        judgeSize: number;
+        linkedMacros: Set<NoteMacro>;
+        macro: NoteMacro;
+        constructor(data: NoteDataRPE | NoteDataKPA);
+        static fromKPAJSON(data: NoteDataKPA, chart: Chart, pos: string): Note;
+        computeVisibleBeats(timeCalculator: TimeCalculator): void;
+        /**
+         *
+         * @param offset
+         * @returns
+         */
+        clone(offset: TimeT): Note;
+        dumpRPE(timeCalculator: TimeCalculator): NoteDataRPE;
+        dumpKPA(): NoteDataKPA;
+    }
+    export type NNOrHead = NoteNode | NoteNodeLike<NodeType.HEAD>;
+    export type NNOrTail = NoteNode | NoteNodeLike<NodeType.TAIL>;
+    export type AnyNN = NoteNode | NoteNodeLike<NodeType.HEAD> | NoteNodeLike<NodeType.TAIL>;
+    export class NoteNodeLike<T extends NodeType> {
+        type: T;
+        next: NNOrTail;
+        _previous: WeakRef<NNOrHead> | null;
+        parentSeq: NNList;
+        get previous(): NNOrHead | null | undefined;
+        set previous(val: NNOrHead | null | undefined);
+        constructor(type: T);
+    }
+    export class NoteNode extends NoteNodeLike<NodeType.MIDDLE> {
+        totalNode: NNNode;
+        readonly startTime: TimeT;
+        /**
+         * The notes it contains.
+         * If they are holds, they are ordered by their endTime, from late to early.
+         */
+        readonly notes: Note[];
+        parentSeq: NNList;
+        chart: Chart;
+        private static count;
+        id: number;
+        constructor(time: TimeT);
+        static fromKPAJSON(data: NoteNodeDataKPA, chart: Chart, pos: string): NoteNode;
+        get isHold(): boolean;
+        get endTime(): TimeT;
+        add(note: Note): void;
+        sort(note: Note): void;
+        /**
+         * 其他部分均已有序，通过冒泡排序把发生变更的NoteNode移动到正确的位置
+         * @param index 待排序的Note的索引
+         */
+        sort(index: number): void;
+        remove(note: Note): void;
+        accepts(note: Note): boolean;
+        static disconnect(note1: NNOrHead | null | undefined, note2: NNOrTail | null | undefined): void;
+        static connect(note1: NNOrHead | null, note2: NNOrTail): void;
+        static insert(note1: NNOrHead, inserted: NoteNode, note2: NNOrTail): void;
+        dump(): NoteNodeDataKPA;
+    }
+    export class NNList {
+        speed: number;
+        medianYOffset: number;
+        /** 格式为#xxoxx或$xxoxx，亦可自命名 */
+        id: string;
+        head: NoteNodeLike<NodeType.HEAD>;
+        tail: NoteNodeLike<NodeType.TAIL>;
+        currentPoint: NNOrHead;
+        /** 定位上个Note头已过，本身未到的Note */
+        jump: JumpArray<AnyNN>;
+        timesWithNotes: number;
+        timeRanges: [number, number][];
+        effectiveBeats: number;
+        parentLine: JudgeLine;
+        constructor(speed: number, medianYOffset?: number, effectiveBeats?: number);
+        /** 此方法永远用于最新KPAJSON */
+        static fromKPAJSON<T extends boolean>(isHold: T, effectiveBeats: number, data: NNListDataKPA, nnnList: NNNList, chart: Chart, pos: string): T extends true ? HNList : NNList;
+        initJump(): void;
+        /**
+         *
+         * @param beats 目标位置
+         * @param beforeEnd 指定选取该时刻之前还是之后第一个Node，对于非Hold无影响
+         * @param pointer 指针，实现查询位置缓存
+         * @returns
+         */
+        getNodeAt(beats: number, beforeEnd?: boolean): NNOrTail;
+        /**
+         * Get or create a node of given time
+         * @param time
+         * @returns
+         */
+        getNodeOf(time: TimeT): NoteNode;
+        dumpKPA(): NNListDataKPA;
+        getNodesFromOneAndRangeRight(node: NoteNode, rangeRight: TimeT): NoteNode[];
+        getNodesAfterOne(node: NoteNode): NoteNode[];
+        clearEmptyNodes(updatesJump?: boolean): void;
+    }
+    /**
+     * HoldNode的链表
+     * HN is the abbreviation of HoldNode, which is not individually declared.
+     * A NN that contains holds (a type of note) is a HN.
+     */
+    export class HNList extends NNList {
+        /**
+         * 最早的还未结束Hold
+         */
+        holdTailJump: JumpArray<AnyNN>;
+        constructor(speed: number, medianYOffset: number, effectiveBeats?: number);
+        initJump(): void;
+        getNodeAt(beats: number, beforeEnd?: boolean): NNOrTail;
+        insertNoteJumpUpdater(note: NoteNode): () => void;
+    }
+    export type NNNOrHead = NNNode | NNNodeLike<NodeType.HEAD>;
+    export type NNNOrTail = NNNode | NNNodeLike<NodeType.TAIL>;
+    type AnyNNN = NNNode | NNNodeLike<NodeType.HEAD> | NNNodeLike<NodeType.TAIL>;
+    export class NNNodeLike<T extends NodeType> {
+        type: T;
+        previous: NNNOrHead;
+        next: NNNOrTail;
+        startTime: TimeT;
+        constructor(type: T);
+    }
+    export class NNNode extends NNNodeLike<NodeType.MIDDLE> {
+        readonly noteNodes: NoteNode[];
+        readonly holdNodes: NoteNode[];
+        readonly startTime: TimeT;
+        noteOfType: [number, number, number, number];
+        constructor(time: TimeT);
+        get endTime(): TimeT;
+        add(node: NoteNode): void;
+        static connect(note1: NNNOrHead, note2: NNNOrTail): void;
+        static insert(note1: NNNOrHead, inserted: NNNode, note2: NNNOrTail): void;
+    }
+    /**
+     * 二级音符节点链表
+     * contains NNNs
+     * NNN is the abbreviation of NoteNodeNode, which store note (an element in music game) nodes with same startTime
+     * NN is the abbreviation of NoteNode, which stores the notes with the same startTime.
+     */
+    export class NNNList {
+        jump: JumpArray<AnyNNN>;
+        parentChart: Chart;
+        head: NNNodeLike<NodeType.HEAD>;
+        tail: NNNodeLike<NodeType.TAIL>;
+        effectiveBeats: number;
+        timesWithNotes: number;
+        constructor(effectiveBeats: number);
+        initJump(): void;
+        getNodeAt(beats: number, beforeEnd?: boolean): NNNode | NNNodeLike<NodeType.TAIL>;
+        getNode(time: TimeT): NNNode;
+        addNoteNode(noteNode: NoteNode): void;
+    }
+}
+declare module "judgeline" {
+    import type { Chart, JudgeLineGroup } from "chart";
+    import { JudgeLineDataKPA2, type JudgeLineDataKPA, type JudgeLineDataRPE, type NNListDataKPA, type RGB } from "chartTypes";
+    import type { TemplateEasingLib } from "easing";
+    import { EventNodeSequence, SpeedENS } from "event";
+    import { HNList, NNList, Note, NoteNode, NNNList } from "note";
+    import { type TimeCalculator } from "bpm";
+    export interface EventLayer {
+        moveX?: EventNodeSequence;
+        moveY?: EventNodeSequence;
+        rotate?: EventNodeSequence;
+        alpha?: EventNodeSequence;
+    }
+    export interface ExtendedLayer {
+        scaleX?: EventNodeSequence;
+        scaleY?: EventNodeSequence;
+        text?: EventNodeSequence<string>;
+        color?: EventNodeSequence<RGB>;
+    }
+    export class JudgeLine {
+        texture: string;
+        group: JudgeLineGroup;
+        cover: boolean;
+        hnLists: Map<string, HNList>;
+        nnLists: Map<string, NNList>;
+        eventLayers: EventLayer[];
+        speedSequence: SpeedENS;
+        extendedLayer: ExtendedLayer;
+        /** 父判定线，为null表示游离 */
+        father: JudgeLine | null;
+        children: Set<JudgeLine>;
+        zOrder: number;
+        anchor: [number, number];
+        hasAttachUI: boolean;
+        /**
+         * 每帧渲染时所用的变换矩阵，缓存下来用于之后的UI绑定渲染
+         *
+         * 已移除，谱面NPM包不需要这个，播放器侧如要使用，可以用同名接口扩展此类
+         * @removed since 2.0.1
+         */
+        /**
+         * 是否随父线旋转
+         */
+        rotatesWithFather: boolean;
+        id: number;
+        name: string;
+        readonly chart: Chart;
+        constructor(chart: Chart);
+        static fromRPEJSON(chart: Chart, id: number, data: JudgeLineDataRPE, templates: TemplateEasingLib, timeCalculator: TimeCalculator): JudgeLine;
+        static fromKPAJSON(version: number, chart: Chart, id: number, data: JudgeLineDataKPA | JudgeLineDataKPA2, templates: TemplateEasingLib, timeCalculator: TimeCalculator): JudgeLine;
+        getNNListFromOldKPAJSON(lists: Map<string, NNList>, namePrefix: string, isHold: boolean, effectiveBeats: number, listData: NNListDataKPA, nnnList: NNNList, timeCalculator: TimeCalculator): void;
+        getLayer(index: "0" | "1" | "2" | "3" | "ex"): EventLayer | ExtendedLayer;
+        /**
+         * 判定线当前所在的FloorPosition
+         *
+         * 可以理解为：有一个假想的充满音符的瀑布流，判定线在其中或前进或后退
+         */
+        currentFloorPosition: number;
+        cachedFloorPositions: Float64Array;
+        computeCurrentFloorPosition(beats: number, timeCalculator: TimeCalculator): void;
+        getRelativeFloorPositionAt(beats: number, timeCalculator: TimeCalculator): number;
+        /**
+          * 通过速度序列的FloorPosition反解出一个时间范围。
+          *
+          * KPA内核代码中最大的一坨史山，没有之一。
+          *
+          * 谜面渲染时最耗时的函数
+          *
+          * 调用此方法前需要先更新判定线当前的FP。
+          *
+          * startY and endY must not be negative
+          * @param beats
+          * @param timeCalculator
+          * @param startY
+          * @param endY
+          * @returns
+          */
+        computeTimeRange(beats: number, timeCalculator: TimeCalculator, startY: number, endY: number): [number, number][];
+        /**
+         *
+         * @deprecated 1.7.0
+         * @param beats
+         * @param usePrev 如果取到节点，将使用EndNode的值。默认为FALSE
+         * @returns
+         */
+        getValues(beats: number, usePrev?: boolean): [x: number, y: number, theta: number, alpha: number];
+        getStackedValue(type: keyof EventLayer, beats: number, usePrev?: boolean): number;
+        getStackedValueBySeconds(type: keyof EventLayer, beats: number, seconds: number, timeCalculator: TimeCalculator, usePrev?: boolean): number;
+        /**
+         * 获取指定时间点的FloorPosition。
+         *
+         * <del>为了向后兼容，保留了多层速度事件的机制。</del>
+         *
+         * 已经删除了多层速度事件
+         * @param beats
+         * @param timeCalculator
+         * @returns
+         * /
+        getStackedFloorPosition(beats: number, timeCalculator: TimeCalculator) {
+            
+            const length = this.eventLayers.length;
+            let current = 0;
+            for (let index = 0; index < length; index++) {
+                const layer = this.eventLayers[index];
+                if (!layer || !layer.speed) {
+                    break;
+                }
+                current += layer.speed.getFloorPositionAt(beats, timeCalculator);
+            }
+            return current;
+        }//*/
+        /**
+         * 获取对应速度和类型的Note树,没有则创建
+         */
+        getNNList(speed: number, yOffset: number, isHold: boolean, initsJump: boolean): NNList;
+        getNode(note: Note, initsJump: boolean): NoteNode;
+        /**
+         *
+         * @param eventNodeSequences To Collect the sequences used in this line
+         * @returns
+         */
+        dumpKPA(eventNodeSequences: Set<EventNodeSequence<any>>, judgeLineGroups: JudgeLineGroup[]): JudgeLineDataKPA2;
+        updateEffectiveBeats(EB: number): void;
+        static checkinterdependency(judgeLine: JudgeLine, toBeFather: JudgeLine | null): boolean;
+    }
+}
+declare module "expressionEvaluatorContext" {
+    import type TC from "time";
+    import type { NoteType } from "chartTypes";
+    export interface ExpressionEvaluatorContext {
+        easingFns: typeof import("easing").easingFns;
+        easingArray: typeof import("easing").easingArray;
+        rpeEasingArray: typeof import("easing").rpeEasingArray;
+        easingMap: typeof import("easing").easingMap;
+        NoteType: typeof NoteType;
+        TC: typeof TC;
+    }
+    export function getExpressionEvaluatorContext(): ExpressionEvaluatorContext;
+    /**
+     * `index.ts` 中调用该函数设置上下文。
+     * @param ctx
+     */
+    export function setExpressionEvaluatorContext(ctx: ExpressionEvaluatorContext): void;
+}
+declare module "evaluator" {
+    import { Easing } from "easing";
+    import type { EventStartNode, NonLastStartNode } from "event";
+    import { EventValueTypeOfType, InterpreteAs, MacroEvaluatorBodyData, MacroEvaluatorDataKPA2, type ColorEasedEvaluatorKPA2, type EvaluatorDataKPA2, type EventValueESType, type ExpressionEvaluatorDataKPA2, type NumericEasedEvaluatorKPA2, type PhiraAnimVarESType, type RGB, type TextEasedEvaluatorKPA2 } from "chartTypes";
+    import { Chart } from "chart";
+    import { type TimeCalculator } from "bpm";
+    import { ExpressionEvaluatorContext } from "expressionEvaluatorContext";
+    /**
+     * **求值器**
+     *
+     * 基于给定的事件和拍数，返回事件在此点的值。
+     *
+     * 被求值的事件必须是拥有下一个节点的事件。序列尾部的节点（与尾节点相连的节点）不能被求值。
+     * @immutable
+     * @since 2.0.0
+     */
+    export abstract class Evaluator<T extends EventValueESType> {
+        abstract eval(event: NonLastStartNode<T>, beats: number): T;
+        abstract eval(event: NonLastStartNode<T>, seconds: number, timeCalculator: TimeCalculator): T;
+        /** 常量求值器没有可导出的数据，允许返回null */
+        abstract dumpFor(node: EventStartNode<T>): EvaluatorDataKPA2<T> | null;
+    }
+    export class ConstEvaluator<T extends EventValueESType> extends Evaluator<T> {
+        constructor();
+        eval(event: NonLastStartNode<T>, beats: number): T;
+        eval(event: NonLastStartNode<T>, seconds: number, timeCalculator: TimeCalculator): T;
+        dumpFor(node: EventStartNode<T>): EvaluatorDataKPA2<T> | null;
+    }
+    export const CONST_EVALUATOR: ConstEvaluator<any>;
+    export abstract class EasedEvaluator<T extends EventValueESType> extends Evaluator<T> {
+        readonly easing: Easing;
+        constructor(easing: Easing);
+        eval(startNode: NonLastStartNode<T>, beats: number): T;
+        eval(startNode: NonLastStartNode<T>, seconds: number, timeCalculator: TimeCalculator): T;
+        abstract convert(start: T, end: T, progress: number): T;
+        /**
+         * 派生一个类型相同但使用不同缓动的求值器
+         * @param easing
+         * @returns
+         */
+        abstract deriveWithEasing(easing: Easing): EasedEvaluator<T>;
+        static getEvaluatorFromEasing<T extends EventValueESType>(type: EventValueTypeOfType<T>, easing: Easing, interpretedAs?: InterpreteAs): EasedEvaluatorOfType<T>;
+    }
+    export type EasedEvaluatorOfType<T extends EventValueESType> = T extends number ? NumericEasedEvaluator : T extends RGB ? ColorEasedEvaluator : T extends string ? TextEasedEvaluator : VectorEasedEvaluator;
+    export type EasedEvaluatorConstructorOfType<T extends EventValueESType> = T extends number ? typeof NumericEasedEvaluator : T extends RGB ? typeof ColorEasedEvaluator : T extends string ? typeof TextEasedEvaluator : typeof VectorEasedEvaluator;
+    export class NumericEasedEvaluator extends EasedEvaluator<number> {
+        constructor(easing: Easing);
+        private cache?;
+        dumpFor(): NumericEasedEvaluatorKPA2;
+        convert(start: number, end: number, progress: number): number;
+        static default: NumericEasedEvaluator;
+        static evaluatorsOfNormalEasing: NumericEasedEvaluator[];
+        deriveWithEasing(easing: Easing): NumericEasedEvaluator;
+    }
+    export class ColorEasedEvaluator extends EasedEvaluator<RGB> {
+        constructor(easing: Easing);
+        dumpFor(): ColorEasedEvaluatorKPA2;
+        convert(start: RGB, end: RGB, progress: number): RGB;
+        static default: ColorEasedEvaluator;
+        static evaluatorsOfNormalEasing: ColorEasedEvaluator[];
+        deriveWithEasing(easing: Easing): ColorEasedEvaluator;
+    }
+    /**
+     * 数值向量缓动求值器
+     *
+     * 逐分量线性插值，用于Phira特效的vec2/vec4型uniform变量。
+     *
+     * @since 2.3.0
+     */
+    export class VectorEasedEvaluator extends EasedEvaluator<PhiraAnimVarESType> {
+        constructor(easing: Easing);
+        private cache?;
+        dumpFor(): NumericEasedEvaluatorKPA2;
+        convert(start: PhiraAnimVarESType, end: PhiraAnimVarESType, progress: number): PhiraAnimVarESType;
+        static default: VectorEasedEvaluator;
+        static evaluatorsOfNormalEasing: VectorEasedEvaluator[];
+        deriveWithEasing(easing: Easing): VectorEasedEvaluator;
+    }
+    /**
+     * 文本缓动求值器
+     *
+     * 文本缓动求值器可以将文本解读为字符串、浮点数和整形。
+     *
+     * 行为与RPE的`%P%`相似
+     */
+    export class TextEasedEvaluator extends EasedEvaluator<string> {
+        readonly interpretedAs: InterpreteAs;
+        constructor(easing: Easing, interpretedAs?: InterpreteAs);
+        dumpFor(): TextEasedEvaluatorKPA2;
+        convert(value: string, nextValue: string, progress: number): string;
+        static default: TextEasedEvaluator;
+        static evaluatorsOfNoEzAndItpAs: TextEasedEvaluator[][];
+        deriveWithEasing(easing: Easing): EasedEvaluator<string>;
+    }
+    export class MacroEvaluator<T extends EventValueESType> extends Evaluator<T> {
+        expression: string;
+        id: string;
+        readonly consumers: Map<EventStartNode<T>, ExpressionEvaluator<T>>;
+        constructor(expression: string, id: string);
+        compile(node: EventStartNode<T>, chart: Chart): ExpressionEvaluator<T>;
+        assignTo(node: EventStartNode<T>, chart: Chart): void;
+        eval(startNode: NonLastStartNode<T>, beats: number): T;
+        eval(startNode: NonLastStartNode<T>, seconds: number, timeCalculator: TimeCalculator): T;
+        dumpFor(node: EventStartNode<T>): MacroEvaluatorDataKPA2;
+        dumpContent(): MacroEvaluatorBodyData;
+    }
+    export class ExpressionEvaluator<T extends EventValueESType> extends Evaluator<T> {
+        readonly jsExpr: string;
+        readonly func: (t: number, node: NonLastStartNode<T>, ctx: ExpressionEvaluatorContext) => T;
+        constructor(jsExpr: string);
+        eval(startNode: NonLastStartNode<T>, beats: number): T;
+        eval(startNode: NonLastStartNode<T>, seconds: number, timeCalculator: TimeCalculator): T;
+        dumpFor(): ExpressionEvaluatorDataKPA2;
+    }
+}
+declare module "easing" {
+    import { type TemplateEasingBodyData, type EasingDataKPA2, EventType, type SegmentedEasingData, type NormalEasingData, type BezierEasingData, type TemplateEasingData, WrapperEasingData, WrapperEasingBodyData } from "chartTypes";
+    import { type EventNodeSequence } from "event";
+    import { type TupleCoord } from "util";
+    import { type ExpressionEvaluator } from "evaluator";
+    export const easingFns: {
+        linear: (x: number) => number;
+        easeInSine: (x: number) => number;
+        easeOutSine: (x: number) => number;
+        easeInOutSine: (x: number) => number;
+        easeInQuad: (x: number) => number;
+        easeOutQuad: (x: number) => number;
+        easeInOutQuad: (x: number) => number;
+        easeInCubic: (x: number) => number;
+        easeOutCubic: (x: number) => number;
+        easeInOutCubic: (x: number) => number;
+        easeInQuart: (x: number) => number;
+        easeOutQuart: (x: number) => number;
+        easeInOutQuart: (x: number) => number;
+        easeInQuint: (x: number) => number;
+        easeOutQuint: (x: number) => number;
+        easeInOutQuint: (x: number) => number;
+        easeInExpo: (x: number) => number;
+        easeOutExpo: (x: number) => number;
+        easeInOutExpo: (x: number) => number;
+        easeInCirc: (x: number) => number;
+        easeOutCirc: (x: number) => number;
+        easeInOutCirc: (x: number) => number;
+        easeInBack: (x: number) => number;
+        easeOutBack: (x: number) => number;
+        easeInOutBack: (x: number) => number;
+        easeInElastic: (x: number) => number;
+        easeOutElastic: (x: number) => number;
+        easeInOutElastic: (x: number) => number;
+        easeInBounce: (x: number) => number;
+        easeOutBounce: (x: number) => number;
+        easeInOutBounce: (x: number) => number;
+    };
+    type FuncType = "linear" | "sine" | "quad" | "cubic" | "quart" | "quint" | "expo" | "circ" | "back" | "elastic" | "bounce";
+    export const easingFnMap: {
+        [k in FuncType]: [(x: number) => number, (x: number) => number, (x: number) => number];
+    };
+    /**
+     * 缓动基类
+     * Easings are used to describe the rate of change of a parameter over time.
+     * They are used in events, curve note filling, etc.
+     */
+    export abstract class Easing {
+        constructor();
+        /**
+         * 返回当前变化量与变化量之比
+         * 或者当前数值。（参数方程）
+         * @param t 一个0-1的浮点数，代表当前经过时间与总时间之比
+         */
+        abstract getValue(t: number): number;
+        abstract dump(): EasingDataKPA2;
+        segmentedValueGetter(easingLeft: number, easingRight: number): (t: number) => number;
+    }
+    /**
+     * @immutable
+     */
+    export class SegmentedEasing extends Easing {
+        readonly easing: Easing;
+        readonly left: number;
+        readonly right: number;
+        getter: (t: number) => number;
+        constructor(easing: Easing, left: number, right: number);
+        getValue(t: number): number;
+        replace(easing: Easing): Easing;
+        dump(): SegmentedEasingData;
+    }
+    /**
+     * 普通缓动
+     * See https://easings.net/zh-cn to learn about the basic types of easing.
+     *
+     */
+    export class NormalEasing extends Easing {
+        rpeId: number;
+        id: number;
+        funcType: string;
+        easeType: string;
+        _getValue: (t: number) => number;
+        constructor(fn: (t: number) => number);
+        constructor(fn: (t: number) => number);
+        getValue(t: number): number;
+        private dumpCache;
+        dump(): NormalEasingData;
+    }
+    /**
+     * 贝塞尔曲线缓动
+     * uses the Bezier curve formula to describe an easing.
+     */
+    export class BezierEasing extends Easing {
+        readonly cp1: TupleCoord;
+        readonly cp2: TupleCoord;
+        readonly xs: Float64Array;
+        readonly ys: Float64Array;
+        readonly jumper: Uint8Array;
+        constructor(cp1: TupleCoord, cp2: TupleCoord);
+        /**
+         * 从横坐标获得纵坐标
+         * @param t 并不是贝塞尔曲线的参数，它对应一个横坐标数值，范围[0, 1]
+         * @returns
+         */
+        getValue(t: number): number;
+        dump(): BezierEasingData;
+    }
+    /**
+     * 模板缓动
+     * to implement an easing with an eventNodeSequence.
+     * 这是受wikitext的模板概念启发的。
+     * This is inspired by the "template" concept in wikitext.
+     */
+    export class TemplateEasing extends Easing {
+        eventNodeSequence: EventNodeSequence;
+        name: string;
+        constructor(name: string, sequence: EventNodeSequence);
+        getValue(t: number): number;
+        dump(): TemplateEasingData;
+        get valueDelta(): number;
+        get headValue(): number;
+        segmentedValueGetter(easingLeft: number, easingRight: number): (t: number) => number;
+        static checkCircularReference(seq: EventNodeSequence, template: TemplateEasing): boolean;
+    }
+    export class WrapperEasing extends Easing {
+        evaluator: ExpressionEvaluator<number>;
+        start: number;
+        end: number;
+        name: string;
+        constructor(evaluator: ExpressionEvaluator<number>, start: number, end: number, name: string);
+        getValue(t: number): number;
+        dump(): WrapperEasingData;
+    }
+    /**
+     * 缓动库
+     * 用于管理模板缓动
+     * for template easing management
+     *
+     * 谱面的一个属性
+     * a property of chart
+     *
+     * 加载谱面时，先加载事件序列，所需的模板缓动会被加入到缓动库，但并不立即实现，在读取模板缓动时，才实现缓动。
+     * To load a chart, the eventNodeSquences will be first loaded, during which process
+     * the easings will be added to the easing library but not implemented immediately.
+     * They will be implemented when the template easings are read from data.
+     *
+     */
+    export class TemplateEasingLib {
+        getNewSequence: (type: EventType.easing, effectiveBeats: number) => EventNodeSequence<number>;
+        ExpressionEvaluatorCon: typeof ExpressionEvaluator;
+        easings: Map<string, TemplateEasing>;
+        wrapperEasings: Map<string, WrapperEasing>;
+        constructor(getNewSequence: (type: EventType.easing, effectiveBeats: number) => EventNodeSequence<number>, ExpressionEvaluatorCon: typeof ExpressionEvaluator);
+        getOrNew(name: string): TemplateEasing;
+        readWrapperEasings(data: WrapperEasingBodyData[]): void;
+        getWrapper(name: string): WrapperEasing | undefined;
+        /**
+         * 注册一个模板缓动，但不会实现它
+         * register a template easing when reading eventNodeSequences, but does not implement it immediately
+         */
+        require(name: string): void;
+        implement(name: string, sequence: EventNodeSequence): void;
+        /**
+         * 检查所有模板缓动是否实现
+         * check if all easings are implemented
+         * 应当在读取完所有模板缓动后调用
+         * should be invoked after all template easings are read
+         */
+        check(): void;
+        get(key: string): TemplateEasing | undefined;
+        dump(eventNodeSequences: Set<EventNodeSequence>): TemplateEasingBodyData[];
+        dumpWrapperEasings(): WrapperEasingBodyData[];
+    }
+    export const linearEasing: NormalEasing;
+    export const fixedEasing: NormalEasing;
+    export const easingMap: {
+        fixed: {
+            out: NormalEasing;
+            in: NormalEasing;
+            inout: NormalEasing;
+        };
+        linear: {
+            out: NormalEasing;
+            in: NormalEasing;
+            inout: NormalEasing;
+        };
+        sine: {
+            in: NormalEasing;
+            out: NormalEasing;
+            inout: NormalEasing;
+        };
+        quad: {
+            in: NormalEasing;
+            out: NormalEasing;
+            inout: NormalEasing;
+        };
+        cubic: {
+            in: NormalEasing;
+            out: NormalEasing;
+            inout: NormalEasing;
+        };
+        quart: {
+            in: NormalEasing;
+            out: NormalEasing;
+            inout: NormalEasing;
+        };
+        quint: {
+            in: NormalEasing;
+            out: NormalEasing;
+            inout: NormalEasing;
+        };
+        expo: {
+            in: NormalEasing;
+            out: NormalEasing;
+            inout: NormalEasing;
+        };
+        circ: {
+            in: NormalEasing;
+            out: NormalEasing;
+            inout: NormalEasing;
+        };
+        back: {
+            in: NormalEasing;
+            out: NormalEasing;
+            inout: NormalEasing;
+        };
+        elastic: {
+            in: NormalEasing;
+            out: NormalEasing;
+            inout: NormalEasing;
+        };
+        bounce: {
+            in: NormalEasing;
+            out: NormalEasing;
+            inout: NormalEasing;
+        };
+    };
+    /**
+     * 按照KPA的编号
+     */
+    export const easingArray: NormalEasing[];
+    export const rpeEasingArray: NormalEasing[];
+}
+declare module "video" {
+    import { VideoScale, type TimeT, type VideoEventNodeSequenceDataKPA2 } from "chartTypes";
+    import type { PhiraVideo } from "extraTypes";
+    import { EventEndNode, EventNodeLike, EventNodeSequence, EventStartNode } from "event";
+    import { NodeType } from "util";
+    /**
+     * 与{@linkcode VideoScale}一一对应的Phira缩放模式字符串
+     */
+    export const PHIRA_VIDEO_SCALES: readonly ["cropCenter", "inside", "fit"];
+    /**
+     * 将{@linkcode VideoScale}转换为Phira的缩放模式字符串
+     */
+    export const toPhiraScale: (scale: VideoScale) => "cropCenter" | "inside" | "fit";
+    /**
+     * 将Phira的缩放模式字符串转换为{@linkcode VideoScale}
+     */
+    export const fromPhiraScale: (scale: string) => VideoScale;
+    /**
+     * 视频事件起始节点
+     *
+     * 与{@linkcode EventStartNode}的区别：多了一个{@linkcode scale}字段，
+     * 且节点到下一节点之间视频恒定（没有缓动的意义）。
+     *
+     * @since 2.2.0
+     */
+    export class VideoEventStartNode extends EventStartNode<string> {
+        /** 视频缩放模式 */
+        scale: VideoScale;
+        next: VideoEventEndNode | EventNodeLike<NodeType.TAIL, string>;
+        previous: VideoEventEndNode | EventNodeLike<NodeType.HEAD, string>;
+        /**
+         * @param time 节点时间
+         * @param value 视频路径，空串表示无视频
+         * @param scale 缩放模式
+         */
+        constructor(time: TimeT, value: string, scale?: VideoScale);
+        clone(offset?: TimeT): VideoEventStartNode;
+    }
+    /**
+     * 视频事件结束节点
+     *
+     * 与{@linkcode EventEndNode}的区别：值和缩放模式都代理到前一个起始节点，
+     * 因为视频在段内是恒定的。（与{@linkcode BPMEndNode}的做法一致）
+     *
+     * @since 2.2.0
+     */
+    export class VideoEventEndNode extends EventEndNode<string> {
+        previous: VideoEventStartNode;
+        next: VideoEventStartNode;
+        get value(): string;
+        set value(value: string);
+        /** 缩放模式同样代理到前一个起始节点 */
+        get scale(): VideoScale;
+        set scale(scale: VideoScale);
+        constructor(time: TimeT);
+    }
+    /** 视频段，即一个视频的播放区间 */
+    export interface VideoSegment {
+        /** 该视频段的起始节点 */
+        node: VideoEventStartNode;
+        /** 起始拍数 */
+        startBeats: number;
+        /** 结束拍数。最后一个视频段为Infinity */
+        endBeats: number;
+    }
+    /**
+     * 视频事件节点序列
+     *
+     * 结构与{@linkcode EventNodeSequence}完全一致（背靠背的Start/End对），
+     * 但序列的语义是阶梯型的：节点处切换视频，节点之间视频恒定。
+     *
+     * 序列中的第一个节点必定位于[0, 0, 1]，缺失时会自动补一个空路径节点。
+     *
+     * ```
+     * HEAD -> VS0(t=0) -> VE0(t1) -> VS1(t1) -> VE1(t2) -> ... -> VSn -> TAIL
+     * ```
+     *
+     * 与事件序列不同，本序列使用独立的{@linkcode VideoEventNodeSequenceDataKPA2}格式，
+     * 不导出求值器、宏和final节点。
+     *
+     * @since 2.2.0
+     */
+    export class VideoEventNodeSequence extends EventNodeSequence<string> {
+        constructor(effectiveBeats: number);
+        /**
+         * 取指定拍数处的视频起始节点
+         *
+         * 收窄返回值类型，这样 `chart.video.name.getNodeAt(beats).scale` 不用再自己断言。
+         * @since 2.2.1
+         */
+        getNodeAt(beats: number, usePrev?: boolean): VideoEventStartNode;
+        /**
+         * 创建一个仅含一个空路径节点的视频序列
+         */
+        static newVideoSeq(effectiveBeats: number): VideoEventNodeSequence;
+        /**
+         * 从KPA2数据创建视频事件节点序列
+         * @param data
+         * @param effectiveBeats 谱面有效拍数
+         * @param pos 用于报错的位置标识
+         */
+        static fromKPA2JSON(data: VideoEventNodeSequenceDataKPA2 | null | undefined, effectiveBeats: number, pos?: string): VideoEventNodeSequence;
+        /**
+         * 从Phira的extra.json视频列表创建视频事件节点序列
+         *
+         * 视频的alpha与dim不在这里处理，它们是全谱拉通的独立序列。
+         *
+         * @param videos Phira视频列表
+         * @param effectiveBeats 谱面有效拍数
+         * @since 2.2.0
+         */
+        static fromPhiraVideos(videos: PhiraVideo[] | null | undefined, effectiveBeats: number, pos?: string): VideoEventNodeSequence;
+        /**
+         * 导出为KPA2数据
+         */
+        dumpVideo(): VideoEventNodeSequenceDataKPA2;
+        /**
+         * 依次遍历所有视频段
+         */
+        segments(): Generator<VideoSegment>;
+        /**
+         * 获取指定拍数处的缩放模式
+         */
+        getScaleAt(beats: number): VideoScale;
+    }
+}
+declare module "effect" {
+    import { EventEndNode, EventNodeLike, EventNodeSequence, EventStartNode } from "event";
+    import { type EffectEventDataKPA2, type EffectNodeSequenceDataKPA2, type PhiraAnimVarESType, type TimeT } from "chartTypes";
+    import { type PhiraAnimVar, type PhiraAnimVarEvent, type PhiraEffect, type PhiraEffectVars, type PhiraTargetRange } from "extraTypes";
+    import { NodeType } from "util";
+    /** 特效序列ID的前缀，遵循`#${line}.fx`格式以便RPE侧识别 @since 2.3.0 */
+    export const EFFECT_SEQUENCE_ID_PREFIX = "#";
+    /**
+     * {@linkcode PhiraEffect.global} 的缺省值
+     *
+     * 省略 `global` 字段时，特效不影响UI元素。
+     * @since 2.3.0
+     */
+    export const PHIRA_EFFECT_DEFAULT_GLOBAL = false;
+    /**
+     * 空着色器名
+     *
+     * 特效序列是稠密的：段与段之间的空隙由着色器名为空串的填充节点占据，
+     * 空串即"该时段没有特效"。
+     *
+     * @since 2.3.0
+     */
+    export const EMPTY_EFFECT_SHADER = "";
+    /**
+     * 特效事件起始节点
+     *
+     * 值即着色器名，在段内恒定（因此求值器被强制为{@linkcode CONST_EVALUATOR}，
+     * 与{@linkcode VideoEventStartNode}一致）。`global`与`vars`是段的附加属性。
+     *
+     * 序列是稠密的：节点的分管区间是`[time, next.time)`，尾节点之前的节点
+     * 无限延伸。区间内没有特效时由着色器名为{@linkcode EMPTY_EFFECT_SHADER}
+     * 的填充节点占据。
+     *
+     * @since 2.3.0
+     */
+    export class EffectStartNode extends EventStartNode<string> {
+        /** 是否影响UI元素（连击、暂停按钮等） */
+        global: boolean;
+        /**
+         * 作用范围（PhiZone Player 的扩展），`null`表示整个谱面
+         *
+         * `global`为`true`时该字段无效。
+         */
+        targetRange: PhiraTargetRange | null;
+        /**
+         * uniform变量表：变量名 -> 事件序列
+         *
+         * 每个序列的时间区间都被裁剪进本特效的`[start, end]`，
+         * 求值时用`getValueAt(beats)`即可。
+         */
+        vars: Map<string, EventNodeSequence<PhiraAnimVarESType>>;
+        next: EffectEndNode | EventNodeLike<NodeType.TAIL, string>;
+        previous: EffectEndNode | EventNodeLike<NodeType.HEAD, string>;
+        /**
+         * @param time 特效起始时间
+         * @param shader 着色器名，空串表示没有特效
+         * @param global 是否影响UI元素
+         * @param targetRange 作用范围，缺省为整个谱面
+         */
+        constructor(time: TimeT, shader: string, global?: boolean, targetRange?: PhiraTargetRange | null);
+        /** 是否为代表"没有特效"的填充节点 */
+        isEmpty(): boolean;
+        /**
+         * 该特效所属序列在`chart.effects`中的下标
+         *
+         * **与判定线无关**，仅为兼容RPE侧"事件序列归属某条线"的编号习惯而存在。
+         */
+        get line(): number;
+        /** 特效结束时间。尾节点之前的节点无限延伸，此时返回`null` */
+        getEndTime(): TimeT | null;
+        /** 该特效在指定拍数处是否激活 */
+        isActiveAt(beats: number): boolean;
+        /**
+         * 求指定uniform在指定拍数处的值
+         * @returns 变量不存在时返回`undefined`
+         */
+        evalVar(name: string, beats: number): PhiraAnimVarESType | undefined;
+        /** 求所有uniform在指定拍数处的值 */
+        evalVars(beats: number): Record<string, PhiraAnimVarESType>;
+        /**
+         * 由Phira特效数据创建特效起始节点
+         *
+         * `vars`中的每个动画变量都会被转换成区间与特效一致的事件序列。
+         *
+         * @param effect Phira特效数据
+         * @param pos 用于报错的位置标识
+         * @throws {KPAError<ERROR_IDS.INVALID_EFFECT>} 数据结构不合法时
+         */
+        static fromPhiraEffect(effect: PhiraEffect, pos?: string): EffectStartNode;
+        /** 导出为Phira特效数据 */
+        toPhiraEffect(): PhiraEffect;
+        clone(offset?: TimeT): EffectStartNode;
+        /** 深拷贝一个uniform变量序列，offset为整体时间偏移 */
+        private static cloneVarSequence;
+    }
+    /**
+     * 特效事件结束节点
+     *
+     * 与{@linkcode EffectStartNode}背靠背，附加属性代理到前一个起始节点
+     * （与{@linkcode VideoEventEndNode}的做法一致）。
+     *
+     * @since 2.3.0
+     */
+    export class EffectEndNode extends EventEndNode<string> {
+        previous: EffectStartNode;
+        next: EventStartNode<string>;
+        constructor(time: TimeT);
+    }
+    /**
+     * 特效事件节点序列
+     *
+     * 即Phira extra.json的`effects`在谱面模型中的形态。序列内的特效段
+     * **互不重叠**，且都带有相同的{@linkcode EffectStartNode.line}——
+     * 它等于本序列在`chart.effects`中的下标，与判定线无关。
+     *
+     * ```
+     * HEAD -> ES0(t=0, 空) -> EE0(t1) -> ES1(t1) -> EE1(t2) -> ... -> ESn -> TAIL
+     * ```
+     *
+     * 序列始终至少有一个节点（位于`[0, 0, 1]`的填充节点），
+     * 与{@linkcode VideoEventNodeSequence}一致。
+     *
+     * @since 2.3.0
+     */
+    export class EffectNodeSequence extends EventNodeSequence<string> {
+        /** 本序列在`chart.effects`中的下标，与判定线无关，仅为兼容RPE侧 */
+        line: number;
+        constructor(effectiveBeats: number, line?: number);
+        /**
+         * 创建一个仅含一个填充节点的空特效序列
+         *
+         * @param effectiveBeats 谱面有效拍数
+         * @param line 序列在`chart.effects`中的下标
+         */
+        static newEffectSeq(effectiveBeats: number, line?: number): EffectNodeSequence;
+        /** 遍历序列中的特效段（跳过填充节点） */
+        effects(): Generator<EffectStartNode>;
+        /** 遍历指定拍数处激活的特效段 */
+        activeAt(beats: number): Generator<EffectStartNode>;
+        /** 序列中的特效个数 */
+        get effectCount(): number;
+        /**
+         * 把一个特效段插入序列
+         *
+         * 会切开覆盖插入点的填充节点来容纳新区间，保证序列稠密、
+         * 特效段互不重叠。插入点已被真实特效占用时抛错。
+         *
+         * @param node 起始节点，其`next`会被设置
+         * @param endTime 特效结束时间
+         * @throws {KPAError<ERROR_IDS.EFFECT_TIME_OVERLAP>}
+         */
+        insertEffect(node: EffectStartNode, endTime: TimeT): void;
+        /**
+         * 原地修改一个特效段的起止时刻
+         *
+         * 直接改链表上相关节点的时刻并按需插入/收缩填充节点，
+         * **节点对象保持不变**，因此外部引用不会失效。
+         * 向前移动起点、向后移动终点时，若邻位是真实特效（无法收缩）
+         * 会抛错。
+         *
+         * @param node 特效起始节点
+         * @param startTime 新的起始时间
+         * @param endTime 新的结束时间
+         * @throws {KPAError<ERROR_IDS.EFFECT_TIME_OVERLAP>}
+         * @throws {KPAError<ERROR_IDS.EFFECT_END_NOT_AFTER_START>}
+         */
+        setEffectTime(node: EffectStartNode, startTime: TimeT, endTime: TimeT): void;
+        /**
+         * 从序列中移除一个特效段
+         *
+         * 采用"就地置空"：节点退化成填充节点，链表结构不变，
+         * 因此无需更新跳数组。节点不在序列中时抛错。
+         *
+         * @throws {KPAError<ERROR_IDS.EFFECT_NOT_FOUND>}
+         */
+        removeEffect(node: EffectStartNode): void;
+        /**
+         * 从KPA2数据创建特效序列
+         * @param data 序列数据
+         * @param effectiveBeats 谱面有效拍数
+         * @param pos 用于报错的位置标识
+         */
+        static fromKPA2JSON(data: EffectNodeSequenceDataKPA2 | null | undefined, effectiveBeats: number, pos?: string): EffectNodeSequence;
+        /**
+         * 导出为KPA2数据
+         *
+         * 与基类的{@linkcode EventNodeSequence.dump}不同：特效序列没有
+         * 求值器与final节点，且只导出真实特效段（跳过填充节点）。
+         */
+        dumpEffect(): EffectNodeSequenceDataKPA2;
+        /**
+         * 把Phira的`effects`数组打包成特效序列数组
+         *
+         * 采用贪心首次适配的区间分组：每个特效被放入第一个
+         * "末尾时间不晚于其起始时间"的序列，放不下则新开一条序列（新line）。
+         * 这样同一序列内的特效必然互不重叠，序列数等于最大重叠深度。
+         *
+         * @param effects 特效列表，会按起始时间排序（不改入参数）
+         * @param effectiveBeats 谱面有效拍数
+         * @returns 特效序列数组，下标即各序列的`line`
+         */
+        static fromPhiraEffects(effects: PhiraEffect[], effectiveBeats: number): EffectNodeSequence[];
+        /**
+         * 把特效序列数组导出为Phira的`effects`数组
+         *
+         * 结果按起始时间升序，与Phira的extra.json一致。
+         */
+        static toPhiraEffects(sequences: EffectNodeSequence[]): PhiraEffect[];
+        /** 序列中最后一个特效的结束拍数，没有特效时返回`null` */
+        private static lastEffectEndBeats;
+    }
+    /**
+     * Phira特效解析器
+     *
+     * 负责把extra.json里的原始`effects`数据解析、校验、规范化成
+     * {@linkcode PhiraEffect}。解析遵循宽容策略：
+     * 无效条目跳过并`warn`，可自动修复的问题（如关键帧越出特效区间）
+     * 会裁剪并`fix`，最终结果保证：
+     *
+     * - `start` / `end` 为合法时间元组，且 `end` 晚于 `start`；
+     * - `vars` 中每个动画变量的关键帧时间递增、不重叠，且都落在特效区间内；
+     * - 缺省的 `global` 补为 {@linkcode PHIRA_EFFECT_DEFAULT_GLOBAL}，
+     *   缺省的 `easingLeft` / `easingRight` 补为 `0` / `1`。
+     *
+     * @since 2.3.0
+     */
+    export class PhiraEffectParser {
+        /**
+         * 解析extra.json的`effects`数组
+         *
+         * @param raw 原始数据，缺省（`null`/`undefined`）时返回空列表
+         * @param pos 用于报错的位置标识
+         * @returns 按`start`升序排列的特效列表
+         */
+        static parse(raw: unknown, pos?: string): PhiraEffect[];
+        /**
+         * 解析单个特效
+         * @returns 无效时返回`null`（已warn）
+         */
+        static parseEffect(raw: unknown, pos: string): PhiraEffect | null;
+        /**
+         * 解析`targetRange`（PhiZone Player 的扩展）
+         *
+         * `global`为`true`时该字段无效，但这里仍然解析出来，
+         * 由使用方（播放器）决定要不要忽略。
+         *
+         * @returns 缺省或无效时返回`null`（无效时已warn）
+         */
+        static parseTargetRange(raw: unknown, pos: string): PhiraTargetRange | null;
+        /**
+         * 解析`vars`变量表
+         * @returns 变量表，无效变量会被跳过（已warn）
+         */
+        static parseVars(raw: unknown, pos: string, from: TimeT, to: TimeT): PhiraEffectVars;
+        /**
+         * 解析一个动画变量（常量或关键帧数组）
+         *
+         * 关键帧会被按起始时间排序，并剔除重叠的帧（已warn）；
+         * 越出`[from, to]`区间的关键帧时间会被裁剪（`fix`）。
+         *
+         * @returns 无效时返回`undefined`（已warn）
+         */
+        static parseAnimVar(raw: unknown, pos: string, from: TimeT, to: TimeT): PhiraAnimVar<PhiraAnimVarESType> | undefined;
+        /**
+         * 解析单个关键帧
+         * @returns 无效时返回`undefined`（已warn）
+         */
+        static parseAnimVarEvent(raw: unknown, pos: string, from: TimeT, to: TimeT): PhiraAnimVarEvent<PhiraAnimVarESType> | undefined;
+        /**
+         * 解析关键帧的起止值（数值或长度2/4的数值元组）
+         * @returns 无效时返回`undefined`（已warn）
+         */
+        static parseAnimVarValue(raw: unknown, pos: string): PhiraAnimVarESType | undefined;
+        /**
+         * 解析时间元组`[小节, 分子, 分母]`
+         * @returns 无效时返回`null`（已warn）
+         */
+        static parseTime(raw: unknown, pos: string): TimeT | null;
+        /**
+         * 把KPA2的特效事件数据转成Phira特效数据
+         *
+         * 变量序列数据会被转回动画变量，随后由
+         * {@linkcode EffectStartNode.fromPhiraEffect} 统一构建。
+         *
+         * @param data KPA2特效事件数据
+         * @param pos 用于报错的位置标识
+         */
+        static effectFromKPA2(data: EffectEventDataKPA2, pos?: string): PhiraEffect;
+        /** 由缓动编号与缓动窗口构造求值器（缓动编号沿用RPE编号，1为线性） */
+        private static createVarEvaluator;
+        /**
+         * 由Phira的动画变量创建一个uniform变量事件序列
+         *
+         * 序列的时间区间被裁剪进`[from, to]`：
+         * 关键帧越界会被裁剪，首个关键帧之前会补一个常量节点，
+         * 因此序列在`[from, to]`内始终有定义。
+         *
+         * @param animVar 常量或关键帧数组
+         * @param from 区间起点（特效起始时间）
+         * @param to 区间终点（特效结束时间）
+         * @param pos 用于报错的位置标识
+         * @returns 变量序列；`animVar`无效时返回`null`（已warn）
+         */
+        static animVarToSequence(animVar: PhiraAnimVar<PhiraAnimVarESType>, from: TimeT, to: TimeT, pos?: string): EventNodeSequence<PhiraAnimVarESType> | null;
+        /**
+         * 把uniform变量事件序列导出为Phira的动画变量
+         *
+         * 只有单个节点（值无限延伸）时导出为常量，否则导出为关键帧数组。
+         */
+        static sequenceToAnimVar(seq: EventNodeSequence<PhiraAnimVarESType>): PhiraAnimVar<PhiraAnimVarESType>;
+        /** 把关键帧数组按稠密链规则接到`last`之后 */
+        private static appendVarEvents;
+        /** 把KPA2的变量序列数据转回Phira动画变量 */
+        private static varSeqToPhiraAnimVar;
+        /** 从求值器数据中取出缓动编号与缓动窗口 */
+        private static evaluatorDataEasing;
+        private static varEvaluatorEasingType;
+        private static varEvaluatorEasingLeft;
+        private static varEvaluatorEasingRight;
+        /** 合并首尾相接且参数一致的关键帧，减少导出冗余 */
+        private static mergeVarEvents;
+    }
+}
+declare module "rpeChartCompiler" {
+    import type { Chart } from "chart";
+    import { type TimeT, type ChartDataRPE, type JudgeLineDataRPE, type EventDataRPELike, type NoteDataRPE, type EventValueESType } from "chartTypes";
+    import { type EasedEvaluatorOfType } from "evaluator";
+    import { EventEndNode, EventNodeSequence, EventStartNode, SpeedENS } from "event";
+    import type { JudgeLine } from "judgeline";
+    import type { NNList, HNList } from "note";
+    import type { PhiraAnimVar } from "extraTypes";
+    /**
+     * 全生命周期只会编译一次，想多次就再构造一个
+     */
+    export class RPEChartCompiler {
+        chart: Chart;
+        sequenceMap: Map<EventNodeSequence<any>, EventNodeSequence<any>>;
+        interpolationStep: TimeT;
+        deletesEmptyLines: boolean;
+        constructor(chart: Chart);
+        compileChart(): ChartDataRPE;
+        compileJudgeLine(judgeLine: JudgeLine, lines: JudgeLine[]): JudgeLineDataRPE;
+        compileEasedEvent<VT extends EventValueESType>(snode: EventStartNode<VT> & {
+            evaluator: EasedEvaluatorOfType<VT>;
+        }, getValue: (node: EventStartNode<VT> | EventEndNode<VT>) => VT): EventDataRPELike<VT>;
+        dumpEventNodeSequence<VT extends EventValueESType>(sequence: EventNodeSequence<VT>): EventDataRPELike<VT>[];
+        /**
+         * 将数值事件节点序列的某个区间编译为Phira的动画变量
+         *
+         * Phira的动画变量与RPE事件共用同一套缓动编号，但不支持模板缓动
+         * （会先由{@linkcode substitute}展开）、表达式缓动与贝塞尔缓动
+         * （二者会被按{@linkcode interpolationStep}插值成折线）。
+         *
+         * 若区间内恒为同一个值，则返回裸数值而非动画数组。
+         *
+         * @param sequence 数值事件节点序列
+         * @param from 起始拍数（含）
+         * @param to 结束拍数（含）
+         * @returns 常量或动画事件数组
+         * @since 2.2.0
+         */
+        dumpAnimVar(sequence: EventNodeSequence<number>, from: number, to: number): PhiraAnimVar<number>;
+        /**
+         * 向动画变量数组中压入一个区间。
+         *
+         * 区间可能只是原事件的一部分（当视频的边界截在事件中间时），
+         * 此时需要把缓动窗口按比例重新映射；若原事件本身就带
+         * easingLeft/easingRight，则是在其基础上再截一段。
+         *
+         * 表达式缓动与贝塞尔缓动无法用Phira的缓动编号表达，按步长插值成折线。
+         *
+         * @param startBeats 原事件起始拍数
+         * @param endBeats 原事件结束拍数
+         * @param from 截取后的起始拍数
+         * @param to 截取后的结束拍数
+         */
+        private pushAnimVarSegment;
+        dumpSpeedENS(seq: SpeedENS): EventDataRPELike<number>[];
+        compileNNLists(nnLists: NNList[], hnLists: HNList[]): NoteDataRPE[];
+        /**
+         * 倒序转换为数组
+         * @param nnList
+         * @returns 一个按照时间降序排列的数组
+         */
+        nnListToArray(nnList: NNList): NoteDataRPE[];
+        /**
+         * 将当前序列中所有通过模板缓动引用了其他序列的事件直接展开为被引用的序列内容
+         * transform all events that reference other sequences by template easing
+         * into the content of the referenced sequence
+         *
+         * 有点类似于MediaWiki的`{{subst:templateName}}`
+         * @returns
+         */
+        substitute<VT extends EventValueESType>(seq: EventNodeSequence<VT>): EventNodeSequence<VT>;
+        static replaceFilename(filename: string): string;
+    }
+}
+declare module "extra" {
+    import type { Chart } from "chart";
+    import { EventNodeSequence } from "event";
+    import { type EventDataRPELike, type TimeT } from "chartTypes";
+    import { PhiraAnimVar, PhiraEffect, PhiraExtraJson, PhiraVideo } from "extraTypes";
+    import { RPEChartCompiler } from "rpeChartCompiler";
+    /**
+     * 将Phira的动画变量转换为RPE风格的事件数据列表
+     *
+     * Phira的动画变量与RPE事件共用同一套缓动编号，也没有贝塞尔缓动，
+     * 所以可以直接一对一转换。
+     *
+     * 动画变量的时间被当作谱面绝对时间。
+     *
+     * @param animVar 常量或动画事件数组
+     * @param from 区间起点，仅当animVar为常量时用到
+     * @param to 区间终点，仅当animVar为常量时用到
+     * @since 2.2.0
+     */
+    export function animVarToEventData(animVar: PhiraAnimVar<number>, from: TimeT, to: TimeT): EventDataRPELike<number>[];
+    /**
+     * 将谱面编译为Phira的extra.json
+     *
+     * @example
+     * const extra = new ExtraJsonCompiler(chart).compile();
+     */
+    export class ExtraJsonCompiler {
+        chart: Chart;
+        /**
+         * 用于编译动画变量，懒创建
+         *
+         * 因为模板缓动的展开结果会被缓存，所以整个生命周期内复用同一个实例。
+         */
+        protected rpeCompiler: RPEChartCompiler | null;
+        constructor(chart: Chart);
+        compile(): PhiraExtraJson;
+        /**
+         * 导出特效为Phira的`effects`数组
+         *
+         * 由谱面模型中的特效序列拆平而来，按起始时间升序。
+         * 变量序列在构建时已保证关键帧不越出特效区间。
+         *
+         * @returns 特效列表
+         * @since 2.3.0
+         */
+        dumpEffects(): PhiraEffect[];
+        /**
+         * 导出视频列表
+         *
+         * 每个视频的不透明度与变暗程度都由对应的全谱拉通序列在
+         * 该视频播放区间内的片段编译而来。
+         *
+         * Phira的动画变量不支持贝塞尔缓动与表达式缓动，
+         * 这两者会被{@linkcode RPEChartCompiler.interpolationStep}插值成折线。
+         *
+         * @returns 视频列表，空路径的节点会被跳过
+         */
+        dumpVideos(): PhiraVideo[];
+        /**
+         * 将数值序列的某个区间编译为Phira的动画变量
+         * @see {@linkcode RPEChartCompiler.dumpAnimVar}
+         */
+        dumpAnimVar(sequence: EventNodeSequence<number>, from: number, to: number): PhiraAnimVar<number>;
+    }
+}
+declare module "chart" {
+    import { TimeCalculator } from "bpm";
+    import { Easing, SegmentedEasing, TemplateEasing, TemplateEasingLib } from "easing";
+    import { EventNodeSequence, EventStartNode, EventEndNode, EventNode } from "event";
+    import { VideoEventNodeSequence } from "video";
+    import { EffectNodeSequence } from "effect";
+    import type { EffectStartNode } from "effect";
+    import { JudgeLine } from "judgeline";
+    import { NNNList, NNNode, Note } from "note";
+    import { type TimeT, type ValueTypeOfEventType, type BPMSegmentData, type ChartDataRPE, type ChartDataKPA, type EffectNodeSequenceDataKPA2, type EasingDataKPA2, type EvaluatorDataKPA2, type EasedEvaluatorDataOfType, EventType, type EventValueTypeOfType, type EventValueESType, type ExpressionEvaluatorDataKPA2, type ChartDataKPA2, type EventDataKPA2, InterpreteAs, MacroEvaluatorDataKPA2, FinalEventStartNodeDataKPA2, MacroData, MacroLink, NoteMacroLink } from "chartTypes";
+    import { ExpressionEvaluator, type EasedEvaluatorOfType } from "evaluator";
+    import { MacroLib } from "macro";
+    import type { PhiraEffect, PhiraExtraJson } from "extraTypes";
+    /** 事件层上可以编辑的事件类型（速度不在事件层上，单独存在speedSequence） */
+    export type BasicEventName = "moveX" | "moveY" | "rotate" | "alpha";
+    export type UIName = "combo" | "combonumber" | "score" | "pause" | "bar" | "name" | "level";
+    /**
+     * 谱面级视频通道
+     *
+     * 三个序列彼此独立：`name`是阶梯型的视频切换序列，
+     * `alpha`与`dim`则是全谱拉通的常规数值序列，取值均为0~1。
+     *
+     * @since 2.2.0
+     */
+    export interface VideoChannel {
+        /** 视频路径序列 */
+        name: VideoEventNodeSequence;
+        /** 视频不透明度序列，取值0~1 */
+        alpha: EventNodeSequence<number>;
+        /** 视频变暗程度序列，取值0~1 */
+        dim: EventNodeSequence<number>;
+    }
+    /**
+     * 表示一张谱面的核心数据结构
+     *
+     * 包含了谱面的所有元素：判定线、音符、事件序列等信息
+     */
+    export class Chart {
+        /** 谱面中所有的判定线列表 */
+        judgeLines: JudgeLine[];
+        /** 时间计算器，用于处理BPM变化和时间转换 */
+        readonly timeCalculator: TimeCalculator;
+        /** 无父级的根判定线列表 */
+        orphanLines: JudgeLine[];
+        /** 谱面名称 */
+        name: string;
+        /** 谱面难度等级 */
+        level: string;
+        /** 曲师信息 */
+        composer: string;
+        /** 谱师信息 */
+        charter: string;
+        /** 插画师信息 */
+        illustrator: string;
+        /** 谱面偏移时间（秒） */
+        offset: number;
+        /** 模板缓动库，用于管理和复用缓动函数 */
+        readonly templateEasingLib: TemplateEasingLib;
+        readonly macroLib: MacroLib;
+        /** 事件序列映射表，通过ID索引事件序列
+         *
+         * 这里装的是异构序列（数值/文本/颜色），因此用any承载VT
+         */
+        readonly sequenceMap: Map<string, EventNodeSequence<any>>;
+        /** 有效节拍数（基于谱面持续时间计算得出） */
+        effectiveBeats: number;
+        /** 音符节点列表，用于管理谱面上的所有音符 */
+        nnnList: NNNList;
+        /** 判定线组列表，用于组织和分类判定线 */
+        judgeLineGroups: JudgeLineGroup[];
+        /** 谱面持续时间（秒） */
+        duration: number;
+        /**
+         * 谱面级视频通道
+         *
+         * 三条序列彼此独立，均不进入{@linkcode sequenceMap}。
+         * @since 2.2.0
+         */
+        video: VideoChannel;
+        /**
+         * 谱面级特效序列数组
+         *
+         * 每个元素是一条"线"，下标即{@linkcode EffectNodeSequence.line}——
+         * **与判定线无关**，仅为兼容RPE侧"事件序列归属某条线"的编号习惯。
+         * 同一条序列内的特效互不重叠。
+         *
+         * @see {@linkcode EffectNodeSequence}
+         * @since 2.3.0
+         */
+        effects: EffectNodeSequence[];
+        /** 谱面制作所用时间（以秒计） */
+        chartingSeconds: number;
+        /** RPE格式的谱面制作时间（以秒计） */
+        rpeChartingSeconds: number;
+        /** 标记谱面是否已被修改 */
+        modified: boolean;
+        /** 谱面最大连击数 */
+        maxCombo: number;
+        /** 暂停按钮绑定的判定线 */
+        pauseAttach: JudgeLine | null;
+        /** 连击数字绑定的判定线 */
+        combonumberAttach: JudgeLine | null;
+        /** 连击标识绑定的判定线 */
+        comboAttach: JudgeLine | null;
+        /** 进度条绑定的判定线 */
+        barAttach: JudgeLine | null;
+        /** 分数显示绑定的判定线 */
+        scoreAttach: JudgeLine | null;
+        /** 歌曲名称显示绑定的判定线 */
+        nameAttach: JudgeLine | null;
+        /** 难度等级显示绑定的判定线 */
+        levelAttach: JudgeLine | null;
+        /** 仅用于构造时检查
+         * @internal
+         */
+        segmentedTemplates: Map<(SegmentedEasing & {
+            easing: TemplateEasing;
+        }), [string, TimeT]>;
+        constructor();
+        /**
+         * 获取有效节拍数
+         * @returns 基于谱面持续时间计算的有效节拍数
+         */
+        getEffectiveBeats(): number;
+        /**
+         * 从RPE格式的JSON数据创建谱面对象
+         * @param data RPE格式的谱面数据
+         * @param duration 谱面持续时间（秒）
+         * @param extraJson Phira的extra.json，传入时用它初始化视频通道
+         * @returns 创建的Chart对象
+         */
+        static fromRPEJSON(data: ChartDataRPE, duration: number, extraJson?: PhiraExtraJson): Chart;
+        /**
+         * 从KPA格式的JSON数据创建谱面对象
+         * @param data KPA格式的谱面数据
+         * @returns 创建的Chart对象
+         */
+        static fromKPAJSON(data: ChartDataKPA | ChartDataKPA2): Chart;
+        /**
+         * 初始化时间计算器
+         * @param bpmList BPM变化列表
+         */
+        initCalculator(bpmList: BPMSegmentData[]): void;
+        /**
+         * 初始化视频通道
+         *
+         * KPA1没有视频通道，此时保留构造时的默认空序列。
+         *
+         * @param data KPA2谱面数据
+         * @param effectiveBeats 谱面有效拍数
+         * @since 2.2.0
+         */
+        initVideo(data: ChartDataKPA2, effectiveBeats: number): void;
+        /**
+         * 从Phira的extra.json初始化视频通道
+         *
+         * 每个视频各自的alpha与dim动画变量会按时间顺序拼接成两条全谱拉通的序列。
+         * 视频之间的空档由{@linkcode EventNodeSequence.fromRPEJSON}自动补成常量段。
+         *
+         * @param extraJson Phira的extra.json
+         * @param effectiveBeats 谱面有效拍数
+         * @since 2.2.0
+         */
+        initVideoFromExtraJson(extraJson: PhiraExtraJson, effectiveBeats: number): void;
+        /**
+         * 从Phira的extra.json初始化特效序列
+         *
+         * extra.json的`effects`是扁平数组，这里按区间打包成若干条序列
+         * （{@linkcode EffectNodeSequence.fromPhiraEffects}），下标即各序列的`line`。
+         * 无效条目会被跳过。
+         *
+         * @param extraJson Phira的extra.json
+         * @since 2.3.0
+         */
+        initEffectsFromExtraJson(extraJson: PhiraExtraJson): void;
+        /**
+         * 从KPA2数据初始化特效序列
+         *
+         * KPA1没有该字段，此时保留默认的空数组。
+         *
+         * @param data KPA2谱面数据
+         * @param effectiveBeats 谱面有效拍数
+         * @since 2.3.0
+         */
+        initEffects(data: ChartDataKPA2, effectiveBeats: number): void;
+        /**
+         * 往特效序列数组末尾追加一条序列，并维护`line`下标
+         * @returns 新序列的`line`
+         * @since 2.3.0
+         */
+        addEffectSequence(sequence: EffectNodeSequence): number;
+        /**
+         * 从特效序列数组中移除一条序列，并重新编址`line`
+         * @returns 被移除序列的原下标，不存在时返回`-1`
+         * @since 2.3.0
+         */
+        removeEffectSequence(sequence: EffectNodeSequence): number;
+        /** 让每条特效序列的`line`等于其在数组中的下标 */
+        renumberEffectLines(): void;
+        /**
+         * 获取指定拍数处激活的特效段
+         * @param beats 拍数
+         * @returns 激活的特效起始节点，按序列顺序
+         * @since 2.3.0
+         */
+        getActiveEffects(beats: number): EffectStartNode[];
+        /** 导出特效序列为KPA2数据 */
+        dumpEffects(): EffectNodeSequenceDataKPA2[];
+        /** 导出特效为Phira的extra.json的`effects`数组 */
+        dumpPhiraEffects(): PhiraEffect[];
+        /**
+         * 更新有效节拍数
+         * @param duration 新的持续时间
+         */
+        updateEffectiveBeats(duration: number): void;
+        /**
+         * 导出为KPA格式数据
+         * @returns KPA格式的谱面数据对象
+         */
+        dumpKPA(): Required<ChartDataKPA2>;
+        /**
+         * 创建一个新的二级音符节点
+         * @param time 节点时间
+         * @returns 新创建的NNNode对象
+         */
+        createNNNode(time: TimeT): NNNode;
+        /**
+         * 创建一个新的事件节点序列
+         * @param type 事件类型
+         * @param name 序列名称（ID）
+         * @returns 新创建的事件节点序列
+         * @throws {KPAError<ERROR_IDS.SEQUENCE_NAME_OCCUPIED>}
+         */
+        createEventNodeSequence<T extends EventType>(type: T, name: string): EventNodeSequence<ValueTypeOfEventType<T>>;
+        registerEventNodeSequence<T extends EventType>(type: T, name: string, seq: EventNodeSequence<T>): void;
+        /**
+         * 对谱面物量进行重新计数。
+         *
+         * 不会返回值，谱面物量存储在 `this.maxCombo` 中。
+         */
+        countMaxCombo(): void;
+        /**
+         * 按增量更新物量，不重数
+         *
+         * `delta` 为 `NaN`（操作自己说不清）时退化成 {@linkcode countMaxCombo} 全谱重数。
+         * `OperationList` 每次操作后都会自动调用，宿主一般不用手动管。
+         */
+        applyComboDelta(delta: number): void;
+        /**
+         * 将UI绑定到某判定线
+         * @param ui UI名称，与RPEJSON中的代号相同
+         * @param judgeLine 所要绑定的目标判定线
+         * @throws {KPAError<ERROR_IDS.UI_OCCUPIED>}
+         */
+        attachUIToLine(ui: UIName, judgeLine: JudgeLine): void;
+        /**
+         * 移除谱面中某个UI的绑定，使UI进入未绑定状态
+         * @param ui UI名称，与RPEJSON中的相同
+         * @returns
+         */
+        detachUI(ui: UIName): void;
+        /**
+         * 查询指定判定线上绑定的UI组件
+         * @param judgeLine 目标判定线
+         * @returns 绑定到该判定线上的UI组件名称数组
+         */
+        queryJudgeLineUI(judgeLine: JudgeLine): UIName[];
+        /**
+         * 扫描所有用到的判定线贴图（纹理）并返回
+         *
+         * 给谱面播放器的接口，谱面播放器需要在初加载时提供贴图
+         * @returns 所有使用的纹理名称集合
+         */
+        scanAllTextures(): Set<string>;
+        scanAllVideos(): Set<string>;
+        /**
+         * 扫描所有用到的自定义特效着色器路径
+         *
+         * 只有以 `/` 开头的着色器名才是谱面包内的自定义着色器（Phira 约定），
+         * 内置着色器由播放器自己提供，不在此列。
+         *
+         * 给谱面播放器的接口，播放器需要在初加载时向谱面包索取这些文件。
+         * @returns 自定义着色器路径集合，保留开头的 `/`，与 `effect.shader` 一致
+         * @since 2.3.0
+         */
+        scanAllShaders(): Set<string>;
+        /**
+         * 使用KPA2数据创建一个缓动对象。
+         *
+         * 只有对贝塞尔缓动和截段缓动才会创建新对象，其他几种缓动从缓动库等中的对象池获取
+         * @param data 缓动数据
+         * @returns 创建的缓动对象
+         */
+        createEasingFromData(data: EasingDataKPA2): Easing;
+        /**
+         * 使用KPA2数据创建一个求值器对象。
+         *
+         * 求值器只有缓动型和表达式型两类。
+         * @param data 求值器数据
+         * @param type 事件值类型
+         * @returns 创建的求值器对象
+         */
+        bindEvaluator<T extends EventValueESType>(node: EventStartNode<any>, data: EvaluatorDataKPA2<T>, type: EventValueTypeOfType<T>, pos: string): void;
+        /**
+         * 使用KPA2数据创建一个缓动求值器。
+         *
+         * 对于普通缓动，这些求值器是从对应类构造器的静态对象池属性中获取的。
+         * @param data 缓动求值器数据
+         * @param type 事件值类型
+         * @returns 创建的缓动求值器对象
+         */
+        createEasedEvaluator<T extends EventValueESType>(data: EasedEvaluatorDataOfType<T>, type: EventValueTypeOfType<T>): EasedEvaluatorOfType<T>;
+        /**
+         * 用一个缓动和事件类型获取一个缓动求值器
+         * @param easing 缓动对象
+         * @param type 事件值类型
+         * @param interpreteAs 文本解释方式
+         * @returns 对应类型的缓动求值器
+         */
+        getEasedEvaluator<T extends EventValueESType>(easing: Easing, type: EventValueTypeOfType<T>, interpreteAs?: InterpreteAs): EasedEvaluatorOfType<T>;
+        /**
+         * 根据JavaScript表达式创建表达式求值器
+         * @param data 表达式求值器数据
+         * @returns 创建的表达式求值器对象
+         */
+        createExpressionEvaluator<T extends EventValueESType>(data: ExpressionEvaluatorDataKPA2): ExpressionEvaluator<T>;
+        bindMacroEvaluator(node: EventStartNode<EventValueESType>, data: MacroEvaluatorDataKPA2, pos: string): void;
+        /**
+         * 使用KPA2JSON创建一对面对面节点
+         * @param data 事件数据
+         * @param type 事件值类型
+         * @returns 包含起始节点和结束节点的元组
+         */
+        createEventFromData<VT extends EventValueESType>(data: EventDataKPA2<VT>, type: EventValueTypeOfType<VT>, pos: string): [EventStartNode<VT>, EventEndNode<VT>];
+        createFinalEventStartNodeFromData<VT extends EventValueESType>(data: FinalEventStartNodeDataKPA2<VT>, type: EventValueTypeOfType<VT>, pos: string): EventStartNode<VT>;
+        bindTimeMacro(node: EventStartNode<any>, macroData: MacroData, pos: string): void;
+        bindValueMacro(node: EventNode<any>, macroData: MacroData, pos: string): void;
+        linkMacro(node: EventNode<any>, linkData: MacroLink, pos: string): void;
+        bindNoteMacro(note: Note, macroData: MacroData, pos: string): void;
+        linkNoteMacro(note: Note, linkData: NoteMacroLink, pos: string): void;
+        /**
+         * 检查特效作用范围冲突
+         *
+         * 同一时刻生效、范围相交但互不包含、且都没写`exclusive`的两个非global特效，
+         * 交集归谁是不确定的（播放器只能按声明顺序取一个），这里统一 warn。
+         *
+         * @since 3.0.0
+         */
+        checkShaderConflicts(): void;
+        /** 两个特效的时间区间是否重叠（无限延伸的尾段按+∞处理） */
+        private static overlapsInTime;
+        private static describeEffectRange;
+        checkErrors(): void;
+        updateAllFloorPositions(): void;
+        /**
+         * 用于构造谱面时检查
+         */
+        protected checkSegmentedTemplates(): void;
+    }
+    /**
+     * 表示一组判定线的容器
+     *
+     * 用于组织和管理具有相同属性或用途的判定线集合
+     */
+    export class JudgeLineGroup {
+        name: string;
+        /**
+         * 该只读标记只是为了防止外部修改，内部可以修改
+         *
+         * 属于该组的判定线列表，按ID升序排列
+         */
+        judgeLines: readonly JudgeLine[];
+        /**
+         * 创建一个新的判定线组
+         * @param name 组名称
+         */
+        constructor(name: string);
+        /**
+         * 向判定线组添加一条判定线，并且保证其内部的判定线ID是升序排列的。
+         * @param judgeLine 要添加的判定线
+         * @returns
+         */
+        add(judgeLine: JudgeLine): void;
+        /**
+         * 从判定线组移除一条判定线
+         * @param judgeLine 要移除的判定线
+         */
+        remove(judgeLine: JudgeLine): void;
+        /**
+         * 检查该判定线组是否为默认组
+         * @returns 该判定线组是否为默认判定线组，默认的判断标准是：名称为 "Default"（大小写不敏感）
+         */
+        isDefault(): boolean;
+    }
+}
+declare module "event" {
+    import type { Chart } from "chart";
+    import { EventType, type TimeT, type EventDataKPA, type RGB, type EventDataRPELike, InterpreteAs, type ValueTypeOfEventType, type EventDataKPA2, type EventNodeSequenceDataKPA2, type EventValueESType, FinalEventStartNodeDataKPA2 } from "chartTypes";
+    import { TemplateEasingLib, Easing } from "easing";
+    import { type Evaluator } from "evaluator";
+    import { JumpArray } from "jumparray";
+    import { type TimeCalculator } from "bpm";
+    import { NodeType } from "util";
+    import { JudgeLine } from "judgeline";
+    import { EventMacro, EventMacroTime, EventMacroValue, Macroable } from "macro";
+    export class EventNodeLike<T extends NodeType, VT extends EventValueESType = number> {
+        type: T;
+        /** 后一个事件节点 */
+        next: [EventStartNode<VT>, null, ENOrTail<VT>][T] | null;
+        /** 前一个事件节点 */
+        previous: [null, EventStartNode<VT>, ENOrHead<VT>][T] | null;
+        /**
+         * `declare` 而不是 `parentSeq!: …`：
+         *
+         * 带 `!` 断言又没有初始化器的字段，在 `useDefineForClassFields: true`（ES2022 默认）
+         * 下会被发射成自有属性，把子类（`EventEndNode`）原型上的 get/set 访问器**遮蔽**掉，
+         * 于是 end 节点的 `parentSeq` 恒为 undefined（事件面板"没选中事件"）。
+         *
+         * `declare` 只声明类型、不发射，访问器才能正常工作。
+         */
+        parentSeq: EventNodeSequence<VT>;
+        constructor(type: T);
+    }
+    export type ENOrTail<VT extends EventValueESType = number> = EventNode<VT> | EventNodeLike<NodeType.TAIL, VT>;
+    export type ENOrHead<VT extends EventValueESType = number> = EventNode<VT> | EventNodeLike<NodeType.HEAD, VT>;
+    export type AnyEN<VT extends EventValueESType = number> = EventNode<VT> | EventNodeLike<NodeType.HEAD, VT> | EventNodeLike<NodeType.TAIL, VT>;
+    export type EvSoE<VT extends EventValueESType = number> = EventEndNode<VT> | EventStartNode<VT>;
+    /**
+     * 事件节点基类
+     * event node.
+     * 用于代表事件的开始和结束。（EventStartNode表开始，EventEndNode表结束）
+     * Used to represent the starts (EventStartNode) and ends (EventEndNode) of events.
+     * 事件指的是判定线在某个时间段上的状态变化。
+     * Events is the changing of judge line's state in a certain time.
+     * 五种事件类型：移动X，移动Y，旋转，透明度，速度。
+     * 5 basic types of events: moveX, moveY, rotate, alpha, speed.
+     * 事件节点没有类型，类型由它所属的序列决定。
+     * Type is not event nodes' property; it is the property of EventNodeSequence.
+     * Events' type is determined by which sequence it belongs to.
+     * 与RPE不同的是，KPA使用两个节点来表示一个事件，而不是一个对象。
+     * Different from that in RPE, KPA uses two nodes rather than one object to represent an event.
+     */
+    export abstract class EventNode<VT extends EventValueESType = number> extends EventNodeLike<NodeType.MIDDLE, VT> {
+        time: TimeT;
+        value: VT;
+        evaluator: Evaluator<VT>;
+        macro: EventMacroValue;
+        linkedMacros: Set<EventMacro<Macroable>>;
+        constructor(time: TimeT, value: VT);
+        clone(offset?: TimeT): EventStartNode<VT> | EventEndNode<VT>;
+        /**
+         *
+         * @param data
+         * @param templates
+         * @returns
+         * @deprecated
+         */
+        static getEasing(data: EventDataKPA<EventValueESType>, templates: TemplateEasingLib, notSegmented?: boolean): Easing;
+        /**
+         *
+         * @param data
+         * @param templates
+         * @returns
+         * @deprecated
+         */
+        static getEvaluator<VT extends EventValueESType>(data: EventDataKPA<VT>, templates: TemplateEasingLib, interpreteAs?: InterpreteAs): Evaluator<VT>;
+        /**
+         * constructs EventStartNode and EventEndNode from EventDataRPE
+         * @param data
+         * @param templates
+         * @returns
+         */
+        static fromEvent<VT extends RGB | number>(data: EventDataRPELike<VT>, chart: Chart): [EventStartNode<VT>, EventEndNode<VT>];
+        static fromTextEvent(data: EventDataRPELike<string>, templates: TemplateEasingLib): [EventStartNode<string>, EventEndNode<string>];
+        static connect<VT extends EventValueESType>(node1: EventStartNode<VT>, node2: EventEndNode<VT> | EventNodeLike<NodeType.TAIL, VT>): void;
+        static connect<VT extends EventValueESType>(node1: EventEndNode<VT> | EventNodeLike<NodeType.HEAD, VT>, node2: EventStartNode<VT>): void;
+        /**
+         *
+         * @param endNode
+         * @param startNode
+         * @returns 应该在何范围内更新跳数组
+         */
+        static removeNodePair<VT extends EventValueESType>(endNode: EventEndNode<VT>, startNode: EventStartNode<VT>): [EventStartNode<VT> | EventNodeLike<NodeType.HEAD, VT>, EventStartNode<VT> | EventNodeLike<NodeType.TAIL, VT>];
+        static insert<VT extends EventValueESType>(node: EventStartNode<VT>, tarPrev: EventStartNode<VT>): [EventNodeLike<NodeType.HEAD, VT> | EventStartNode<VT>, EventStartNode<VT> | EventNodeLike<NodeType.TAIL, VT>];
+        /**
+         *
+         * @param node
+         * @returns the next node if it is a tailer, otherwise the next start node
+         */
+        static nextStartOfStart<VT extends EventValueESType>(node: EventStartNode<VT>): EventStartNode<VT> | EventNodeLike<NodeType.TAIL, VT>;
+        /**
+         *
+         * @param node
+         * @returns itself if node is a tailer, otherwise the next start node
+         */
+        static nextStartOfEnd<VT extends EventValueESType>(node: EventEndNode<VT> | EventNodeLike<NodeType.TAIL, VT>): EventNodeLike<NodeType.TAIL, VT> | EventStartNode<VT>;
+        static previousStartOfStart<VT extends EventValueESType>(node: EventStartNode<VT>): EventStartNode<VT> | EventNodeLike<NodeType.HEAD, VT>;
+        /**
+         * It does not return the start node which form an event with it.
+         * @param node
+         * @returns
+         */
+        static secondPreviousStartOfEnd<VT extends EventValueESType>(node: EventEndNode<VT>): EventStartNode<VT> | EventNodeLike<NodeType.HEAD, VT>;
+        static nextStartInJumpArray<VT extends EventValueESType>(node: EventStartNode<VT>): EventStartNode<VT> | EventNodeLike<NodeType.TAIL, VT>;
+        /**
+         * 获得一对背靠背的节点。不适用于第一个StartNode
+         * @param node
+         * @returns
+         */
+        static getEndStart<VT extends EventValueESType>(node: EventStartNode<VT> | EventEndNode<VT>): [EventEndNode<VT>, EventStartNode<VT>];
+        static getStartEnd<VT extends EventValueESType>(node: EventStartNode<VT> | EventEndNode<VT>): [EventStartNode<VT>, EventEndNode<VT>];
+        static setToNewOrderedArray<VT extends EventValueESType>(dest: TimeT, set: Set<EventStartNode<VT>>): [EventStartNode<VT>[], EventStartNode<VT>[]];
+        static belongToSequence(nodes: Set<EventStartNode>, sequence: EventNodeSequence): boolean;
+        /**
+         * 检验这些节点对是不是连续的
+         * 如果不是不能封装为模板缓动
+         * @param nodes 有序开始节点数组，必须都是带结束节点的（背靠背）（第一个除外）
+         * @returns
+         */
+        static isContinuous(nodes: EventStartNode[]): boolean;
+    }
+    export class EventStartNode<VT extends EventValueESType = number> extends EventNode<VT> {
+        next: EventEndNode<VT> | EventNodeLike<NodeType.TAIL, VT>;
+        previous: EventEndNode<VT> | EventNodeLike<NodeType.HEAD, VT>;
+        macroTime: EventMacroTime | null;
+        /**
+         * 对于速度事件，从0时刻到此节点的总积分
+         */
+        floorPosition: number;
+        constructor(time: TimeT, value: VT);
+        parentSeq: EventNodeSequence<VT>;
+        /**
+         * 因为是RPE和KPA共用的方法所以easingType可以为字符串
+         * @returns
+         */
+        dump(): EventDataKPA2<VT>;
+        dumpAsFinal(): FinalEventStartNodeDataKPA2<VT>;
+        getValueAt(seconds: number, timeCalculator: TimeCalculator): VT;
+        getValueAt(beats: number): VT;
+        getSpeedValueAt(this: EventStartNode<number>, beats: number): number;
+        /**
+         * 积分获取位移
+         */
+        getLocalFloorPos(this: EventStartNode<number>, beats: number, timeCalculator: TimeCalculator): number;
+        getFullLocalFloorPos(this: EventStartNode<number>, timeCalculator: TimeCalculator): number;
+        isFirstStart(): boolean;
+        isLastStart(): boolean;
+        isSpeed(): boolean;
+        clone(offset?: TimeT): EventStartNode<VT>;
+        clonePair(offset: TimeT): EventStartNode<VT>;
+    }
+    export type NonLastStartNode<VT extends EventValueESType> = EventStartNode<VT> & {
+        next: EventEndNode<VT>;
+    };
+    export class EventEndNode<VT extends EventValueESType = number> extends EventNode<VT> {
+        next: EventStartNode<VT>;
+        previous: EventStartNode<VT>;
+        get parentSeq(): EventNodeSequence<VT>;
+        set parentSeq(_parent: EventNodeSequence<VT>);
+        constructor(time: TimeT, value: VT);
+        getValueAt(beats: number): VT;
+        clone(offset?: TimeT): EventEndNode<VT>;
+    }
+    export enum Monotonicity {
+        increasing = 0,
+        decreasing = 1,
+        swinging = 2
+    }
+    /**
+     * 为一个链表结构。会有一个数组进行快跳。
+     * is the list of event nodes, but not purely start nodes.
+     *
+     * 结构如下：Header -> (StartNode -> [EndNode) -> (StartNode] -> [EndNode) -> ... -> StartNode] -> Tailer.
+     * The structure is like this: Header -> (StartNode -> [EndNode) -> (StartNode] -> [EndNode) -> ... -> StartNode] -> Tailer.
+     *
+     * 用括号标出的两个节点是一个事件，用方括号标出的两个节点是同一时间点的节点。
+     * The each 2 nodes marked by parentheses is an event; the each 2 nodes marked by brackets have the same time.
+     *
+     * 注意尾节点之前的节点不是一个结束节点，而是一个开始节点，其缓动无效。
+     * Note that the node before the tailer is not an end node, but a start node whose easing is meaningless.
+     *
+     * 就是说最后一个节点后取值，显然会取得这个节点的值，与缓动无关。
+     * (i. e. the value after the last event node is its value, not subject to easing, obviously.)
+     *
+     * 如果尾之前的节点是一个结束节点，那么取值会返回undefined，这是不期望的。
+     * If so, the value after that will be undefined, which is not expected.
+     * ("so" refers to the assumption that the node before the tailer is an end node)
+     *
+     * 和NNList和NNNList一样，有跳数组以加速随机读取。
+     * Like NNList and NNNList, it has a jump array to speed up random reading.
+     *
+     * 插入或删除节点时，需要更新跳数组。
+     * Remember to update the jump array when inserting or deleting nodes.
+     */
+    export class EventNodeSequence<VT extends EventValueESType = number> {
+        type: EventType;
+        effectiveBeats: number;
+        /**
+         * @deprecated 谱面属性未实装，以后有必要的时候会添加为其赋值的逻辑
+         */
+        chart: Chart;
+        /** 标识名默认遵循`#${lineid}.${layerid}.${typename}`格式
+         * id follows the format `#${lineid}.${layerid}.${typename}` by default
+         */
+        id: string;
+        head: EventNodeLike<NodeType.HEAD, VT>;
+        tail: EventNodeLike<NodeType.TAIL, VT>;
+        jump?: JumpArray<AnyEN<VT>>;
+        listLength: number;
+        /** 一定是二的幂，避免浮点误差 */
+        jumpAverageBeats: number;
+        /**
+         * 用于速度事件优化
+         */
+        monotonicity: Monotonicity;
+        /**
+         * 使用了该序列的判定线，当前仅用于速度事件对fp的更新
+         */
+        consumerLines: Set<JudgeLine>;
+        constructor(type: EventType, effectiveBeats: number);
+        /**
+         * 获取指定事件类型的事件默认值。
+         * Get the default value of the specified event type.
+         *
+         * 对于文字事件，默认值为空字符串。
+         *
+         * 对于缩放事件，默认值为1.0。
+         *
+         * 对于颜色事件，默认值为黑色（[0, 0, 0]）。
+         *
+         * 对于速度事件，默认值为10（1200像素/秒）。
+         *
+         * 对于一般数值事件，默认值为0。
+         */
+        static getDefaultValueFromEventType(type: EventType): 1 | 0 | 10 | number[] | "";
+        /**
+         * 从RPEJSON数据创建一个事件序列。
+         *
+         * KPAJSON 1.x也会使用此接口
+         * @param type 事件类型（不是数值类型，也不是数值ECMAScript类型）
+         * @param data 事件数据的数组
+         * @param chart
+         * @param pos 当前事件序列应当具有什么ID（用于报错和警告，外部调用可以写空字符串）
+         * @param endValue 结束值（RPEJSON没有）
+         * @returns
+         */
+        static fromRPEJSON<T extends EventType, VT extends EventValueESType = number>(type: T, data: EventDataRPELike<VT>[], chart: Chart, pos: string, endValue?: VT): EventNodeSequence<VT>;
+        /**
+         * 从KPAJSON 2.x数据创建一个事件序列。
+         * @param type 事件类型（不是数值类型，也不是数值ECMAScript类型）
+         * @param data 事件数据的数组
+         * @param chart
+         * @param pos 当前事件序列应当具有什么ID（用于报错和警告）
+         * @param finalNodeData 最终节点数据
+         * @returns
+         */
+        static fromKPA2JSON<T extends EventType, VT extends EventValueESType = number>(type: T, data: EventDataKPA2<VT>[], chart: Chart, pos: string, finalNodeData: FinalEventStartNodeDataKPA2<VT>): EventNodeSequence<VT>;
+        /**
+         * 生成一个新的事件节点序列，仅拥有一个节点。
+         * 需要分配ID！！！！！！
+         * @param type
+         * @param effectiveBeats
+         * @returns
+         */
+        static newSeq<T extends EventType>(type: T, effectiveBeats: number): EventNodeSequence<ValueTypeOfEventType<T>>;
+        initJump(): void;
+        updateJump(from: ENOrHead<VT>, to: ENOrTail<VT>): void;
+        getNodeAt(beats: number, usePrev?: boolean): EventStartNode<VT>;
+        getValueAt(beats: number, usePrev?: boolean): VT;
+        getValueAtBySecs(beats: number, seconds: number, timeCalculator: TimeCalculator, usePrev?: boolean): VT;
+        getFloorPositionAt(this: EventNodeSequence<number>, beats: number, timeCalculator: TimeCalculator): number;
+        /**
+         * 更新某个速度节点之后的FP
+         *
+         * 注意，修改节点并不会影响它的FP，而是它后面的所有节点的FP，节点存的是它所在位置的FP，节点在事件头部
+         * @param this
+         * @param node
+         * @param tc
+         *
+         * @example
+         * node.value += 1;
+         * (node.parentSequence as SpeedENS).updateFloorPositionAfter(node, tc);
+         */
+        updateFloorPositionAfter(this: SpeedENS, node: EventStartNode, tc: TimeCalculator): void;
+        dump(): EventNodeSequenceDataKPA2<VT>;
+        getNodesFromOneAndRangeRight(node: EventStartNode<VT>, rangeRight: TimeT): EventStartNode<VT>[];
+        getNodesAfterOne(node: EventStartNode<VT>): EventStartNode<VT>[];
+        /**
+         * 将多个事件层上的数值性事件节点序列合为一个
+         *
+         * 目前仅用于速度序列，因为就他是线性的（
+         *
+         * 会创建新序列
+         * @param sequences
+         * @throws {KPAError<ERROR_IDS.NEEDS_AT_LEAST_ONE_ENS>}
+         */
+        static mergeSequences(sequences: EventNodeSequence[]): EventNodeSequence<number>;
+        checkErrors(): void;
+        hasReferenceTo(this: EventNodeSequence<number>, seq: EventNodeSequence<number>): true | undefined;
+    }
+    export type SpeedENS = EventNodeSequence<number> & {
+        type: EventType.speed;
+    };
+}
+declare module "env" {
+    import { type TimeT, type EventValueType } from "chartTypes";
+    import { EventNode } from "event";
+    export enum ERROR_IDS {
+        UI_OCCUPIED = 272,
+        SEQUENCE_NAME_OCCUPIED = 1552,
+        SEQUENCE_NODE_TIME_OCCUPIED = 1553,
+        INVALID_EVENT_NODE_SEQUENCE_TYPE = 1568,
+        EVENT_NODE_TIME_NOT_INCREMENTAL = 1569,
+        EVENT_NODE_NOT_DENSE = 1570,
+        EVENT_NODE_SEQUENCE_NOT_FOUND = 1571,
+        PARENT_SEQUENCE_NOT_FOUND = 1585,
+        NEEDS_AT_LEAST_ONE_ENS = 1586,
+        SEQUENCE_TYPE_NOT_CONSISTENT = 1587,
+        EXPECTED_TYPED_ENS = 1600,
+        CANNOT_SUBSTITUTE_EXPRESSION_EVALUATOR = 2096,
+        CANNOT_INSERT_BEFORE_HEAD = 2097,
+        CANNOT_GET_FULL_INTEGRAL_OF_FINAL_START_NODE = 2098,
+        CANNOT_INTERPOLATE_TAILING_START_NODE = 2099,
+        INVALID_EASING_ID = 2592,
+        CANNOT_IMPLEMENT_TEMEAS_WITH_NON_EASING_ENS = 2593,
+        CANNOT_IMPLEMENT_TEMEAS_WITH_NON_NUMERIC_ENS = 2594,
+        UNIMPLEMENTED_TEMPLATE_EASING = 2595,
+        MUST_INTERPOLATE_TEMPLATE_EASING = 2608,
+        NODES_NOT_CONTINUOUS = 2609,
+        NODES_NOT_BELONG_TO_SAME_SEQUENCE = 2610,
+        NODES_HAS_ZERO_DELTA = 2611,
+        TEMPLATE_EASING_CIRCULAR_REFERENCE = 2612,
+        EASING_DELTA_CANNOT_BE_ZERO = 2613,
+        CANNOT_DIVIDE_EXPRESSION_EVALUATOR = 2352,
+        MISSING_MACRO_EVALUATOR_KEY = 2336,
+        MACRO_EVALUATOR_NOT_FOUND = 2337,
+        INVALID_NOTE_PROP_TYPE = 2880,
+        HOLD_HAS_NO_DURATION = 2848,
+        SPEED_0_NOTE_CANNOT_HAVE_NON_0_Y_OFFSET = 2849,
+        INVALID_TIME_TUPLE = 3104,
+        TIME_MACRO_NOT_FOUND = 3360,
+        VALUE_MACRO_NOT_FOUND = 3361,
+        NOTE_MACRO_NOT_FOUND = 3362,
+        UNKNOWN_MACRO_EXPRESSION = 3362,
+        JAVASCRIPT_SYNTAX_ERROR = 3363,
+        PROTO_PRESENT_IN_NONPARAMETRIC = 3376,
+        PARAMETRIC_MACRO_REQUIRES_PROTO_KEY = 3364,
+        MACRO_NOT_PARAMETRIC = 3365,
+        INVALID_EFFECT_LIST = 3616,
+        INVALID_EFFECT = 3617,
+        INVALID_EFFECT_TIME = 3618,
+        EFFECT_END_NOT_AFTER_START = 3619,
+        INVALID_EFFECT_SHADER = 3620,
+        INVALID_EFFECT_VARS = 3621,
+        INVALID_EFFECT_ANIM_VAR = 3622,
+        INVALID_EFFECT_ANIM_VAR_EASING = 3623,
+        EFFECT_ANIM_VAR_TIME_NOT_INCREMENTAL = 3624,
+        EFFECT_ANIM_VAR_OUT_OF_RANGE = 3625,
+        INVALID_EFFECT_GLOBAL = 3626,
+        INVALID_EFFECT_TARGET_RANGE = 3627,
+        SHADER_CONFLICT = 3628,
+        EFFECT_NOT_FOUND = 3632,
+        EFFECT_VAR_NOT_FOUND = 3633,
+        EFFECT_TIME_OVERLAP = 3634
+    }
+    export const ERRORS: {
+        UI_OCCUPIED: (name: string) => string;
+        SEQUENCE_NAME_OCCUPIED: (name: string) => string;
+        SEQUENCE_NODE_TIME_OCCUPIED: (time: TimeT, id: string) => string;
+        INVALID_EVENT_NODE_SEQUENCE_TYPE: (type: any) => string;
+        EXPECTED_TYPED_ENS: (typeStr: keyof typeof EventValueType, id: string, value: unknown) => string;
+        EVENT_NODE_TIME_NOT_INCREMENTAL: (pos: string) => string;
+        PARENT_SEQUENCE_NOT_FOUND: (nodeTime: TimeT) => string;
+        NEEDS_AT_LEAST_ONE_ENS: () => string;
+        SEQUENCE_TYPE_NOT_CONSISTENT: (typeStr: string, but: string) => string;
+        CANNOT_SUBSTITUTE_EXPRESSION_EVALUATOR: () => string;
+        CANNOT_INSERT_BEFORE_HEAD: () => string;
+        CANNOT_GET_FULL_INTEGRAL_OF_FINAL_START_NODE: () => string;
+        CANNOT_INTERPOLATE_TAILING_START_NODE: () => string;
+        INVALID_EASING_ID: (id: string) => string;
+        CANNOT_IMPLEMENT_TEMEAS_WITH_NON_EASING_ENS: (temEasName: string) => string;
+        CANNOT_IMPLEMENT_TEMEAS_WITH_NON_NUMERIC_ENS: (temEasName: string) => string;
+        MUST_INTERPOLATE_TEMPLATE_EASING: () => string;
+        NODES_NOT_CONTINUOUS: () => string;
+        NODES_NOT_BELONG_TO_SAME_SEQUENCE: () => string;
+        NODES_HAS_ZERO_DELTA: () => string;
+        INVALID_NOTE_PROP_TYPE: (prop: string, value: any, type: any) => string;
+        INVALID_TIME_TUPLE: (tuple: any) => string;
+        CANNOT_DIVIDE_EXPRESSION_EVALUATOR: (id: string) => string;
+        UNIMPLEMENTED_TEMPLATE_EASING: (temEasName: string) => string;
+        MISSING_MACRO_EVALUATOR_KEY: (pos: string) => string;
+        MACRO_EVALUATOR_NOT_FOUND: (evaluatorId: string, pos: string) => string;
+        TIME_MACRO_NOT_FOUND: (macroId: string, pos: string) => string;
+        VALUE_MACRO_NOT_FOUND: (macroId: string, pos: string) => string;
+        NOTE_MACRO_NOT_FOUND: (macroId: string, pos: string) => string;
+        UNKNOWN_MACRO_EXPRESSION: (expression: string, macroId: string) => string;
+        PROTO_PRESENT_IN_NONPARAMETRIC: (macroId: string) => string;
+        JAVASCRIPT_SYNTAX_ERROR: (error: Error, macroId: string) => string;
+        PARAMETRIC_MACRO_REQUIRES_PROTO_KEY: (pos: any) => string;
+        MACRO_NOT_PARAMETRIC: (macroId: string, pos: any) => string;
+        EVENT_NODE_SEQUENCE_NOT_FOUND: (id: string, pos: string) => string;
+        EVENT_NODE_NOT_DENSE: (pos: string) => string;
+        HOLD_HAS_NO_DURATION: () => string;
+        TEMPLATE_EASING_CIRCULAR_REFERENCE: (temEasName: string) => string;
+        EASING_DELTA_CANNOT_BE_ZERO: (seqName: string, time: TimeT) => string;
+        SPEED_0_NOTE_CANNOT_HAVE_NON_0_Y_OFFSET: () => string;
+        INVALID_EFFECT_LIST: (pos: string, value: unknown) => string;
+        INVALID_EFFECT: (pos: string, value: unknown) => string;
+        INVALID_EFFECT_TIME: (pos: string, value: unknown) => string;
+        EFFECT_END_NOT_AFTER_START: (pos: string, start: TimeT, end: TimeT) => string;
+        INVALID_EFFECT_SHADER: (pos: string, value: unknown) => string;
+        INVALID_EFFECT_VARS: (pos: string, value: unknown) => string;
+        INVALID_EFFECT_ANIM_VAR: (pos: string, value: unknown) => string;
+        INVALID_EFFECT_ANIM_VAR_EASING: (pos: string, easingType: unknown) => string;
+        EFFECT_ANIM_VAR_TIME_NOT_INCREMENTAL: (pos: string) => string;
+        EFFECT_ANIM_VAR_OUT_OF_RANGE: (pos: string) => string;
+        INVALID_EFFECT_GLOBAL: (pos: string, value: unknown) => string;
+        INVALID_EFFECT_TARGET_RANGE: (pos: string, value: unknown) => string;
+        SHADER_CONFLICT: (pos: string, a: string, b: string) => string;
+        EFFECT_NOT_FOUND: (pos: string) => string;
+        EFFECT_VAR_NOT_FOUND: (name: string, pos: string) => string;
+        EFFECT_TIME_OVERLAP: (id: string, time: TimeT) => string;
+    };
+    type GetEnumKey<TEnum extends Record<string, any>, TValue extends TEnum[keyof TEnum]> = {
+        [K in keyof TEnum]: TEnum[K] extends TValue ? K : never;
+    }[keyof TEnum];
+    type ERROR_NAMES = keyof typeof ERROR_IDS;
+    interface ErrorMap extends Record<ERROR_NAMES, Array<any>> {
+        EVENT_NODE_NOT_DENSE: [EventNode<any>];
+        EVENT_NODE_TIME_NOT_INCREMENTAL: [EventNode<any>];
+    }
+    type ArgsOf<ET extends ERROR_IDS> = GetEnumKey<typeof ERROR_IDS, ET> extends keyof ErrorMap ? ErrorMap[GetEnumKey<typeof ERROR_IDS, ET>] : [];
+    export class KPAError<ET extends ERROR_IDS> extends Error {
+        id: ET;
+        fixed: boolean;
+        args: ArgsOf<ET>;
+        constructor(message: string, id: ET);
+        /**
+         * 对于解析谱面等场景，有时可能需要找出全部的错误，不宜直接抛出错误中断代码执行
+         *
+         * 此时可以调用该方法，该方法会输出错误并把它保存到KPAError的一个`buffer`静态属性下。
+         */
+        warn(...args: ArgsOf<ET>): void;
+        fix(...args: ArgsOf<ET>): void;
+        static buffer: KPAError<ERROR_IDS>[];
+        static flush(): void;
+    }
+    export const err: { [key in keyof typeof ERRORS]: (...args: Parameters<(typeof ERRORS)[key]>) => KPAError<(typeof ERROR_IDS)[key]>; };
+    const _default: {
+        DEFAULT_TEMPLATE_LENGTH: number;
+        BEZIER_INTERPOLATION_DENSITY: number;
+        NNLIST_Y_OFFSET_HALF_SPAN: number;
+        JUMPARRAY_MIN_LENGTH: number;
+        JUMPARRAY_MAX_LENGTH: number;
+        JUMPARRAY_MINOR_SCALE_COUNT: number;
+        ERROR_IDS: typeof ERROR_IDS;
+        err: {
+            UI_OCCUPIED: (name: string) => KPAError<ERROR_IDS.UI_OCCUPIED>;
+            SEQUENCE_NAME_OCCUPIED: (name: string) => KPAError<ERROR_IDS.SEQUENCE_NAME_OCCUPIED>;
+            SEQUENCE_NODE_TIME_OCCUPIED: (time: TimeT, id: string) => KPAError<ERROR_IDS.SEQUENCE_NODE_TIME_OCCUPIED>;
+            INVALID_EVENT_NODE_SEQUENCE_TYPE: (type: any) => KPAError<ERROR_IDS.INVALID_EVENT_NODE_SEQUENCE_TYPE>;
+            EXPECTED_TYPED_ENS: (typeStr: "text" | "color" | "numeric" | "vector", id: string, value: unknown) => KPAError<ERROR_IDS.EXPECTED_TYPED_ENS>;
+            EVENT_NODE_TIME_NOT_INCREMENTAL: (pos: string) => KPAError<ERROR_IDS.EVENT_NODE_TIME_NOT_INCREMENTAL>;
+            PARENT_SEQUENCE_NOT_FOUND: (nodeTime: TimeT) => KPAError<ERROR_IDS.PARENT_SEQUENCE_NOT_FOUND>;
+            NEEDS_AT_LEAST_ONE_ENS: () => KPAError<ERROR_IDS.NEEDS_AT_LEAST_ONE_ENS>;
+            SEQUENCE_TYPE_NOT_CONSISTENT: (typeStr: string, but: string) => KPAError<ERROR_IDS.SEQUENCE_TYPE_NOT_CONSISTENT>;
+            CANNOT_SUBSTITUTE_EXPRESSION_EVALUATOR: () => KPAError<ERROR_IDS.CANNOT_SUBSTITUTE_EXPRESSION_EVALUATOR>;
+            CANNOT_INSERT_BEFORE_HEAD: () => KPAError<ERROR_IDS.CANNOT_INSERT_BEFORE_HEAD>;
+            CANNOT_GET_FULL_INTEGRAL_OF_FINAL_START_NODE: () => KPAError<ERROR_IDS.CANNOT_GET_FULL_INTEGRAL_OF_FINAL_START_NODE>;
+            CANNOT_INTERPOLATE_TAILING_START_NODE: () => KPAError<ERROR_IDS.CANNOT_INTERPOLATE_TAILING_START_NODE>;
+            INVALID_EASING_ID: (id: string) => KPAError<ERROR_IDS.INVALID_EASING_ID>;
+            CANNOT_IMPLEMENT_TEMEAS_WITH_NON_EASING_ENS: (temEasName: string) => KPAError<ERROR_IDS.CANNOT_IMPLEMENT_TEMEAS_WITH_NON_EASING_ENS>;
+            CANNOT_IMPLEMENT_TEMEAS_WITH_NON_NUMERIC_ENS: (temEasName: string) => KPAError<ERROR_IDS.CANNOT_IMPLEMENT_TEMEAS_WITH_NON_NUMERIC_ENS>;
+            MUST_INTERPOLATE_TEMPLATE_EASING: () => KPAError<ERROR_IDS.MUST_INTERPOLATE_TEMPLATE_EASING>;
+            NODES_NOT_CONTINUOUS: () => KPAError<ERROR_IDS.NODES_NOT_CONTINUOUS>;
+            NODES_NOT_BELONG_TO_SAME_SEQUENCE: () => KPAError<ERROR_IDS.NODES_NOT_BELONG_TO_SAME_SEQUENCE>;
+            NODES_HAS_ZERO_DELTA: () => KPAError<ERROR_IDS.NODES_HAS_ZERO_DELTA>;
+            INVALID_NOTE_PROP_TYPE: (prop: string, value: any, type: any) => KPAError<ERROR_IDS.INVALID_NOTE_PROP_TYPE>;
+            INVALID_TIME_TUPLE: (tuple: any) => KPAError<ERROR_IDS.INVALID_TIME_TUPLE>;
+            CANNOT_DIVIDE_EXPRESSION_EVALUATOR: (id: string) => KPAError<ERROR_IDS.CANNOT_DIVIDE_EXPRESSION_EVALUATOR>;
+            UNIMPLEMENTED_TEMPLATE_EASING: (temEasName: string) => KPAError<ERROR_IDS.UNIMPLEMENTED_TEMPLATE_EASING>;
+            MISSING_MACRO_EVALUATOR_KEY: (pos: string) => KPAError<ERROR_IDS.MISSING_MACRO_EVALUATOR_KEY>;
+            MACRO_EVALUATOR_NOT_FOUND: (evaluatorId: string, pos: string) => KPAError<ERROR_IDS.MACRO_EVALUATOR_NOT_FOUND>;
+            TIME_MACRO_NOT_FOUND: (macroId: string, pos: string) => KPAError<ERROR_IDS.TIME_MACRO_NOT_FOUND>;
+            VALUE_MACRO_NOT_FOUND: (macroId: string, pos: string) => KPAError<ERROR_IDS.VALUE_MACRO_NOT_FOUND>;
+            NOTE_MACRO_NOT_FOUND: (macroId: string, pos: string) => KPAError<ERROR_IDS.NOTE_MACRO_NOT_FOUND>;
+            UNKNOWN_MACRO_EXPRESSION: (expression: string, macroId: string) => KPAError<ERROR_IDS.NOTE_MACRO_NOT_FOUND>;
+            PROTO_PRESENT_IN_NONPARAMETRIC: (macroId: string) => KPAError<ERROR_IDS.PROTO_PRESENT_IN_NONPARAMETRIC>;
+            JAVASCRIPT_SYNTAX_ERROR: (error: Error, macroId: string) => KPAError<ERROR_IDS.JAVASCRIPT_SYNTAX_ERROR>;
+            PARAMETRIC_MACRO_REQUIRES_PROTO_KEY: (pos: any) => KPAError<ERROR_IDS.PARAMETRIC_MACRO_REQUIRES_PROTO_KEY>;
+            MACRO_NOT_PARAMETRIC: (macroId: string, pos: any) => KPAError<ERROR_IDS.MACRO_NOT_PARAMETRIC>;
+            EVENT_NODE_SEQUENCE_NOT_FOUND: (id: string, pos: string) => KPAError<ERROR_IDS.EVENT_NODE_SEQUENCE_NOT_FOUND>;
+            EVENT_NODE_NOT_DENSE: (pos: string) => KPAError<ERROR_IDS.EVENT_NODE_NOT_DENSE>;
+            HOLD_HAS_NO_DURATION: () => KPAError<ERROR_IDS.HOLD_HAS_NO_DURATION>;
+            TEMPLATE_EASING_CIRCULAR_REFERENCE: (temEasName: string) => KPAError<ERROR_IDS.TEMPLATE_EASING_CIRCULAR_REFERENCE>;
+            EASING_DELTA_CANNOT_BE_ZERO: (seqName: string, time: TimeT) => KPAError<ERROR_IDS.EASING_DELTA_CANNOT_BE_ZERO>;
+            SPEED_0_NOTE_CANNOT_HAVE_NON_0_Y_OFFSET: () => KPAError<ERROR_IDS.SPEED_0_NOTE_CANNOT_HAVE_NON_0_Y_OFFSET>;
+            INVALID_EFFECT_LIST: (pos: string, value: unknown) => KPAError<ERROR_IDS.INVALID_EFFECT_LIST>;
+            INVALID_EFFECT: (pos: string, value: unknown) => KPAError<ERROR_IDS.INVALID_EFFECT>;
+            INVALID_EFFECT_TIME: (pos: string, value: unknown) => KPAError<ERROR_IDS.INVALID_EFFECT_TIME>;
+            EFFECT_END_NOT_AFTER_START: (pos: string, start: TimeT, end: TimeT) => KPAError<ERROR_IDS.EFFECT_END_NOT_AFTER_START>;
+            INVALID_EFFECT_SHADER: (pos: string, value: unknown) => KPAError<ERROR_IDS.INVALID_EFFECT_SHADER>;
+            INVALID_EFFECT_VARS: (pos: string, value: unknown) => KPAError<ERROR_IDS.INVALID_EFFECT_VARS>;
+            INVALID_EFFECT_ANIM_VAR: (pos: string, value: unknown) => KPAError<ERROR_IDS.INVALID_EFFECT_ANIM_VAR>;
+            INVALID_EFFECT_ANIM_VAR_EASING: (pos: string, easingType: unknown) => KPAError<ERROR_IDS.INVALID_EFFECT_ANIM_VAR_EASING>;
+            EFFECT_ANIM_VAR_TIME_NOT_INCREMENTAL: (pos: string) => KPAError<ERROR_IDS.EFFECT_ANIM_VAR_TIME_NOT_INCREMENTAL>;
+            EFFECT_ANIM_VAR_OUT_OF_RANGE: (pos: string) => KPAError<ERROR_IDS.EFFECT_ANIM_VAR_OUT_OF_RANGE>;
+            INVALID_EFFECT_GLOBAL: (pos: string, value: unknown) => KPAError<ERROR_IDS.INVALID_EFFECT_GLOBAL>;
+            INVALID_EFFECT_TARGET_RANGE: (pos: string, value: unknown) => KPAError<ERROR_IDS.INVALID_EFFECT_TARGET_RANGE>;
+            SHADER_CONFLICT: (pos: string, a: string, b: string) => KPAError<ERROR_IDS.SHADER_CONFLICT>;
+            EFFECT_NOT_FOUND: (pos: string) => KPAError<ERROR_IDS.EFFECT_NOT_FOUND>;
+            EFFECT_VAR_NOT_FOUND: (name: string, pos: string) => KPAError<ERROR_IDS.EFFECT_VAR_NOT_FOUND>;
+            EFFECT_TIME_OVERLAP: (id: string, time: TimeT) => KPAError<ERROR_IDS.EFFECT_TIME_OVERLAP>;
+        };
+        freeze(): void;
+    };
+    export default _default;
+}
+declare module "time" {
+    import { TimeT } from "chartTypes";
+    /**
+     * @static @final
+     */
+    export default class TC {
+        private constructor();
+        static toBeats(beaT: TimeT): number;
+        static getDelta(beaT1: TimeT, beaT2: TimeT): number;
+        /**
+         * @returns beaT1 == beaT2
+         */
+        static eq(beaT1: TimeT, beaT2: TimeT): boolean;
+        /** @returns beaT1 > beaT2 */
+        static gt(beaT1: TimeT, beaT2: TimeT): boolean;
+        /** @returns beaT1 < beaT2 */
+        static lt(beaT1: TimeT, beaT2: TimeT): boolean;
+        static cmp(beaT1: TimeT, beaT2: TimeT): number;
+        /** @returns beaT1 != beaT2 */
+        static ne(beaT1: TimeT, beaT2: TimeT): boolean;
+        /**
+         * @returns beaT1 + beaT2
+         */
+        static add(beaT1: TimeT, beaT2: TimeT): TimeT;
+        /**
+         * @returns beaT1 - beaT2
+         */
+        static sub(beaT1: TimeT, beaT2: TimeT): TimeT;
+        /**
+         * @returns Ratio(a 2-number tuple) = beaT1 / beaT2
+         */
+        static div(beaT1: TimeT, beaT2: TimeT): [number, number];
+        /**
+         * @returns beaT1 * [numerator, denominator]
+         */
+        static mul(beaT: TimeT, ratio: [number, number]): TimeT;
+        /**
+         * 原地规范化时间元组，但仍然返回这个元组，方便使用
+         * validate TimeT in place
+         * @param beaT
+         */
+        static validateIp(beaT: TimeT): TimeT;
+        /**
+         * 相加并约简
+         */
+        static vadd(beaT1: TimeT, beaT2: TimeT): TimeT;
+        /**
+         * 相减并约简
+         */
+        static vsub(beaT1: TimeT, beaT2: TimeT): TimeT;
+        /**
+         * 相乘并约简
+         */
+        static vmul(beaT: TimeT, ratio: [number, number]): TimeT;
+        static gcd(a: number, b: number): number;
+    }
+}
+declare module "operation/basic" {
+    import { Chart } from "chart";
+    export type OpEventType = "do" | "beforedo" | "undo" | "redo" | "error" | "needsupdate" | "maxcombochanged" | "noundo" | "noredo" | "firstmodified" | "needsreflow";
+    interface DirectlyInstaciableEventMap {
+        "noundo": OpEvent;
+        "noredo": OpEvent;
+        "firstmodified": OpEvent;
+    }
+    type CheckFinalOverrides<T> = {
+        [K in keyof T]: K extends keyof OpEventMap ? T[K] extends OpEventMap[K] ? T[K] : never : T[K];
+    };
+    interface OpEventMap extends CheckFinalOverrides<DirectlyInstaciableEventMap> {
+        "error": OperationErrorEvent;
+        "maxcombochanged": MaxComboChangeEvent;
+        "undo": OperationEvent;
+        "redo": OperationEvent;
+        "do": OperationEvent;
+        "beforedo": OperationEvent;
+        "needsupdate": OperationEvent;
+        "needsreflow": NeedsReflowEvent;
+    }
+    /** 操作的执行方向：`do` 是正向执行（含首次执行与重做），`undo` 是撤销 */
+    export type OperationDirection = "do" | "undo";
+    /** 可以被 `onOperation` 监听的操作类 */
+    export type OperationClass = new (...args: any[]) => Operation;
+    /** `onOperation` 的监听器 */
+    export type OperationListener<C extends OperationClass> = (operation: InstanceType<C>, direction: OperationDirection) => void;
+    class OpEvent extends Event {
+        protected constructor(type: OpEventType);
+        /**
+         * 如果这个类型没有对应子类应该用这个
+         */
+        static create(type: keyof DirectlyInstaciableEventMap): OpEvent;
+    }
+    export class NeedsReflowEvent extends OpEvent {
+        condition: number;
+        constructor(condition: number);
+    }
+    export class OperationEvent extends OpEvent {
+        operation: Operation | undefined;
+        /** 操作尚未构造出来时（如懒操作构造抛错）为undefined */
+        constructor(t: "do" | "undo" | "redo" | "error" | "needsupdate" | "beforedo", operation: Operation | undefined);
+    }
+    export class OperationErrorEvent extends OperationEvent {
+        error: Error;
+        constructor(operation: Operation | undefined, error: Error);
+    }
+    export class MaxComboChangeEvent extends OpEvent {
+        comboDelta: number;
+        /**
+         * @param comboDelta 带符号的增量。**已经应用到 `chart.maxCombo` 上了**，
+         * 监听方只应据此刷新 UI，不要再加一遍
+         */
+        constructor(comboDelta: number);
+    }
+    export class OperationList extends EventTarget {
+        readonly chart: Chart;
+        operations: Operation[];
+        undoneOperations: Operation[];
+        /** 按操作类注册的监听器 */
+        private readonly hooks;
+        constructor(chart: Chart);
+        /**
+         * 监听某一类操作的执行与撤销
+         *
+         * 与 `addEventListener("do")` 不同，这里会**穿透**：
+         * - {@linkcode ComplexOperation} 的子操作（如 `NoteSpeedChangeOperation` 里的
+         *   `NotePropChangeOperation` / `NoteRemoveOperation` / `NoteAddOperation`）
+         * - {@linkcode UnionOperation} / {@linkcode LazyOperation} 包装的操作
+         *
+         * 监听的是**类**，子类也会命中（`instanceof`）。被 {@linkcode Operation.rewrite}
+         * 合并掉的变更同样会按 `do` 通知一次——那次变更确实生效了。
+         *
+         * ```ts
+         * operations.onOperation(JudgeLinePropChangeOperation, (op, direction) => {
+         *     if (direction === "do" && op.field === "texture") reload(op.value);
+         * });
+         * ```
+         *
+         * @since 3.0.0
+         */
+        onOperation<C extends OperationClass>(klass: C, listener: OperationListener<C>): void;
+        /** 取消 `onOperation` 注册的监听器（同一个类 + 同一个函数） */
+        offOperation<C extends OperationClass>(klass: C, listener: OperationListener<C>): void;
+        /** 遍历操作树，给匹配的监听器发通知 */
+        private notifyOperation;
+        undo(): void;
+        redo(): void;
+        do(operation: Operation): void;
+        tryDo(returnOperation: () => Operation): void;
+        /**
+         * 处理操作留下的标记
+         *
+         * `maxCombo` 也在这里维护：库自己应用增量（撤销时取负），之后派的
+         * `maxcombochanged` 只是通知，监听方不要再加到 `chart.maxCombo` 上。
+         */
+        processFlags(operation: Operation, direction?: OperationDirection): void;
+        clear(): void;
+        addEventListener<T extends OpEventType>(type: T, listener: (event: OpEventMap[T]) => void, options?: boolean | AddEventListenerOptions): void;
+    }
+    /**
+     * 所有可撤销操作的基类。
+     *
+     * 操作只记录"从什么变成了什么"，不关心何时被调用。`do` 与 `undo`
+     * 必须严格互逆，且一次 `do` 之后紧跟一次 `undo` 应当让谱面回到原状。
+     *
+     * 编辑器通常不直接调用 `do` / `undo`，而是把操作推入
+     * {@linkcode OperationList}，由其负责调用与事件通知。
+     *
+     * @example
+     * ```ts
+     * class ChartRenameOperation extends Operation {
+     *     private original: string;
+     *     constructor(private chart: Chart, public name: string) {
+     *         super();
+     *         this.original = chart.name;
+     *     }
+     *     do() { this.chart.name = this.name; }
+     *     undo() { this.chart.name = this.original; }
+     * }
+     * ```
+     */
+    export abstract class Operation {
+        ineffective: boolean;
+        updatesEditor: boolean;
+        reflows: number;
+        /**
+         * 此操作对谱面总物量产生了多少影响，正增负减。
+         *
+         * 如果操作自身无法评估，应返回NaN，导致全谱重新数清物量
+         */
+        comboDelta: number;
+        constructor();
+        abstract do(chart: Chart): void;
+        abstract undo(chart: Chart): void;
+        rewrite(op: this, chart: Chart): boolean;
+        /**
+         * 在自己内部（含自己）查找操作，返回第一个让 `predicate` 为 `true` 的
+         *
+         * 找不到返回 `null`。默认只检查自己（没有内部操作）；容器操作重写它：
+         * 先用 `predicate(this)` 测自己，再逐个询问子操作。
+         */
+        find(predicate: (operation: Operation) => boolean): Operation | null;
+        toString(): string;
+        static lazy<C extends new (...args: any[]) => any = typeof this>(this: C, ...args: ConstructorParameters<C>): LazyOperation<C>;
+    }
+    /**
+     * 懒操作，实例化的时候不记录任何数据，do的时候才执行真正实例化
+     * 防止连续的操作中状态改变导致的错误
+     *
+     * @example
+     * ```ts
+     * // 不要这样写：构造时就会读取 note 的当前状态
+     * buffer.push(new NoteRemoveOperation(note));
+     * // 而应这样写：真正 do 的时候才去读状态
+     * buffer.push(NoteRemoveOperation.lazy(note));
+     * ```
+     */
+    export class LazyOperation<C extends new (...args: any[]) => any> extends Operation {
+        operationClass: C;
+        args: ConstructorParameters<C>;
+        operation: InstanceType<C> | null;
+        constructor(operationClass: C, ...args: ConstructorParameters<C>);
+        find(predicate: (operation: Operation) => boolean): Operation | null;
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+    /**
+     * C语言借来的概念
+     *
+     * 一个不确定类型的子操作
+     *
+     * 注意这个操作不懒，会在构造时就实例化子操作
+     *
+     * @example
+     * ```ts
+     * // 根据音符类型决定要不要顺带改 endTime，hold以外返回null表示无需子操作
+     * new UnionOperation(() => {
+     *     if (note.type !== NoteType.hold) {
+     *         return new NotePropChangeOperation(note, "endTime", node.startTime);
+     *     }
+     *     return null;
+     * });
+     * ```
+     */
+    export class UnionOperation<T extends Operation | null> extends Operation {
+        operation: T;
+        constructor(matcher: () => T);
+        find(predicate: (operation: Operation) => boolean): Operation | null;
+        do(chart?: Chart): void;
+        undo(chart?: Chart): void;
+    }
+    /**
+     * 由若干子操作拼成的复合操作。
+     *
+     * `do` 按正序执行子操作，`undo` 按逆序回滚；`ineffective` 的子操作会被跳过。
+     * 组合顺序决定了撤销的正确性，因此子操作之间有依赖时要先想清楚顺序。
+     *
+     * @example
+     * ```ts
+     * // 删除判定线：先移除，再把后面所有线的id依次前移
+     * new JudgeLineDeleteOperation(chart, line);
+     * //= ComplexOperation<[JudgeLineRemoveOperation, ...LazyOperation<...>[]]>
+     * ```
+     */
+    export class ComplexOperation<T extends Operation[]> extends Operation {
+        subOperations: T;
+        length: number;
+        constructor(...sub: T);
+        find(predicate: (operation: Operation) => boolean): Operation | null;
+        do(chart?: Chart): void;
+        undo(chart?: Chart): void;
+    }
+}
+declare module "operation/event" {
+    import type { Chart } from "chart";
+    import { VideoScale, type EventValueESType, type TimeT } from "chartTypes";
+    import { TemplateEasing, TemplateEasingLib } from "easing";
+    import { Evaluator } from "evaluator";
+    import { EventEndNode, EventStartNode, EventNodeSequence, EventNode, SpeedENS, NonLastStartNode, EventNodeLike } from "event";
+    import { NodeType } from "util";
+    import { VideoEventStartNode } from "video";
+    import { ComplexOperation, LazyOperation, Operation, UnionOperation } from "operation/basic";
+    /**
+     * 移除一对节点（背靠背）
+     *
+     * 内部会连同左侧面对面的 EndNode 一起摘掉，等于删掉
+     * `[上一时刻, 该节点时刻]` 这一段事件。首节点或已脱离序列的节点会静默失效。
+     *
+     * @example
+     * ```ts
+     * // 删掉 4 拍处的那个事件段
+     * operations.do(new EventNodePairRemoveOperation(seq.getNodeAt(4)));
+     * ```
+     */
+    export class EventNodePairRemoveOperation extends Operation {
+        updatesEditor: boolean;
+        endNode: EventEndNode<any>;
+        startNode: EventStartNode<any>;
+        sequence: EventNodeSequence<any>;
+        originalPrev: EventStartNode<any>;
+        updatesFP: boolean;
+        constructor(node: EventStartNode<any>, updatesFP?: boolean);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+    /**
+     * 将一对孤立的节点对插入到一个开始节点之后的操作。
+     *
+     * 如果这个节点对的时刻与节点对的时刻相同，那么抛出错误。
+     *
+     * @example
+     * ```ts
+     * const start = new EventStartNode([4, 0, 1], 1);
+     * const end = new EventEndNode([6, 0, 1], 2);
+     * EventNode.connect(start, end);
+     * // 插到 2 拍所在节点之后
+     * operations.do(new EventNodePairInsertOperation.lazy(start, seq.getNodeAt(2)));
+     * ```
+     */
+    export class EventNodePairInsertOperation<VT extends EventValueESType> extends Operation {
+        updatesEditor: boolean;
+        node: EventStartNode<VT>;
+        tarPrev: EventStartNode<VT>;
+        sequence: EventNodeSequence<VT>;
+        originalValue: VT;
+        value: VT;
+        updatesFP: boolean;
+        /**
+         *
+         * @param node 要插入的节点 the node to insert
+         * @param targetPrevious 要插在谁后面 The node to insert after, accessed through `EventNodeSequence.getNodeAt(TC.toBeats(node))`
+         */
+        constructor(node: EventStartNode<VT>, targetPrevious: EventStartNode<VT>, updatesFP?: boolean);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+    /**
+     * 插入或覆盖：目标时刻已有事件就改值，否则插入新事件。
+     *
+     * 走哪条路由内部的 UnionOperation 在构造时决定，`overlapping` 为 true
+     * 表示最终是"覆盖"。插入分支用懒操作包裹，避免构造器误判在连接孤立节点。
+     *
+     * @example
+     * ```ts
+     * // 4 拍处有事件就改值，没有就插入
+     * operations.do(new EventNodePairInsertOrOverwriteOperation(node, seq.getNodeAt(4)));
+     * ```
+     */
+    export class EventNodePairInsertOrOverwriteOperation<VT extends EventValueESType> extends UnionOperation<LazyOperation<typeof EventNodePairInsertOperation<VT>> | EventNodeValueChangeOperation<VT>> {
+        overlapping: boolean;
+        constructor(node: EventStartNode<VT>, targetPrevious: EventStartNode<VT>, updatesFP?: boolean);
+    }
+    /**
+     * 自动定位插入点的插入操作。
+     *
+     * 与 {@linkcode EventNodePairInsertOperation} 的区别是不用自己算前一个节点，
+     * 内部按节点时刻调用 `parentSeq.getNodeAt()` 去找。
+     *
+     * @example
+     * ```ts
+     * const node = new EventStartNode([4, 0, 1], 1.0);
+     * operations.do(new EventNodePairAutoInsertOperation(node, seq));
+     * ```
+     */
+    export class EventNodePairAutoInsertOperation<VT extends EventValueESType> extends EventNodePairInsertOperation<VT> {
+        constructor(node: EventStartNode<VT>, parentSeq: EventNodeSequence<VT>, updatesFP?: boolean);
+    }
+    /**
+     * 修改某个事件节点的值。
+     *
+     * 会自动重算速度序列的 floorPosition 与 BPM 缓存；节点已脱离序列时只改值。
+     *
+     * @example
+     * ```ts
+     * operations.do(new EventNodeValueChangeOperation(startNode, 2.0));
+     * ```
+     */
+    export class EventNodeValueChangeOperation<VT extends EventValueESType> extends Operation {
+        updatesEditor: boolean;
+        node: EventNode<VT>;
+        value: VT;
+        originalValue: VT;
+        constructor(node: EventNode<VT>, val: VT);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+        updateSpeedENS(chart: Chart, seq: SpeedENS): void;
+        rewrite(operation: EventNodeValueChangeOperation<VT>, chart: Chart): boolean;
+    }
+    /**
+     * 修改事件的发生时刻。
+     *
+     * 传入 StartNode 或 EndNode 都可以，内部会把它所属的一对背靠背节点整体
+     * 搬到新时刻，并重新接好前后连接与跳数组。
+     *
+     * @example
+     * ```ts
+     * operations.do(new EventNodeTimeChangeOperation(startNode, [4, 0, 1]));
+     * ```
+     */
+    export class EventNodeTimeChangeOperation extends Operation {
+        updatesEditor: boolean;
+        sequence: EventNodeSequence;
+        /**
+         * 这里两个node不是面对面，而是背靠背
+         * i. e. EndNode -> StartNode
+         */
+        startNode: EventStartNode<any>;
+        endNode: EventEndNode<any>;
+        value: TimeT;
+        originalValue: TimeT;
+        originalPrevious: EventStartNode<any>;
+        newPrevious: EventStartNode<any>;
+        constructor(node: EventStartNode<any> | EventEndNode<any>, val: TimeT);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+    /**
+     * 替换事件节点的求值器（缓动 / 表达式）。
+     *
+     * 若序列本身是缓动序列、且新求值器用的是模板缓动，构造时会检查循环引用。
+     *
+     * @example
+     * ```ts
+     * operations.do(new EventNodeEvaluatorChangeOperation(
+     *     startNode, new NumericEasedEvaluator(easeInOutSine)
+     * ));
+     * ```
+     */
+    export class EventNodeEvaluatorChangeOperation<VT extends EventValueESType> extends Operation {
+        node: EventStartNode<VT>;
+        value: Evaluator<VT>;
+        updatesEditor: boolean;
+        originalValue: Evaluator<VT>;
+        constructor(node: EventStartNode<VT>, value: Evaluator<VT>);
+        do(): void;
+        undo(): void;
+    }
+    /**
+     * 把一个事件按固定步长切分成多个节点。
+     *
+     * 只切分、不改形状——中间节点的值取自原事件曲线，所以撤销前后外观一致，
+     * 之后就能单独编辑其中某一段。最后一刀不会落在终点上。
+     *
+     * @example
+     * ```ts
+     * // 每 1/4 拍切一刀
+     * operations.do(new EventInterpolationOperation(startNode, [0, 1, 4]));
+     * ```
+     */
+    export class EventInterpolationOperation<VT extends EventValueESType> extends ComplexOperation<LazyOperation<typeof EventNodePairInsertOperation<VT>>[]> {
+        eventStartNode: EventStartNode<VT>;
+        step: TimeT;
+        updatesEditor: boolean;
+        constructor(eventStartNode: EventStartNode<VT>, step: TimeT);
+    }
+    /**
+     * 把使用模板缓动的事件，替换成模板内部节点展开后的等价事件序列。
+     *
+     * 结果曲线与模板缓动一致，但不再依赖模板库，便于导出到不支持模板的目标格式。
+     *
+     * @throws CANNOT_SUBSTITUTE_EXPRESSION_EVALUATOR 求值器不是缓动型
+     * @throws MUST_INTERPOLATE_TEMPLATE_EASING 缓动不是模板缓动
+     *
+     * @example
+     * ```ts
+     * // 展开后这一段就变成普通事件，可以单独编辑
+     * operations.do(new EventSubstituteOperation(startNode as NonLastStartNode<number>));
+     * ```
+     */
+    export class EventSubstituteOperation<VT extends EventValueESType> extends ComplexOperation<[...LazyOperation<typeof EventNodePairInsertOperation<VT>>[], EventNodeEvaluatorChangeOperation<VT>, EventNodeValueChangeOperation<VT>]> {
+        node: NonLastStartNode<VT>;
+        updatesEditor: boolean;
+        /**
+         *
+         * @param node
+         * @throws {KPAError<ERROR_IDS.CANNOT_SUBSTITUTE_EXPRESSION_EVALUATOR>}
+         * @throws {KPAError<ERROR_IDS.MUST_INTERPOLATE_TEMPLATE_EASING>}
+         */
+        constructor(node: NonLastStartNode<VT>);
+    }
+    /**
+     * 把一段连续的节点打包成一个模板缓动，并用单个事件替代原区间。
+     *
+     * 是 {@linkcode EventSubstituteOperation} 的逆过程。通常用静态方法
+     * {@linkcode EncapsuleOperation.encapsule} 构造，它会先校验这些节点
+     * 是否同属一条序列、首尾值是否相差过大。
+     *
+     * @example
+     * ```ts
+     * const op = EncapsuleOperation.encapsule(
+     *     chart.templateEasingLib, seq, selectedNodes, "myEasing"
+     * );
+     * operations.do(op);
+     * ```
+     */
+    export class EncapsuleOperation extends ComplexOperation<[MultiNodeDeleteOperation, EventNodeEvaluatorChangeOperation<number>, EventNodeValueChangeOperation<number>]> {
+        updatesEditor: boolean;
+        constructor(nodes: EventStartNode<number>[], easing: TemplateEasing);
+        /**
+         * 将一些来自sourceSequence的节点打包为一个用于模板缓动的事件序列
+         * 然后把sourceSequence中的源节点集合替换为单个使用了该模板的事件
+         * @param sourceSequence
+         * @param sourceNodes
+         */
+        static encapsule(templateEasingLib: TemplateEasingLib, sourceSequence: EventNodeSequence, sourceNodes: Set<EventStartNode>, name: string): EncapsuleOperation;
+    }
+    /**
+     * 批量添加节点对
+     *
+     * 节点对需要有序的，且不能有重叠
+     *
+     * 内部把每个节点都交给 {@linkcode EventNodePairInsertOrOverwriteOperation}，
+     * 用"上一个插入点"做游标；速度序列会在整体结束后重算一次 floorPosition。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MultiNodeAddOperation([nodeA, nodeB, nodeC], seq));
+     * ```
+     */
+    export class MultiNodeAddOperation<VT extends EventValueESType> extends ComplexOperation<EventNodePairInsertOrOverwriteOperation<VT>[]> {
+        nodes: EventStartNode<VT>[];
+        seq: EventNodeSequence<VT>;
+        updatesEditor: boolean;
+        updatesFP: boolean;
+        constructor(nodes: EventStartNode<VT>[], seq: EventNodeSequence<VT>);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+    /**
+     * 批量移除事件段。
+     *
+     * 内部按顺序生成懒操作，避免前一次删除影响后一个节点在链表中的定位。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MultiNodeDeleteOperation([seq.getNodeAt(2), seq.getNodeAt(4)]));
+     * ```
+     */
+    export class MultiNodeDeleteOperation extends ComplexOperation<LazyOperation<typeof EventNodePairRemoveOperation>[]> {
+        updatesEditor: boolean;
+        constructor(nodes: EventStartNode<any>[]);
+    }
+    /**
+     * 重命名事件序列的 id，并同步维护 `chart.sequenceMap` 的索引。
+     *
+     * 新旧名字相同时操作无效。判定线 id 变化时由
+     * {@linkcode JudgeLineIdChangeOperation} 批量调用。
+     *
+     * @example
+     * ```ts
+     * operations.do(new EventNodeSequenceRenameOperation(seq, "#0.alpha"));
+     * ```
+     */
+    export class EventNodeSequenceRenameOperation extends Operation {
+        sequence: EventNodeSequence<any>;
+        newName: string;
+        updatesEditor: boolean;
+        originalName: string;
+        constructor(sequence: EventNodeSequence<any>, newName: string);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+    type TimeRange = [TimeT, TimeT];
+    /**
+     * 所有节点事件加上一个值。
+     * 此操作假定了节点被偏移时不会产生“碰撞”。
+     * 节点要有序
+     * @private
+     */
+    export class MultiNodeOffsetOperation extends Operation {
+        nodes: readonly EventStartNode<any>[];
+        offset: TimeT;
+        constructor(nodes: readonly EventStartNode<any>[], offset: TimeT);
+        do(): void;
+        undo(): void;
+    }
+    export class ENSTimeRangeDeleteOperation extends ComplexOperation<[MultiNodeDeleteOperation, MultiNodeOffsetOperation]> {
+        eventNodeSequence: EventNodeSequence<any>;
+        timeRange: TimeRange;
+        beforeToStart: EventStartNode<any> | EventNodeLike<NodeType.HEAD, any>;
+        constructor(eventNodeSequence: EventNodeSequence<any>, timeRange: TimeRange);
+        do(): void;
+        undo(): void;
+    }
+    export class ENSAddBlankOperation extends MultiNodeOffsetOperation {
+        ens: EventNodeSequence<any>;
+        updatesEditor: boolean;
+        constructor(ens: EventNodeSequence<any>, pos: TimeT, length: TimeT);
+        do(): void;
+        undo(): void;
+    }
+    export class VideoEventScaleChangeOperation extends Operation {
+        node: VideoEventStartNode;
+        scale: VideoScale;
+        updatesEditor: boolean;
+        originalScale: VideoScale;
+        constructor(node: VideoEventStartNode, scale: VideoScale);
+        do(): void;
+        undo(): void;
+    }
+}
+declare module "operation/note" {
+    import { Operation, ComplexOperation, UnionOperation } from "operation/basic";
+    import { TimeT } from "chartTypes";
+    import { JudgeLine } from "judgeline";
+    import { Note, NoteNode, NNList } from "note";
+    type NotePropNamePhiZone = "judgeSize" | "tint" | "tintHitEffects";
+    export type NotePropName = "speed" | "type" | "positionX" | "startTime" | "endTime" | "alpha" | "size" | "visibleBeats" | "yOffset" | "above" | "isFake" | NotePropNamePhiZone;
+    /**
+     * 修改 Note 的任意属性值
+     * @example
+     * // 修改 note 的 above 属性
+     * operationList.do(new NotePropChangeOperation(note, "above", true));
+     * // 修改 note 的 speed 属性
+     * // 一般不会这样做，因为修改 note 的 speed 需要把note换到另一个序列（`NNList`）中
+     * // 应使用NoteSpeedChangeOperation。YOffset也是同样的道理。
+     * operationList.do(new NotePropChangeOperation(note, "speed", 1.5));
+     * @template T - 要修改的属性名，必须是 `NotePropName` 类型
+     */
+    export class NotePropChangeOperation<T extends NotePropName> extends Operation {
+        field: T;
+        note: Note;
+        previousValue: Note[T];
+        value: Note[T];
+        updatesEditor: boolean;
+        constructor(note: Note, field: T, value: Note[T]);
+        do(): void;
+        undo(): void;
+        rewrite(operation: NotePropChangeOperation<T>): boolean;
+    }
+    /**
+     * 把音符从它所在的 NoteNode / NNList 上摘下来。
+     *
+     * 只动数据结构，不通知编辑器——这是"物理删除"，语义层的删除请用
+     * {@linkcode NoteDeleteOperation}。hold 音符还会顺带修正尾判跳数组。
+     *
+     * @example
+     * ```ts
+     * // 通常不直接用，而是作为 NoteAddOperation 的配对操作
+     * operations.do(NoteRemoveOperation.lazy(note));
+     * ```
+     */
+    export class NoteRemoveOperation extends Operation {
+        noteNode: NoteNode;
+        note: Note;
+        isHold: boolean;
+        constructor(note: Note);
+        do(): void;
+        undo(): void;
+    }
+    /**
+     * 删除一个 note（语义层面的删除）
+     * 从语义上删除 Note 要用这个操作
+     * 注意：实际移除由 NoteRemoveOperation 完成，NoteDeleteOperation 仅负责更新编辑器
+     * @example
+     * operationList.do(new NoteDeleteOperation(note));
+     */
+    export class NoteDeleteOperation extends NoteRemoveOperation {
+        updatesEditor: boolean;
+    }
+    /**
+     * 批量删除音符。
+     *
+     * 每个音符对应一个 {@linkcode NoteDeleteOperation}，物量按个数累计；
+     * 空集合时整体无效。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MultiNoteDeleteOperation([noteA, noteB, noteC]));
+     * ```
+     */
+    export class MultiNoteDeleteOperation extends ComplexOperation<NoteDeleteOperation[]> {
+        updatesEditor: boolean;
+        constructor(notes: Set<Note> | Note[]);
+    }
+    /**
+     * 把一个音符挂到指定的 NoteNode 上。
+     *
+     * NoteNode 需要调用方先用 `nnList.getNodeOf()` 取到；hold 音符若会让
+     * 该节点变长，会同步更新行尾跳数组。物量在这里 +1（假音符不计）。
+     *
+     * @example
+     * ```ts
+     * const node = line.getNNList(note.speed, note.yOffset, false, true).getNodeOf(note.startTime);
+     * operations.do(new NoteAddOperation(note, node));
+     * ```
+     */
+    export class NoteAddOperation extends Operation {
+        noteNode: NoteNode;
+        note: Note;
+        isHold: boolean;
+        updatesEditor: boolean;
+        constructor(note: Note, node: NoteNode);
+        do(): void;
+        undo(): void;
+    }
+    /**
+     * 批量添加音符。
+     *
+     * 内部会按每个音符的 speed / yOffset 找到它该去的 NNList，再各自生成
+     * {@linkcode NoteAddOperation}。空集合时整体无效。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MultiNoteAddOperation([noteA, noteB], line));
+     * ```
+     */
+    export class MultiNoteAddOperation extends ComplexOperation<NoteAddOperation[]> {
+        updatesEditor: boolean;
+        constructor(notes: Set<Note> | Note[], judgeLine: JudgeLine);
+    }
+    /**
+     * 修改 Note 的时间位置（不直接修改 startTime，而是将 Note 移动到另一个 NoteNode）
+     * 注意：不能直接修改 note.startTime 属性，需要通过 getNodeOf 获取目标时间的 NoteNode
+     * @example
+     * // 将 note 移动到目标时间位置
+     * const targetNode = note.parentNode.parentSeq.getNodeOf(targetTime);
+     * operationList.do(new NoteTimeChangeOperation(note, targetNode));
+     */
+    export class NoteTimeChangeOperation extends ComplexOperation<[
+        NoteRemoveOperation,
+        NotePropChangeOperation<"startTime">,
+        NoteAddOperation,
+        UnionOperation<NotePropChangeOperation<"endTime"> | null>
+    ]> {
+        note: Note;
+        comboDelta: number;
+        constructor(note: Note, noteNode: NoteNode);
+        rewrite(operation: NoteTimeChangeOperation): boolean;
+        static byTime(note: Note, startTime: TimeT): NoteTimeChangeOperation;
+    }
+    /**
+     * 修改 hold 音符的 endTime 属性
+     * 直接修改 hold 音符的 endTime（不同于 NoteTimeChangeOperation）
+     * @example
+     * // 修改 hold 音符的结束时间
+     * operationList.do(new HoldEndTimeChangeOperation(note, newEndTime));
+     */
+    export class HoldEndTimeChangeOperation extends NotePropChangeOperation<"endTime"> {
+        constructor(note: Note, value: TimeT);
+        do(): void;
+        undo(): void;
+        rewrite(operation: HoldEndTimeChangeOperation): boolean;
+    }
+    /**
+     * 修改 Note 的 speed 属性
+     * 需要传入 JudgeLine 参数，因为 speed 变化会影响 note 在何 NNList 中
+     * @example
+     * // 修改 note 的 speed 值
+     * operationList.do(new NoteSpeedChangeOperation(note, 2.0, judgeLine));
+     */
+    export class NoteSpeedChangeOperation extends ComplexOperation<[NotePropChangeOperation<"speed">, NoteRemoveOperation, NoteAddOperation]> {
+        note: Note;
+        updatesEditor: boolean;
+        constructor(note: Note, value: number, line: JudgeLine);
+    }
+    /**
+     * 修改 Note 的 yOffset 属性。
+     *
+     * 与 {@linkcode NoteSpeedChangeOperation} 同理，yOffset 决定了音符落在哪个
+     * NNList，所以要"改值 + 摘除 + 重新插入"。speed 为 0 时 yOffset 必须为 0，
+     * 否则操作无效。
+     *
+     * @example
+     * ```ts
+     * operations.do(new NoteYOffsetChangeOperation(note, 50, judgeLine));
+     * ```
+     */
+    export class NoteYOffsetChangeOperation extends ComplexOperation<[NotePropChangeOperation<"yOffset">, NoteRemoveOperation, NoteAddOperation]> {
+        note: Note;
+        updatesEditor: boolean;
+        constructor(note: Note, value: number, line: JudgeLine);
+    }
+    /**
+     * 修改 Note 的 type 属性（音符类型）
+     * 在 tap/drag/flick/hold 之间切换，切换到/从 hold 时需要重新定位 NoteNode
+     * @example
+     * // 将 note 改为 hold 类型
+     * operationList.do(new NoteTypeChangeOperation(note, NoteType.hold));
+     */
+    export class NoteTypeChangeOperation extends ComplexOperation<[NotePropChangeOperation<"type">, NoteRemoveOperation, NoteAddOperation] | [NotePropChangeOperation<"type">]> {
+        note: Note;
+        value: number;
+        constructor(note: Note, value: number);
+    }
+    /**
+     * 把一组音符整体平移指定拍数。
+     *
+     * 音符时刻本身不可变，所以做法是改所属 NoteNode —— 这里直接操作内部结构
+     * 而不是组合多个 {@linkcode NoteTimeChangeOperation}，因为后者会反复重建
+     * 跳数组。`lazy` 静态方法被显式禁用（无效操作，不应延迟构造）。
+     *
+     * @author Zes Minkey Young
+     *
+     * @example
+     * ```ts
+     * // 把 4 拍之后的所有音符往后推 2 拍
+     * const notes = nnList.getNodesAfterOne(nnList.getNodeOf([4, 0, 1])).flatMap(n => n.notes);
+     * operations.do(new MultiNoteOffsetOperation(nnList, notes, [2, 0, 1]));
+     * ```
+     */
+    export class MultiNoteOffsetOperation extends Operation {
+        nnList: NNList;
+        notes: readonly Note[];
+        offset: TimeT;
+        constructor(nnList: NNList, notes: readonly Note[], offset: TimeT);
+        do(): void;
+        undo(): void;
+        private static lazy;
+    }
+    type TimeRange = [TimeT, TimeT];
+    /**
+     * 删除 NNList 上一段时间内的所有音符，并把后面的音符整体前移，补上空缺。
+     *
+     * 等价于"删掉区间 + 后续左移区间长度"，结束后会清理空节点。
+     *
+     * @example
+     * ```ts
+     * // 删掉 4~8 拍，后面的音符整体前移 4 拍
+     * operations.do(new NNListTimeRangeDeleteOperation(nnList, [[4, 0, 1], [8, 0, 1]]));
+     * ```
+     */
+    export class NNListTimeRangeDeleteOperation extends ComplexOperation<[MultiNoteDeleteOperation, MultiNoteOffsetOperation]> {
+        nnList: NNList;
+        timeRange: TimeRange;
+        updatesJump: boolean;
+        constructor(nnList: NNList, timeRange: TimeRange, updatesJump?: boolean);
+        do(): void;
+        undo(): void;
+    }
+    /**
+     * 在 NNList 的指定位置插入一段空白，后面的音符整体后移。
+     *
+     * @example
+     * ```ts
+     * // 在 4 拍处插入 2 拍空白
+     * operations.do(new NNListAddBlankOperation(nnList, [4, 0, 1], [2, 0, 1]));
+     * ```
+     */
+    export class NNListAddBlankOperation extends MultiNoteOffsetOperation {
+        updatesEditor: boolean;
+        constructor(nnList: NNList, pos: TimeT, length: TimeT);
+    }
+}
+declare module "operation/line" {
+    import { Chart, JudgeLineGroup, BasicEventName, UIName } from "chart";
+    import { ExtendedEventTypeName, RGB } from "chartTypes";
+    import { EventNodeSequence } from "event";
+    import { JudgeLine } from "judgeline";
+    import { ComplexOperation, LazyOperation, Operation } from "operation/basic";
+    import { EventNodeSequenceRenameOperation } from "operation/event";
+    enum JudgeLinesEditorLayoutType {
+        ordered = 1,
+        tree = 2,
+        grouped = 4
+    }
+    /**
+     * 修改判定线的父判定线（或脱离父线）。
+     *
+     * 传入 `null` 表示脱离，此时判定线会进入 `chart.orphanLines`。
+     * 若目标父线是本线的后代，会形成环，构造时判定为 `ineffective` 静默失效，
+     * 调用方应当先用 {@linkcode JudgeLine.checkinterdependency} 自行判断并抛错。
+     *
+     * @example
+     * ```ts
+     * // 挂到另一条线下；传 null 表示脱离
+     * operations.do(new JudgeLineInheritanceChangeOperation(chart, line, father));
+     * operations.do(new JudgeLineInheritanceChangeOperation(chart, line, null));
+     * ```
+     */
+    export class JudgeLineInheritanceChangeOperation extends Operation {
+        chart: Chart;
+        judgeLine: JudgeLine;
+        value: JudgeLine | null;
+        originalValue: JudgeLine | null;
+        updatesEditor: boolean;
+        static REFLOWS: JudgeLinesEditorLayoutType;
+        reflows: JudgeLinesEditorLayoutType;
+        constructor(chart: Chart, judgeLine: JudgeLine, value: JudgeLine | null);
+        do(): void;
+        undo(): void;
+    }
+    /**
+     * 修改判定线名称。
+     *
+     * @example
+     * ```ts
+     * operations.do(new JudgeLineRenameOperation(line, "新名字"));
+     * ```
+     */
+    export class JudgeLineRenameOperation extends Operation {
+        judgeLine: JudgeLine;
+        value: string;
+        updatesEditor: boolean;
+        originalValue: string;
+        constructor(judgeLine: JudgeLine, value: string);
+        do(): void;
+        undo(): void;
+    }
+    export type JudgeLinePropName = "name" | "rotatesWithFather" | "anchor" | "texture" | "cover" | "zOrder";
+    /**
+     * 修改判定线的单个标量属性。
+     *
+     * 只处理 {@linkcode JudgeLinePropName} 里的字段，事件序列请用
+     * {@linkcode JudgeLineENSChangeOperation}，扩展层请用
+     * {@linkcode JudgeLineExtendENSChangeOperation}。
+     *
+     * @example
+     * ```ts
+     * operations.do(new JudgeLinePropChangeOperation(line, "texture", "line.png"));
+     * operations.do(new JudgeLinePropChangeOperation(line, "rotatesWithFather", true));
+     * ```
+     */
+    export class JudgeLinePropChangeOperation<T extends JudgeLinePropName> extends Operation {
+        judgeLine: JudgeLine;
+        field: T;
+        value: JudgeLine[T];
+        updatesEditor: boolean;
+        originalValue: JudgeLine[T];
+        constructor(judgeLine: JudgeLine, field: T, value: JudgeLine[T]);
+        do(): void;
+        undo(): void;
+    }
+    /**
+     * 把判定线移动到另一个判定线组。
+     *
+     * 会同时处理旧组与新组的增删，撤销时原样恢复。
+     *
+     * @example
+     * ```ts
+     * operations.do(new JudgeLineRegroupOperation(line, chart.judgeLineGroups[1]));
+     * ```
+     */
+    export class JudgeLineRegroupOperation extends Operation {
+        judgeLine: JudgeLine;
+        value: JudgeLineGroup;
+        updatesEditor: boolean;
+        reflows: JudgeLinesEditorLayoutType;
+        originalValue: JudgeLineGroup;
+        constructor(judgeLine: JudgeLine, value: JudgeLineGroup);
+        do(): void;
+        undo(): void;
+    }
+    /**
+     * 新建一条判定线。
+     *
+     * 线在构造时就已由调用方创建好，`do` 时才真正分配 id、挂进
+     * `judgeLines` / `orphanLines` / 第 0 个组，并补出 scaleX/scaleY 扩展序列。
+     *
+     * @example
+     * ```ts
+     * const line = new JudgeLine(chart);
+     * operations.do(new JudgeLineCreateOperation(chart, line));
+     * ```
+     */
+    export class JudgeLineCreateOperation extends Operation {
+        chart: Chart;
+        judgeLine: JudgeLine;
+        reflows: number;
+        constructor(chart: Chart, judgeLine: JudgeLine);
+        do(chart: Chart): void;
+        undo(): void;
+    }
+    /**
+     * 把判定线从谱面中摘下来的内部操作。
+     *
+     * 不对外导出：单独使用会让后面的线 id 出现空洞，应当走
+     * {@linkcode JudgeLineDeleteOperation}。
+     */
+    class JudgeLineRemoveOperation extends Operation {
+        chart: Chart;
+        judgeLine: JudgeLine;
+        readonly originalGroup: JudgeLineGroup;
+        constructor(chart: Chart, judgeLine: JudgeLine);
+        do(): void;
+        undo(): void;
+    }
+    /**
+     * 删除一条判定线，并把后面所有线的 id 依次前移。
+     *
+     * 是"移除 + 批量改 id"的复合操作，保证 `judgeLines` 里 id 连续。
+     *
+     * @example
+     * ```ts
+     * operations.do(new JudgeLineDeleteOperation(chart, chart.judgeLines[3]));
+     * // 原来 id 为 4、5… 的线会变成 3、4…
+     * ```
+     */
+    export class JudgeLineDeleteOperation extends ComplexOperation<[JudgeLineRemoveOperation, ...LazyOperation<typeof JudgeLineIdChangeOperation>[]]> {
+        chart: Chart;
+        judgeLine: JudgeLine;
+        constructor(chart: Chart, judgeLine: JudgeLine);
+    }
+    /**
+     * 替换判定线某个事件层上的整条事件序列。
+     *
+     * `typeStr` 只接受事件层上真实存在的四种类型（`moveX` / `moveY` /
+     * `rotate` / `alpha`），速度序列请直接改 `judgeLine.speedSequence`。
+     *
+     * @example
+     * ```ts
+     * operations.do(new JudgeLineENSChangeOperation(
+     *     line, 0, "alpha", chart.createEventNodeSequence(EventType.alpha, "#0.0.alpha")
+     * ));
+     * ```
+     */
+    export class JudgeLineENSChangeOperation extends Operation {
+        judgeLine: JudgeLine;
+        layerId: number;
+        typeStr: BasicEventName;
+        value: EventNodeSequence;
+        originalValue: EventNodeSequence;
+        constructor(judgeLine: JudgeLine, layerId: number, typeStr: BasicEventName, value: EventNodeSequence);
+        do(): void;
+        undo(): void;
+    }
+    export type ENSOfTypeName<T extends ExtendedEventTypeName> = {
+        "scaleX": EventNodeSequence<number>;
+        "scaleY": EventNodeSequence<number>;
+        "text": EventNodeSequence<string>;
+        "color": EventNodeSequence<RGB>;
+    }[T];
+    /**
+     * 设置或清空判定线的某个扩展层序列（`scaleX` / `scaleY` / `text` / `color`）。
+     *
+     * `value` 传 `null` 表示移除该扩展层。
+     *
+     * @example
+     * ```ts
+     * operations.do(new JudgeLineExtendENSChangeOperation(line, "text", textSeq));
+     * operations.do(new JudgeLineExtendENSChangeOperation(line, "text", null)); // 移除
+     * ```
+     */
+    export class JudgeLineExtendENSChangeOperation<T extends ExtendedEventTypeName> extends Operation {
+        judgeLine: JudgeLine;
+        typeStr: T;
+        value: ENSOfTypeName<T> | null;
+        originalValue: ENSOfTypeName<T>;
+        constructor(judgeLine: JudgeLine, typeStr: T, value: ENSOfTypeName<T> | null);
+        do(): void;
+        undo(): void;
+    }
+    /**
+     * 把某个 UI（combo / score / bar 等）挂到判定线上。
+     *
+     * 一个 UI 同时只能挂一条线，挂到新线上会顶掉原来的。
+     *
+     * @example
+     * ```ts
+     * operations.do(new UIAttachOperation(chart, chart.judgeLines[0], "combo"));
+     * ```
+     */
+    export class UIAttachOperation extends Operation {
+        chart: Chart;
+        judgeLine: JudgeLine;
+        ui: UIName;
+        updatesEditor: boolean;
+        constructor(chart: Chart, judgeLine: JudgeLine, ui: UIName);
+        do(): void;
+        undo(): void;
+    }
+    /**
+     * 把某个 UI 从它当前所在的判定线上摘下来。
+     *
+     * 该 UI 本来就没挂载时操作无效（`ineffective`）。
+     *
+     * @example
+     * ```ts
+     * operations.do(new UIDetachOperation(chart, "combo"));
+     * ```
+     */
+    export class UIDetachOperation extends Operation {
+        chart: Chart;
+        ui: UIName;
+        updatesEditor: boolean;
+        judgeLine: JudgeLine;
+        constructor(chart: Chart, ui: UIName);
+        do(): void;
+        undo(): void;
+    }
+    /**
+     * 一次性摘掉挂在某条判定线上的所有 UI。
+     *
+     * 挂载关系在构造时快照，撤销时按快照还原。
+     *
+     * @example
+     * ```ts
+     * operations.do(new JudgeLineDetachAllUIOperation(chart, chart.judgeLines[2]));
+     * ```
+     */
+    export class JudgeLineDetachAllUIOperation extends Operation {
+        chart: Chart;
+        judgeLine: JudgeLine;
+        updatesEditor: boolean;
+        uinames: UIName[];
+        constructor(chart: Chart, judgeLine: JudgeLine);
+        do(): void;
+        undo(): void;
+    }
+    /**
+     * 修改判定线id
+     * 不需要自己传入ID
+     *
+     * 新 id 取该线在当前 `judgeLines` 里的下标，并同步把所有挂在它名下的事件
+     * 序列 id（形如 `#3.alpha`）改名。通常在删除判定线后由
+     * {@linkcode JudgeLineDeleteOperation} 内部以懒操作的形式使用。
+     *
+     * @example
+     * ```ts
+     * // id 从 5 变成 3，`#5.alpha` 一并变成 `#3.alpha`
+     * operations.do(new JudgeLineIdChangeOperation(chart.judgeLines[3]));
+     * // 只改 id、不动序列名
+     * operations.do(new JudgeLineIdChangeOperation(line, false));
+     * ```
+     */
+    export class JudgeLineIdChangeOperation extends ComplexOperation<EventNodeSequenceRenameOperation[]> {
+        originalValue: number;
+        value: number;
+        judgeLine: JudgeLine;
+        /**
+         *
+         * @param judgeLine
+         * @param renamesENS 是否对事件序列进行重命名
+         */
+        constructor(judgeLine: JudgeLine, renamesENS?: boolean);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+}
+declare module "operation/chart" {
+    import { Chart } from "chart";
+    import { Operation } from "operation/basic";
+    export type ChartPropName = "name" | "level" | "composer" | "illustrator" | "charter" | "offset";
+    /**
+     * 修改谱面元信息的操作。
+     *
+     * 只覆盖 `name` / `level` / `composer` / `illustrator` / `charter` / `offset`
+     * 这几个标量字段，改动 `name` 或 `level` 时会通知编辑器刷新。
+     *
+     * @example
+     * ```ts
+     * // 撤销后自动恢复为原谱师
+     * operations.do(new ChartPropChangeOperation(chart, "charter", "Zes"));
+     * ```
+     */
+    export class ChartPropChangeOperation<T extends ChartPropName> extends Operation {
+        chart: Chart;
+        field: T;
+        value: Chart[T];
+        originalValue: Chart[T];
+        constructor(chart: Chart, field: T, value: Chart[T]);
+        do(): void;
+        undo(): void;
+    }
+}
+declare module "operation/macro" {
+    import { Operation, ComplexOperation } from "operation/basic";
+    import { EventMacroTime, EventMacroValue, NoteMacro } from "macro";
+    import { EventStartNode } from "event";
+    import { EventValueESType } from "chartTypes";
+    import { Chart } from "chart";
+    import { MacroEvaluator } from "evaluator";
+    import { EventNodeTimeChangeOperation, EventNodeValueChangeOperation } from "operation/event";
+    import { Note } from "note";
+    /**
+     * 重新求值所有绑定了某个时间宏的节点。
+     *
+     * 宏本质是 JS 表达式，可能带随机性，所以"重做"不等于"还原"；
+     * 这里按宏的当前内容重算一遍，并把结果作为一次可撤销操作。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MacroTimeReevaluateOperation(macro, chart));
+     * ```
+     */
+    export class MacroTimeReevaluateOperation extends ComplexOperation<EventNodeMacroTimeReevaluateOperation[]> {
+        constructor(macroTime: EventMacroTime, chart: Chart);
+    }
+    /**
+     * 按节点上的时间宏重算该节点的时间。
+     *
+     * 宏返回的不是合法时间元组时，回退到节点当前时间。
+     *
+     * @example
+     * ```ts
+     * operations.do(new EventNodeMacroTimeReevaluateOperation(node, chart));
+     * ```
+     */
+    export class EventNodeMacroTimeReevaluateOperation extends EventNodeTimeChangeOperation {
+        constructor(node: EventStartNode<any>, chart: Chart);
+    }
+    /**
+     * 给事件节点绑定（或换绑）一个时间宏，并立即求值。
+     *
+     * 撤销时恢复原宏，并按原宏重新求值。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MacroTimeAssignOperation(macro, node));
+     * ```
+     */
+    export class MacroTimeAssignOperation extends Operation {
+        macroTime: EventMacroTime;
+        node: EventStartNode<any>;
+        /** 原本可能没有绑定宏 */
+        originalMacroTime: EventMacroTime | null;
+        private timeChangeOperation;
+        constructor(macroTime: EventMacroTime, node: EventStartNode<any>);
+        do(chart: Chart): void;
+        undo(_chart: Chart): void;
+    }
+    /**
+     * 解绑事件节点上的时间宏。
+     *
+     * 解绑后节点时间不再被宏驱动，保留当前值。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MacroTimeDeassginOperation(node));
+     * ```
+     */
+    export class MacroTimeDeassginOperation extends Operation {
+        node: EventStartNode<any>;
+        /** 原本可能没有绑定宏 */
+        originalMacroTime: EventMacroTime | null;
+        constructor(node: EventStartNode<any>);
+        do(chart: Chart): void;
+        undo(_chart: Chart): void;
+    }
+    /**
+     * 重新求值所有绑定了某个值宏的节点。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MacroValueReevaluateOperation(macro, chart));
+     * ```
+     */
+    export class MacroValueReevaluateOperation extends ComplexOperation<EventNodeMacroValueReevaluateOperation[]> {
+        constructor(macroValue: EventMacroValue, chart: Chart);
+    }
+    /**
+     * 按节点上的值宏重算该节点的值。
+     *
+     * @example
+     * ```ts
+     * operations.do(new EventNodeMacroValueReevaluateOperation(node, chart));
+     * ```
+     */
+    export class EventNodeMacroValueReevaluateOperation extends EventNodeValueChangeOperation<EventValueESType> {
+        constructor(node: EventStartNode<any>, chart: Chart);
+    }
+    /**
+     * 给事件节点绑定（或换绑）一个值宏，并立即求值。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MacroValueAssignOperation(macro, node));
+     * ```
+     */
+    export class MacroValueAssignOperation extends Operation {
+        macroValue: EventMacroValue;
+        node: EventStartNode<any>;
+        originalMacroValue: EventMacroValue;
+        private valueChangeOperation;
+        constructor(macroValue: EventMacroValue, node: EventStartNode<any>);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+    /**
+     * 解绑事件节点上的值宏。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MacroValueDeassginOperation(node));
+     * ```
+     */
+    export class MacroValueDeassginOperation extends Operation {
+        node: EventStartNode<any>;
+        originalMacroValue: EventMacroValue;
+        constructor(node: EventStartNode<any>);
+        do(chart: Chart): void;
+        undo(_chart: Chart): void;
+    }
+    /**
+     * 重新求值所有绑定了某个宏的音符。
+     *
+     * @example
+     * ```ts
+     * operations.do(new NoteMacroReevaluateOperation(macro, chart));
+     * ```
+     */
+    export class NoteMacroReevaluateOperation extends ComplexOperation<NoteNoteMacroReevaluateOperation[]> {
+        constructor(macroValue: NoteMacro, chart: Chart);
+    }
+    /**
+     * 按音符上的宏重算该音符的各项属性。
+     *
+     * 只为宏实际返回了的字段生成子操作（时间、hold 结束时间、位置、透明度、
+     * 大小、是否假音符、可见拍、yOffset、speed），因此同一个宏在不同音符上
+     * 可能产生不同数量的子操作。
+     *
+     * @example
+     * ```ts
+     * operations.do(new NoteNoteMacroReevaluateOperation(note, chart));
+     * ```
+     */
+    export class NoteNoteMacroReevaluateOperation extends ComplexOperation<Operation[]> {
+        constructor(note: Note, chart: Chart);
+    }
+    /**
+     * 给音符绑定（或换绑）一个宏，并立即求值。
+     *
+     * @example
+     * ```ts
+     * operations.do(new NoteMacroAssignOperation(macro, note));
+     * ```
+     */
+    export class NoteMacroAssignOperation extends Operation {
+        macro: NoteMacro;
+        note: Note;
+        originalMacro: NoteMacro;
+        private changeOperation;
+        constructor(macro: NoteMacro, note: Note);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+    /**
+     * 解绑音符上的宏。
+     *
+     * @example
+     * ```ts
+     * operations.do(new NoteMacroDeassginOperation(note));
+     * ```
+     */
+    export class NoteMacroDeassginOperation extends Operation {
+        note: Note;
+        originalMacro: NoteMacro;
+        constructor(note: Note);
+        do(chart: Chart): void;
+        undo(_chart: Chart): void;
+    }
+    /**
+     * 修改宏的表达式，可撤销
+     *
+     * 宏求值器的表达式字段为expression，其余宏为macro。
+     *
+     * 只改文本，不会自动重新求值；改完通常再接一次
+     * {@linkcode MacroEvaluatorReevaluateOperation} 或对应的 Reevaluate 操作。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MacroExpressionChangeOperation(macro, "@node.time + 0.5"));
+     * ```
+     */
+    export class MacroExpressionChangeOperation extends Operation {
+        macro: NoteMacro | EventMacroTime | EventMacroValue | MacroEvaluator<any>;
+        expression: string;
+        originalExpression: string;
+        constructor(macro: NoteMacro | EventMacroTime | EventMacroValue | MacroEvaluator<any>, expression: string);
+        private read;
+        private write;
+        do(_chart: Chart): void;
+        undo(_chart: Chart): void;
+    }
+    /**
+     * 重新编译宏求值器在所有绑定节点上的表达式，可撤销
+     *
+     * 与 {@linkcode MacroExpressionChangeOperation} 搭配使用：前者改文本，
+     * 本操作把新表达式编译到每个消费者节点上。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MacroEvaluatorReevaluateOperation(evaluator, chart));
+     * ```
+     */
+    export class MacroEvaluatorReevaluateOperation extends Operation {
+        evaluator: MacroEvaluator<any>;
+        chart: Chart;
+        private originals;
+        constructor(evaluator: MacroEvaluator<any>, chart: Chart);
+        do(_chart: Chart): void;
+        undo(_chart: Chart): void;
+    }
+}
+declare module "operation/effect" {
+    import type { Chart } from "chart";
+    import type { PhiraAnimVar, PhiraAnimVarESType, PhiraEffect } from "extraTypes";
+    import type { TimeT } from "chartTypes";
+    import type { EventNodeSequence } from "event";
+    import { EffectNodeSequence, EffectStartNode } from "effect";
+    import { Operation } from "operation/basic";
+    /** 特效上可直接修改的恒定属性 */
+    export type EffectPropName = "shader" | "global";
+    /**
+     * 添加一个谱面级特效
+     *
+     * 特效以Phira数据的形式给出，内部转换成{@linkcode EffectStartNode}后插入
+     * 谱面的特效序列。`line`缺省时自动挑选序列：优先放入第一个"末尾不早于
+     * 该特效起点"的序列，都放不下则新开一条；显式给出`line`时若与既有特效
+     * 重叠会抛错。
+     *
+     * @example
+     * ```ts
+     * operations.do(new EffectAddOperation(chart, {
+     *     start: [2, 0, 1],
+     *     end: [4, 0, 1],
+     *     shader: "chromatic",
+     *     vars: { power: 0.05 }
+     * }));
+     * ```
+     * @since 2.3.0
+     */
+    export class EffectAddOperation extends Operation {
+        chart: Chart;
+        effect: PhiraEffect;
+        line?: number | undefined;
+        updatesEditor: boolean;
+        /** 插入的序列，`do`时确定 */
+        sequence: EffectNodeSequence;
+        /** 插入的特效起始节点，`do`时确定 */
+        node: EffectStartNode;
+        /** 是否为本次操作新开的序列（撤销时要一并移除） */
+        createdSequence: boolean;
+        constructor(chart: Chart, effect: PhiraEffect, line?: number | undefined);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+    /**
+     * 移除一个谱面级特效段
+     *
+     * 采用"就地置空"实现，链表结构不变，撤销时按原值恢复。
+     *
+     * @example
+     * ```ts
+     * operations.do(new EffectRemoveOperation(chart, chart.getActiveEffects(4)[0]));
+     * ```
+     * @since 2.3.0
+     */
+    export class EffectRemoveOperation extends Operation {
+        chart: Chart;
+        node: EffectStartNode;
+        updatesEditor: boolean;
+        sequence: EffectNodeSequence;
+        originalShader: string;
+        originalGlobal: boolean;
+        originalVars: Map<string, EventNodeSequence<PhiraAnimVarESType>>;
+        constructor(chart: Chart, node: EffectStartNode);
+        do(): void;
+        undo(): void;
+    }
+    /**
+     * 修改特效的着色器名或`global`标志
+     *
+     * 这两个属性在段内恒定，直接改节点字段即可。时间的修改请用
+     * {@linkcode EffectTimeChangeOperation} / {@linkcode EffectMoveOperation}。
+     *
+     * @example
+     * ```ts
+     * // 让特效也影响UI
+     * operations.do(new EffectPropChangeOperation(chart, node, "global", true));
+     * ```
+     * @template T - 要修改的属性名
+     * @since 2.3.0
+     */
+    export class EffectPropChangeOperation<T extends EffectPropName> extends Operation {
+        chart: Chart;
+        node: EffectStartNode;
+        field: T;
+        value: T extends "shader" ? string : boolean;
+        updatesEditor: boolean;
+        originalValue: T extends "shader" ? string : boolean;
+        constructor(chart: Chart, node: EffectStartNode, field: T, value: T extends "shader" ? string : boolean);
+        do(): void;
+        undo(): void;
+        rewrite(operation: EffectPropChangeOperation<T>, chart: Chart): boolean;
+        /** 结束节点的值与起始节点保持一致 */
+        private syncEndValue;
+    }
+    /**
+     * 修改特效的起止时间
+     *
+     * 内部调用{@linkcode EffectNodeSequence.setEffectTime}原地修改链表，
+     * **节点对象不变**，外部引用保持有效。
+     *
+     * @example
+     * ```ts
+     * operations.do(new EffectTimeChangeOperation(chart, node, [3, 0, 1], [6, 0, 1]));
+     * ```
+     * @since 2.3.0
+     */
+    export class EffectTimeChangeOperation extends Operation {
+        chart: Chart;
+        node: EffectStartNode;
+        startTime: TimeT;
+        endTime: TimeT;
+        updatesEditor: boolean;
+        sequence: EffectNodeSequence;
+        originalStart: TimeT;
+        originalEnd: TimeT;
+        constructor(chart: Chart, node: EffectStartNode, startTime: TimeT, endTime: TimeT);
+        do(): void;
+        undo(): void;
+        rewrite(operation: EffectTimeChangeOperation, chart: Chart): boolean;
+    }
+    /**
+     * 整体平移一个特效（保持时长不变）
+     *
+     * 与{@linkcode EffectTimeChangeOperation}一样原地修改，节点对象不变。
+     *
+     * @example
+     * ```ts
+     * // 往后挪1拍
+     * operations.do(new EffectMoveOperation(chart, node, [1, 0, 1]));
+     * ```
+     * @since 2.3.0
+     */
+    export class EffectMoveOperation extends Operation {
+        chart: Chart;
+        node: EffectStartNode;
+        delta: TimeT;
+        updatesEditor: boolean;
+        sequence: EffectNodeSequence;
+        originalStart: TimeT;
+        originalEnd: TimeT;
+        constructor(chart: Chart, node: EffectStartNode, delta: TimeT);
+        do(): void;
+        undo(): void;
+        rewrite(operation: EffectMoveOperation, chart: Chart): boolean;
+    }
+    /**
+     * 设置特效的一个着色器uniform变量
+     *
+     * 值可以是常量，也可以是关键帧数组；关键帧数组会经
+     * {@linkcode PhiraEffectParser.parseAnimVar} 规范化——
+     * 越出特效区间的关键帧时间会被裁剪进来，无效值直接抛错。
+     *
+     * @example
+     * ```ts
+     * // 常量
+     * operations.do(new EffectVarChangeOperation(chart, node, "sampleCount", 5));
+     * // 动画
+     * operations.do(new EffectVarChangeOperation(chart, node, "power", [
+     *     { start: 0, end: 0.1, startTime: [2, 0, 1], endTime: [4, 0, 1], easingType: 2 }
+     * ]));
+     * ```
+     * @since 2.3.0
+     */
+    export class EffectVarChangeOperation extends Operation {
+        chart: Chart;
+        node: EffectStartNode;
+        name: string;
+        updatesEditor: boolean;
+        /** 变量此前是否存在 */
+        hasOriginal: boolean;
+        originalValue?: EventNodeSequence<PhiraAnimVarESType>;
+        value: PhiraAnimVar<PhiraAnimVarESType>;
+        constructor(chart: Chart, node: EffectStartNode, name: string, value: PhiraAnimVar<PhiraAnimVarESType>);
+        do(): void;
+        undo(): void;
+        rewrite(operation: EffectVarChangeOperation, chart: Chart): boolean;
+    }
+    /**
+     * 删除特效的一个着色器uniform变量
+     *
+     * 撤销时按原值恢复。变量不存在时操作无效。
+     *
+     * @example
+     * ```ts
+     * operations.do(new EffectVarRemoveOperation(chart, node, "sampleCount"));
+     * ```
+     * @since 2.3.0
+     */
+    export class EffectVarRemoveOperation extends Operation {
+        chart: Chart;
+        node: EffectStartNode;
+        name: string;
+        updatesEditor: boolean;
+        originalValue: EventNodeSequence<PhiraAnimVarESType>;
+        constructor(chart: Chart, node: EffectStartNode, name: string);
+        do(): void;
+        undo(): void;
+    }
+}
+declare module "operation/easy" {
+    import { Chart, type JudgeLineGroup, type UIName } from "chart";
+    import { EventType, EventValueESType, ExtendedEventTypeName, InterpreteAs, NoteDataKPA, NoteType, RGB, TimeT } from "chartTypes";
+    import { Easing } from "easing";
+    import { Evaluator } from "evaluator";
+    import { EventNode, EventNodeLike, EventNodeSequence } from "event";
+    import { JudgeLine, type EventLayer, type ExtendedLayer } from "judgeline";
+    import { HEX, NNList, Note, NoteNode } from "note";
+    import { NodeType } from "util";
+    import { type Operation } from "operation/basic";
+    import { type ChartPropName } from "operation/chart";
+    type IntoOperable = EventNode<EventValueESType> | NoteNode | Note | EventNodeSequence<EventValueESType> | JudgeLine | NNList | Chart;
+    /**
+     * 代表时间
+     *
+     * 可以使用时间元组、时间字符串（`"1:2/4"`）、时间数值
+     *
+     * Represents a time.
+     *
+     * Can use with time tuple, time string (`"1:2/4"`), time number.
+     */
+    type UTime = TimeT | number | string;
+    /**
+     * 代表求值器
+     *
+     * 可以使用缓动编号、模板缓动名称、缓动对象、求值器对象
+     *
+     * Represents an evaluator.
+     *
+     * Can use with easing number, easing template name, easing object, evaluator object.
+     */
+    type UEvaluator = number | string | Evaluator<any> | Easing;
+    export type ToOperable = (<T extends IntoOperable>(o: T) => T extends Note ? OperableNote : T extends EventNode<infer U> ? OperableEventNode<U> : T extends NoteNode ? OperableNoteNode : T extends EventNodeSequence<infer U> ? OperableEventNodeSequenceSlice<U> : T extends JudgeLine ? OperableJudgeLine : T extends NNList ? OperableNNListSlice : T extends Chart ? OperableChart : never) & {
+        buffer: Operation[];
+    };
+    export const config: {
+        useRpeEasingId: boolean;
+    };
+    class Operable<T = unknown> {
+        target: T;
+        protected buffer: Operation[];
+        chart: Chart;
+        static cache: WeakMap<object, Operable<unknown>>;
+        constructor(target: T, buffer: Operation[], chart: Chart, skipCache?: boolean);
+    }
+    class OperableNote extends Operable<Note> {
+        private _fields;
+        constructor(target: Note, buffer: Operation[], chart: Chart);
+        get startTime(): UTime;
+        set startTime(userTime: UTime);
+        get endTime(): UTime;
+        set endTime(userTime: UTime);
+        get type(): NoteType;
+        set type(type: NoteType);
+        del(): void;
+    }
+    interface OperableNote {
+        get above(): boolean;
+        set above(above: boolean);
+        get alpha(): number;
+        set alpha(alpha: number);
+        get positionX(): number;
+        set positionX(positionX: number);
+        get judgeSize(): number;
+        set judgeSize(judgeSize: number);
+        get isFake(): boolean;
+        set isFake(isFake: boolean);
+        get size(): number;
+        set size(size: number);
+        get tint(): HEX;
+        set tint(tint: string | RGB | HEX);
+        get tintHitEffects(): HEX;
+        set tintHitEffects(tintHitEffects: string | RGB | HEX);
+        get visibleBeats(): number;
+        set visibleBeats(visibleBeats: number);
+    }
+    class OperableNoteNode extends Operable<NoteNode> {
+        constructor(target: NoteNode, buffer: Operation[], chart: Chart);
+        get notes(): OperableNote[];
+        get startTime(): TimeT;
+        get endTime(): TimeT;
+        get isHold(): boolean;
+        get parentSeq(): NNList;
+        add(note: Note): void;
+    }
+    class OperableEventNode<T extends EventValueESType> extends Operable<EventNode<T>> {
+        constructor(target: EventNode<T>, buffer: Operation[], chart: Chart);
+        get isStart(): boolean;
+        get isEnd(): boolean;
+        /** 返回同一个事件内的开始节点。如果此事件是开始节点，返回自己，否则返回面对面的开始节点 */
+        get start(): OperableEventNode<T>;
+        /**
+         * 获取同一个事件内的结束节点。如果此事件是结束节点，返回自己，否则返回面对面的结束节点。
+         *
+         * 注意如果是final节点，会返回TAIL。
+         */
+        get end(): OperableEventNode<T> | EventNodeLike<NodeType.TAIL, T> | null;
+        get isFinal(): boolean;
+        private _time;
+        get time(): UTime;
+        set time(userTime: UTime);
+        private _value;
+        get value(): T;
+        set value(userValue: T);
+        private _evaluator;
+        get evaluator(): UEvaluator;
+        set evaluator(evaluator: UEvaluator);
+        get previous(): OperableEventNode<T> | EventNodeLike<NodeType.HEAD, T> | null;
+        get next(): OperableEventNode<T> | EventNodeLike<NodeType.TAIL, T> | null;
+        get parentSeq(): OperableEventNodeSequenceSlice<T>;
+        del(): void;
+    }
+    class OperableEventNodeSequenceSlice<T extends EventValueESType> extends Operable<EventNodeSequence<T>> {
+        start?: number | undefined;
+        end?: number | undefined;
+        constructor(target: EventNodeSequence<T>, buffer: Operation[], chart: Chart, start?: number | undefined, end?: number | undefined);
+        [Symbol.iterator](): Generator<OperableEventNode<T>, void, unknown>;
+        get type(): EventType;
+        getNodeAtBeats(time: UTime): OperableEventNode<T>;
+        slice(start: number, end: number): OperableEventNodeSequenceSlice<T>;
+        /**
+         * 该方法不返回添加的节点对。
+         *
+         * This method does not return the added node pair.
+         * @param param0
+         * @returns
+         */
+        newPair({ time, end, start, evaluator, interpreteAs }: {
+            time: UTime;
+            end: T;
+            start: T;
+            /** 能代表求值器的东西，可以是缓动编号、模板缓动名称、缓动函数、缓动对象、求值器求值器本身 */
+            evaluator?: UEvaluator;
+            interpreteAs?: InterpreteAs;
+        }): this;
+    }
+    type OperableJudgeLineProps = Pick<JudgeLine, "texture" | "cover" | "zOrder" | "anchor" | "rotatesWithFather">;
+    interface OperableJudgeLine extends OperableJudgeLineProps {
+    }
+    class OperableJudgeLine extends Operable<JudgeLine> {
+        constructor(target: JudgeLine, buffer: Operation[], chart: Chart);
+        get name(): string;
+        set name(value: string);
+        get id(): number;
+        get father(): OperableJudgeLine | null;
+        set father(value: OperableJudgeLine | JudgeLine | null);
+        get children(): ReadonlySet<OperableJudgeLine>;
+        get group(): JudgeLineGroup;
+        set group(value: JudgeLineGroup);
+        get nnLists(): ReadonlyMap<string, OperableNNListSlice>;
+        get hnLists(): ReadonlyMap<string, OperableNNListSlice>;
+        notes(start: number, end: number): Generator<OperableNote>;
+        notes(): Generator<OperableNote>;
+        getNNList(speed: number, yOffset: number, isHold: boolean): OperableNNListSlice;
+        get eventLayers(): (EventLayer & {
+            [K in keyof EventLayer]?: OperableEventNodeSequenceSlice<number>;
+        })[];
+        get extendedLayer(): {
+            [K in keyof ExtendedLayer]?: OperableEventNodeSequenceSlice<EventValueESType>;
+        };
+        get speedSequence(): OperableEventNodeSequenceSlice<number> | undefined;
+        setENS(layerId: number, typeStr: keyof EventLayer, value: EventNodeSequence): void;
+        setExtendedENS<T extends ExtendedEventTypeName>(typeStr: T, value: EventNodeSequence | null): void;
+        attachUI(ui: UIName): void;
+        detachUI(ui: UIName): void;
+        detachAllUI(): void;
+        del(): void;
+        /** 新增一个音符。 */
+        newNote(params: Partial<Pick<NoteDataKPA, Exclude<keyof NoteDataKPA, "type" | "startTime" | "endTime" | "positionX">>> & {
+            type: NoteType;
+            startTime: UTime;
+            endTime?: UTime;
+            positionX: number;
+        }): this;
+    }
+    class OperableNNListSlice extends Operable<NNList> {
+        start?: number | undefined;
+        end?: number | undefined;
+        constructor(target: NNList, buffer: Operation[], chart: Chart, start?: number | undefined, end?: number | undefined);
+        get speed(): number;
+        get medianYOffset(): number;
+        get id(): string;
+        get effectiveBeats(): number;
+        get parentLine(): OperableJudgeLine;
+        /** Iterate over NoteNodes in this slice as OperableNoteNodes */
+        [Symbol.iterator](): Generator<OperableNoteNode, void, unknown>;
+        /** Get the NoteNode at a given time */
+        getNodeOf(time: UTime): OperableNoteNode;
+        /** Create a sub-slice of this NNList */
+        slice(start: number, end: number): OperableNNListSlice;
+        /** Delete notes in a time range */
+        deleteTimeRange(start: UTime, end: UTime, updatesJump?: boolean): void;
+        /** Insert a blank time range, shifting notes after pos */
+        insertBlank(pos: UTime, length: UTime): void;
+    }
+    type OperableChartProps = Pick<Chart, ChartPropName>;
+    interface OperableChart extends OperableChartProps {
+    }
+    class OperableChart extends Operable<Chart> {
+        constructor(target: Chart, buffer: Operation[], chart: Chart);
+        get judgeLines(): OperableJudgeLine[];
+        get orphanLines(): OperableJudgeLine[];
+        getJudgeLineById(id: number): OperableJudgeLine | undefined;
+    }
+    export function useToOperable(chart: Chart): ToOperable;
+    export function operate(chart: Chart, fn: (o: ToOperable) => void): Operation[];
+}
+declare module "operation/index" {
+    export * from "operation/basic";
+    export * from "operation/event";
+    export * from "operation/note";
+    export * from "operation/line";
+    export * from "operation/chart";
+    export * from "operation/macro";
+    export * from "operation/effect";
+    export * as ez from "operation/easy";
+}
+declare module "index" {
+    export * from "time";
+    export { default as TC } from "time";
+    export * from "chartTypes";
+    export * from "extraTypes";
+    export * from "easing";
+    export * from "evaluator";
+    export * from "macro";
+    export * from "event";
+    export * from "note";
+    export * from "judgeline";
+    export * from "bpm";
+    export * from "video";
+    export * from "effect";
+    export * from "util";
+    export * from "chart";
+    export * from "jumparray";
+    export * as Op from "operation/index";
+    export * from "version";
+    export { default as Environment, KPAError } from "env";
+    export { RPEChartCompiler } from "rpeChartCompiler";
+    export { ExtraJsonCompiler } from "extra";
+    import { getExpressionEvaluatorContext } from "expressionEvaluatorContext";
+    export { getExpressionEvaluatorContext };
+}
