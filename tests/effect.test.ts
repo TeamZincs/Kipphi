@@ -89,18 +89,18 @@ describe("PhiraEffectParser", () => {
         expect(effects.map(e => e.shader)).toEqual(["ok", "later"]);
     });
 
-    it("clips out-of-range keyframes and drops degenerate ones", () => {
+    it("keeps out-of-range keyframes as-is and drops degenerate ones", () => {
         const effects = PhiraEffectParser.parse([
             {
                 start: [2, 0, 1],
                 end: [4, 0, 1],
                 shader: "s",
                 vars: {
-                    // 整体越界：裁剪后起止相同，应被丢弃
+                    // 整体越界：原样保留（特效区间内取不到它，但数据不该丢）
                     dead: [
                         { startTime: [5, 0, 1], endTime: [6, 0, 1], easingType: 1, start: 0, end: 1 },
                     ],
-                    // 左越界：起点被裁剪到特效起点
+                    // 左越界：起点保持原样，不夹到特效起点
                     clipped: [
                         { startTime: [1, 0, 1], endTime: [3, 0, 1], easingType: 1, start: 0, end: 1 },
                     ],
@@ -116,8 +116,9 @@ describe("PhiraEffectParser", () => {
             },
         ]);
         const vars = effects[0]!.vars!;
-        expect("dead" in vars).toBe(false);
-        expect(vars.clipped[0]).toMatchObject({ startTime: [2, 0, 1], endTime: [3, 0, 1] });
+        expect("dead" in vars).toBe(true);
+        expect(vars.dead[0]).toMatchObject({ startTime: [5, 0, 1], endTime: [6, 0, 1] });
+        expect(vars.clipped[0]).toMatchObject({ startTime: [1, 0, 1], endTime: [3, 0, 1] });
         expect((vars.badEasing as any[])[0].easingType).toBe(1);
         expect(vars.vec).toEqual([1, 2]);
         expect("broken" in vars).toBe(false);
@@ -696,12 +697,12 @@ describe("effect operations", () => {
         ops.undo();
         expect(node.evalVar("radius", 3)).toBeUndefined();
 
-        // 越界关键帧被裁剪进区间
+        // 越界关键帧不再裁剪：0→9 原样铺开，2 拍处是 2/9、4 拍处是 4/9
         ops.do(new Op.EffectVarChangeOperation(chart, node, "power", [
             { startTime: [0, 0, 1], endTime: [9, 0, 1], easingType: 1, start: 0, end: 1 },
         ]));
-        expect(node.evalVar("power", 2) as number).toBeCloseTo(0);
-        expect(node.evalVar("power", 4) as number).toBeCloseTo(1);
+        expect(node.evalVar("power", 2) as number).toBeCloseTo(2 / 9);
+        expect(node.evalVar("power", 4) as number).toBeCloseTo(4 / 9);
         ops.undo();
         expect(node.evalVar("power", 4) as number).toBeCloseTo(0.1);
 

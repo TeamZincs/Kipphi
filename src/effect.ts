@@ -896,16 +896,16 @@ export class PhiraEffectParser {
             easingLeft = 0.0;
             easingRight = 1.0;
         }
-        let start = startTime;
-        let end = endTime;
-        if (TC.lt(start, from) || TC.gt(end, to)) {
-            // 关键帧越出特效区间，裁剪进来
-            err.EFFECT_ANIM_VAR_OUT_OF_RANGE(pos).fix();
-            if (TC.lt(start, from)) { start = [...from] as TimeT; }
-            if (TC.gt(end, to)) { end = [...to] as TimeT; }
-        }
+        /**
+         * 关键帧**不裁剪**：Phira 里变量的尾段常常拖到特效结束之后。
+         *
+         * 以前这里会把越界的起止时间夹进 `[from, to]`，等于把变量动画从中间截断 ——
+         * 编辑器里看不到那一段，导出回 Phira 也少了一截。求值时本来就只看特效区间内
+         * 的部分，原样留着没有任何副作用。
+         */
+        const start = startTime;
+        const end = endTime;
         if (!TC.gt(end, start)) {
-            // 裁剪后退化成了空段，丢弃
             err.INVALID_EFFECT_ANIM_VAR(pos, raw).warn();
             return undefined;
         }
@@ -991,9 +991,9 @@ export class PhiraEffectParser {
     /**
      * 由Phira的动画变量创建一个uniform变量事件序列
      *
-     * 序列的时间区间被裁剪进`[from, to]`：
-     * 关键帧越界会被裁剪，首个关键帧之前会补一个常量节点，
-     * 因此序列在`[from, to]`内始终有定义。
+     * 序列的**求值区间**是`[from, to]`（特效的起止）：首个关键帧之前补一个常量节点，
+     * 所以区间内始终有定义。但关键帧本身**不裁剪** —— 尾段可以拖到特效结束之后，
+     * 那是原数据，留着（编辑器要画、导出要还原）。
      *
      * @param animVar 常量或关键帧数组
      * @param from 区间起点（特效起始时间）
@@ -1007,9 +1007,9 @@ export class PhiraEffectParser {
         to: TimeT,
         pos: string = "effect.vars"
     ): EventNodeSequence<PhiraAnimVarESType> | null {
-        const seq = new EventNodeSequence<PhiraAnimVarESType>(EventType.effect, TC.toBeats(to));
-        seq.id = pos;
         if (!isAnimVarEvents(animVar)) {
+            const seq = new EventNodeSequence<PhiraAnimVarESType>(EventType.effect, TC.toBeats(to));
+            seq.id = pos;
             // 常量：单个节点即可，值无限延伸
             const node = new EventStartNode<PhiraAnimVarESType>(from, animVar);
             EventNode.connect(seq.head, node);
@@ -1019,6 +1019,14 @@ export class PhiraEffectParser {
             return seq;
         }
         const events = animVar;
+        if (!events.length) return null;
+        // 序列长度要盖住最后一个关键帧：变量的尾段可能超出特效结束时间
+        const lastEnd = TC.toBeats(events[events.length - 1].endTime);
+        const seq = new EventNodeSequence<PhiraAnimVarESType>(
+            EventType.effect,
+            Math.max(TC.toBeats(to), lastEnd)
+        );
+        seq.id = pos;
         // 首个关键帧之前补一个常量节点，值取首个关键帧的起始值
         if (TC.lt(from, events[0].startTime)) {
             const head = new EventStartNode<PhiraAnimVarESType>(from, events[0].start);
