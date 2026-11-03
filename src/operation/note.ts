@@ -186,11 +186,21 @@ export class NoteAddOperation extends Operation {
     }
     do() {
         const {note, noteNode} = this;
-        const needsUpdate = this.isHold && TC.lt(noteNode.endTime, note.endTime);
+        /*
+         * `isHold` 必须**现在**算，不能用在构造时抓的快照：
+         * `NoteTypeChangeOperation` 是「改 type → 摘 → 挂」的组合，
+         * 这个操作执行时 type 已经是新值了。
+         *
+         * 用快照的后果（hold → 非 hold）：这里仍以为自己是 hold，
+         * 于是去非 hold 的 NNList 上取 `holdTailJump` —— 抛错，
+         * 而前一步的摘除已经生效，音符就凭空消失了。
+         */
+        const isHold = note.type === NoteType.hold;
+        const needsUpdate = isHold && TC.lt(noteNode.endTime, note.endTime);
         if (needsUpdate) {
             const endBeats = TC.toBeats(note.endTime);
             const tailJump = (noteNode.parentSeq as HNList).holdTailJump;
-            const updateFrom = tailJump.header 
+            const updateFrom = tailJump.header
             // tailJump.getNodeAt(endBeats).previous;
             noteNode.add(note)
             tailJump.updateRange(updateFrom, noteNode.next);
@@ -201,7 +211,9 @@ export class NoteAddOperation extends Operation {
     undo() {
         const {note, noteNode} = this;
         noteNode.remove(note);
-        const needsUpdate = this.isHold && TC.lt(noteNode.endTime, note.endTime)
+        // 撤销时 type 还没回滚，同样要现算
+        const isHold = note.type === NoteType.hold;
+        const needsUpdate = isHold && TC.lt(noteNode.endTime, note.endTime)
         if (needsUpdate) {
             const endBeats = TC.toBeats(note.endTime);
             const tailJump = (noteNode.parentSeq as HNList).holdTailJump;
