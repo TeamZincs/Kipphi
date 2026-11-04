@@ -7,6 +7,7 @@ import {
 import {
     BezierEasing,
     Easing,
+    linearEasing,
     NormalEasing,
     rpeEasingArray,
     SegmentedEasing,
@@ -843,7 +844,12 @@ export class Chart {
             case EasingType.bezier:
                 return new BezierEasing([data.bezier[0], data.bezier[1]], [data.bezier[2], data.bezier[3]]);
             case EasingType.normal:
-                return rpeEasingArray[data.identifier];
+                /*
+                 * 编号缺失 / 越界（历史坏谱面）退回线性。早先这里直接返回
+                 * `rpeEasingArray[undefined]` = undefined，调用方再拿它取 rpeId
+                 * 就抛错，整张谱面加载不进来。
+                 */
+                return rpeEasingArray[data.identifier] ?? linearEasing;
             case EasingType.segmented:
                 return new SegmentedEasing(this.createEasingFromData(data.inner), data.left, data.right);
             case EasingType.template: {

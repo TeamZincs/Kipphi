@@ -225,7 +225,13 @@ export class NormalEasing extends Easing {
     dump(): NormalEasingData {
         return this.dumpCache ??= {
             type: EasingType.normal,
-            identifier: this.rpeId
+            /*
+             * 只写合法编号。临时 `new NormalEasing(...)` 出来的对象没有 rpeId，
+             * 直接写 `undefined` 会让谱面存下一条无法反序列化的缓动
+             *（再打开时按 identifier 找缓动找不到，整张谱面加载失败）。
+             * 1 是 rpeEasingArray 里的 linear，作为兜底。
+             */
+            identifier: Number.isInteger(this.rpeId) ? this.rpeId : 1
         }
     }
 }

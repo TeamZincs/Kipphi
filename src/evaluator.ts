@@ -139,7 +139,9 @@ export class NumericEasedEvaluator extends EasedEvaluator<number> {
     static evaluatorsOfNormalEasing: NumericEasedEvaluator[] = rpeEasingArray.map(easing => new NumericEasedEvaluator(easing));
     override deriveWithEasing(easing: Easing): NumericEasedEvaluator {
         if (easing instanceof NormalEasing) {
-            return NumericEasedEvaluator.evaluatorsOfNormalEasing[easing.rpeId];
+            // rpeId 无效时退回默认（线性），别把 undefined 交给调用方
+            return NumericEasedEvaluator.evaluatorsOfNormalEasing[easing.rpeId]
+                ?? NumericEasedEvaluator.default;
         } else {
             return new NumericEasedEvaluator(easing);
         }
