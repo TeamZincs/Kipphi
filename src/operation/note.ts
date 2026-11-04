@@ -450,11 +450,7 @@ extends ComplexOperation<[
              */
             const endTime: TimeT = isHold
                 ? [...note.startTime]
-                : [
-                      note.startTime[0],
-                      note.startTime[1] + 1,
-                      note.startTime[2],
-                  ];
+                : TC.vadd(note.startTime, [1, 0, 1]);
             const endTimeChange = new NotePropChangeOperation(
                 note,
                 "endTime",
