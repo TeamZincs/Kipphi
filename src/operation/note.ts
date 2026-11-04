@@ -1,4 +1,4 @@
-import { Operation, ComplexOperation, UnionOperation } from "./basic";
+import { Operation, ComplexOperation, LazyOperation, UnionOperation } from "./basic";
 
 import TC from "../time";
 import { NoteType, TimeT } from "../chartTypes";
@@ -427,7 +427,12 @@ extends ComplexOperation<[NotePropChangeOperation<"yOffset">, NoteRemoveOperatio
  * operationList.do(new NoteTypeChangeOperation(note, NoteType.hold));
  */
 export class NoteTypeChangeOperation
-extends ComplexOperation<[NotePropChangeOperation<"type">, NoteRemoveOperation, NoteAddOperation] | [NotePropChangeOperation<"type">]> {
+extends ComplexOperation<[
+    NotePropChangeOperation<"type">,
+    NoteRemoveOperation,
+    // 懒构造：type 改完之后才实例化，`isHold` 才是新值
+    LazyOperation<typeof NoteAddOperation>
+] | [NotePropChangeOperation<"type">]> {
     note: Note;
     value: number;
     constructor(note: Note, value: number) {
@@ -437,7 +442,12 @@ extends ComplexOperation<[NotePropChangeOperation<"type">, NoteRemoveOperation, 
             const tree = note.parentNode.parentSeq.parentLine.getNNList(note.speed, note.yOffset, !isHold, true)
             const node = tree.getNodeOf(note.startTime);
             const removal = new NoteRemoveOperation(note);
-            const insert = new NoteAddOperation(note, node);
+            /*
+             * 懒构造：`NoteAddOperation` 的 `isHold` 是在构造函数里读的，
+             * 而这条组合要到 `do()` 时才会把 type 改掉 —— 早构造就会拿到旧值，
+             * hold → 非 hold 时会去 NNList 上取 `holdTailJump`，直接抛。
+             */
+            const insert = NoteAddOperation.lazy(note, node);
             super(valueChange, removal, insert);
         } else {
             super(valueChange);
