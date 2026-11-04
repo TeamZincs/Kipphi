@@ -365,6 +365,14 @@ export class EventStartNode<VT extends EventValueESType = number> extends EventN
         if (this.next.type === NodeType.TAIL) {
             return this.value;
         }
+        /*
+         * 求值器可能没写（历史数据、或者某个操作把 `undefined` 写进来了）。
+         * 这时候退化成"保持当前值"，不要让整条渲染链因为一个节点炸掉 ——
+         * 事件画布是遍历所有序列画的，一个节点炸了整块都画不出来。
+         */
+        if (!this.evaluator) {
+            return this.value;
+        }
         return this.evaluator.eval(this as NonLastStartNode<VT>, beatsOrSecs, timeCalculator!);
     }
     getSpeedValueAt(this: EventStartNode<number>, beats: number) {
