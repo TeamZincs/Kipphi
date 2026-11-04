@@ -429,6 +429,7 @@ extends ComplexOperation<[NotePropChangeOperation<"yOffset">, NoteRemoveOperatio
 export class NoteTypeChangeOperation
 extends ComplexOperation<[
     NotePropChangeOperation<"type">,
+    NotePropChangeOperation<"endTime">,
     NoteRemoveOperation,
     // 懒构造：type 改完之后才实例化，`isHold` 才是新值
     LazyOperation<typeof NoteAddOperation>
@@ -439,6 +440,26 @@ extends ComplexOperation<[
         const isHold = note.type === NoteType.hold
         const valueChange = new NotePropChangeOperation(note, "type", value);
         if (isHold !== (value === NoteType.hold)) {
+            /*
+             * 换类型时顺手把 `endTime` 也归位：
+             *   · hold → 非 hold：`endTime = startTime`（非 hold 没有长度）
+             *   · 非 hold → hold：`endTime = startTime + 1 拍`（给一段默认长度）
+             *
+             * 顺序要紧：先改 type，再改 endTime —— 这样 `endTime` 的写入语义
+             * 已经是"新类型下的 endTime"，不会触发 hold 尾巴那种越界判断。
+             */
+            const endTime: TimeT = isHold
+                ? [...note.startTime]
+                : [
+                      note.startTime[0],
+                      note.startTime[1] + 1,
+                      note.startTime[2],
+                  ];
+            const endTimeChange = new NotePropChangeOperation(
+                note,
+                "endTime",
+                endTime
+            );
             const tree = note.parentNode.parentSeq.parentLine.getNNList(note.speed, note.yOffset, !isHold, true)
             const node = tree.getNodeOf(note.startTime);
             const removal = new NoteRemoveOperation(note);
@@ -448,7 +469,7 @@ extends ComplexOperation<[
              * hold → 非 hold 时会去 NNList 上取 `holdTailJump`，直接抛。
              */
             const insert = NoteAddOperation.lazy(note, node);
-            super(valueChange, removal, insert);
+            super(valueChange, endTimeChange, removal, insert);
         } else {
             super(valueChange);
         }

@@ -6,6 +6,7 @@ import {
     Note,
     NoteType,
     Op,
+    TC,
     type ChartDataRPE,
     type PhiraExtraJson,
 } from "../src";
@@ -102,5 +103,36 @@ describe("NoteTypeChangeOperation", () => {
 
         expect(note.type).toBe(NoteType.hold);
         expect(note.parentNode).toBeTruthy();
+    });
+
+    it("hold → 非 hold：endTime 归到 startTime", () => {
+        const { ops, note } = setup();
+
+        ops.do(new Op.NoteTypeChangeOperation(note, NoteType.tap));
+
+        expect(TC.eq(note.endTime, note.startTime)).toBe(true);
+    });
+
+    it("非 hold → hold：endTime = startTime + 1 拍", () => {
+        const { ops, note } = setup();
+
+        ops.do(new Op.NoteTypeChangeOperation(note, NoteType.tap));
+        ops.do(new Op.NoteTypeChangeOperation(note, NoteType.hold));
+
+        expect(TC.toBeats(note.endTime) - TC.toBeats(note.startTime)).toBeCloseTo(
+            1,
+            6
+        );
+    });
+
+    it("撤销之后 endTime 回到原值", () => {
+        const { ops, note } = setup();
+        const original = TC.toBeats(note.endTime);
+
+        ops.do(new Op.NoteTypeChangeOperation(note, NoteType.tap));
+        ops.undo();
+
+        expect(note.type).toBe(NoteType.hold);
+        expect(TC.toBeats(note.endTime)).toBeCloseTo(original, 6);
     });
 });
