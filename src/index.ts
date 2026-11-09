@@ -17,6 +17,7 @@ export * from "./jumparray";
 export * as Op from "./operation/index";
 export * from "./version";
 export { default as Environment, KPAError } from "./env";
+export { checkNoteDataShape, checkEventDataShape } from "./dataCheck";
 export { RPEChartCompiler } from "./rpeChartCompiler";
 export { ExtraJsonCompiler } from "./extra"
 

@@ -9,6 +9,7 @@ import { type TimeCalculator } from "./bpm";
 import { NodeType } from "./util";
 
 import { err, ERROR_IDS, KPAError } from "./env";
+import { checkEventDataShape } from "./dataCheck";
 import { JudgeLine } from "./judgeline";
 import { EventMacro, EventMacroTime, EventMacroValue, Macroable } from "./macro";
 
@@ -675,6 +676,10 @@ export class EventNodeSequence<VT extends EventValueESType = number> { // 泛型
         let lastEndTime: TimeT = [0, 0, 1];
         for (let index = 0; index < length; index++) {
             const event = data[index]!;
+
+            // 形状检查放在**构造之前**：坏字段只记警告，不拦着加载
+            checkEventDataShape(event, `${pos}.events[${index}]`);
+
             const [start, end] = chart.createEventFromData<VT>(event, valueType, `${pos}.events[${index}]`);
             start.parentSeq = seq;
             end.parentSeq = seq;

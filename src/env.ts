@@ -56,6 +56,7 @@ export enum ERROR_IDS {
     EVENT_NODE_TIME_NOT_INCREMENTAL =               ENS        | INVALID_DATA  | 1,
     EVENT_NODE_NOT_DENSE =                          ENS        | INVALID_DATA  | 2,
     EVENT_NODE_SEQUENCE_NOT_FOUND =                 ENS        | INVALID_DATA  | 3,
+    INVALID_EVENT_DATA_SHAPE =                      ENS        | INVALID_DATA  | 4,
     PARENT_SEQUENCE_NOT_FOUND =                     ENS        | INVALID_USAGE | 1,
     NEEDS_AT_LEAST_ONE_ENS =                        ENS        | INVALID_USAGE | 2,
     SEQUENCE_TYPE_NOT_CONSISTENT =                  ENS        | INVALID_USAGE | 3,
@@ -87,6 +88,7 @@ export enum ERROR_IDS {
     INVALID_NOTE_PROP_TYPE =                        NOTE       | INVALID_TYPE  | 0,
     HOLD_HAS_NO_DURATION =                          NOTE       | INVALID_DATA  | 0,
     SPEED_0_NOTE_CANNOT_HAVE_NON_0_Y_OFFSET =       NOTE       | INVALID_DATA  | 1,
+    INVALID_NOTE_DATA_SHAPE =                       NOTE       | INVALID_DATA  | 2,
 
 
     INVALID_TIME_TUPLE =                            TC         | INVALID_DATA  | 0,
@@ -249,6 +251,10 @@ export const ERRORS = {
         `Effect variable '${name}' not found. At ${pos}`,
     EFFECT_TIME_OVERLAP: (id: string, time: TimeT) =>
         `Effect at ${toTimeString(time)} overlaps another effect in sequence '${id}'`,
+    INVALID_NOTE_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) =>
+        `Invalid note data: '${field}' should be ${expected} but seen '${seen}'. At ${pos}`,
+    INVALID_EVENT_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) =>
+        `Invalid event data: '${field}' should be ${expected} but seen '${seen}'. At ${pos}`,
 } satisfies Record<keyof typeof ERROR_IDS, (...args: any[]) => string>
 
 type EnumKeys<E extends Record<string, string | number>> = E[keyof E];
@@ -278,7 +284,9 @@ interface ErrorMap extends Record<ERROR_NAMES, Array<any>>{
     // 这里的节点是异构的（VT可能是number/string/RGB），用any承载
     EVENT_NODE_NOT_DENSE: [EventNode<any>];
     EVENT_NODE_TIME_NOT_INCREMENTAL: [EventNode<any>];
-    
+    /** 位置、字段名、期望形状、实际值 */
+    INVALID_NOTE_DATA_SHAPE: [string, string, string, string];
+    INVALID_EVENT_DATA_SHAPE: [string, string, string, string];
 }
 
 type ArgsOf<ET extends ERROR_IDS> = GetEnumKey<typeof ERROR_IDS, ET> extends keyof ErrorMap ? ErrorMap[GetEnumKey<typeof ERROR_IDS, ET>] : [];

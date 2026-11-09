@@ -9,6 +9,7 @@ import { type TimeCalculator } from "./bpm";
 import TC from "./time";
 import { hex2rgb, NodeType, rgb2hex } from "./util";
 import Environment from "./env";
+import { checkNoteDataShape } from "./dataCheck";
 import { NoteMacro } from "./macro";
 
 /// #declaration:global
@@ -235,7 +236,12 @@ export class NoteNode extends NoteNodeLike<NodeType.MIDDLE> {
     }
     static fromKPAJSON(data: NoteNodeDataKPA, chart: Chart, pos: string) {
         const node = new NoteNode(data.startTime);
-        for (const noteData of data.notes) {
+        for (let index = 0; index < data.notes.length; index++) {
+            const noteData = data.notes[index]!;
+
+            // 形状检查放在**构造之前**：坏字段只是记一条警告，不拦着加载
+            checkNoteDataShape(noteData, `${pos}.notes[${index}]`);
+
             const note = Note.fromKPAJSON(noteData, chart, pos);
             node.add(note);
         }
