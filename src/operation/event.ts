@@ -332,6 +332,68 @@ export class EventNodeTimeChangeOperation extends Operation {
 
 
 /**
+ * 一对「背靠背」节点一起改值和时刻。
+ *
+ * 背靠背 = 交界处的 `end` 和下一个 `start`（同一时刻贴身站着）。只改其中
+ * 一项就会把这俩拉开，所以值和时刻都跟着走。
+ *
+ * 子操作包进 `ComplexOperation`：`ineffective` 的会被跳过（比如目标时刻上
+ * 已经有节点），事务性由基类保证 —— 不要自己遍历调 `do()`。
+ *
+ * @example
+ * ```ts
+ * // 把 4 拍处的交界点整体挪到 8 拍，值一起改成 2
+ * operations.do(new EventNodeBackToBackChangeOperation(
+ *     [endNode, startNode], 2, [8, 0, 1]
+ * ));
+ * ```
+ */
+export class EventNodeBackToBackChangeOperation<
+    VT extends EventValueESType,
+> extends ComplexOperation<Operation[]> {
+    constructor(
+        nodes: (EventStartNode<VT> | EventEndNode<VT>)[],
+        value: VT,
+        time: TimeT,
+    ) {
+        super(
+            ...nodes.flatMap((node) => [
+                new EventNodeValueChangeOperation(node, value),
+                new EventNodeTimeChangeOperation(node, time),
+            ]),
+        );
+    }
+
+    /**
+     * 拖动每帧都会构造一条新的，把后续帧合并进第一条。
+     *
+     * `ComplexOperation` 本身不合并 —— 不覆写的话一次拖动会往撤销栈里塞
+     * 几百条记录。
+     */
+    override rewrite(next: this, chart: Chart): boolean {
+        if (next.length !== this.length) return false;
+
+        // 只有节点集合完全一致才能合并（按下时锁定的那一对，不会变）
+        for (let index = 0; index < this.length; index += 1) {
+            const mine = this.subOperations[index] as { node?: unknown };
+            const theirs = next.subOperations[index] as { node?: unknown };
+
+            if (mine.node !== theirs.node) return false;
+        }
+
+        for (let index = 0; index < this.length; index += 1) {
+            (
+                this.subOperations[index] as {
+                    rewrite: (op: unknown, chart: Chart) => boolean;
+                }
+            ).rewrite(next.subOperations[index], chart);
+        }
+
+        return true;
+    }
+}
+
+/**
  * 替换事件节点的求值器（缓动 / 表达式）。
  *
  * 若序列本身是缓动序列、且新求值器用的是模板缓动，构造时会检查循环引用。
