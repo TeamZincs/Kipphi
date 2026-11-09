@@ -151,8 +151,15 @@ export abstract class EventNode<VT extends EventValueESType = number> extends Ev
      * @returns 
      */
     static fromEvent<VT extends RGB | number>(data: EventDataRPELike<VT>, chart: Chart): [EventStartNode<VT>, EventEndNode<VT>] {
-        const start = new EventStartNode(data.startTime, data.start)
-        const end = new EventEndNode(data.endTime, data.end);
+        /*
+         * `startTime` / `endTime` 可能是 `undefined`：老版本写坏的数据里，
+         * 时刻被赋成 `undefined`，`JSON.stringify` 会直接丢掉这个字段。
+         * 直接拿它建节点的话，后面 `TC.toBeats(undefined)` 会让整张谱面打不开。
+         * 缺哪头就用另一头补，两边都缺就当 0。
+         */
+        const fallback: TimeT = data.startTime ?? data.endTime ?? [0, 0, 1];
+        const start = new EventStartNode(data.startTime ?? fallback, data.start)
+        const end = new EventEndNode(data.endTime ?? fallback, data.end);
         start.evaluator = EventNode.getEvaluator(data, chart.templateEasingLib);
         EventNode.connect(start, end);
         return [start, end]
