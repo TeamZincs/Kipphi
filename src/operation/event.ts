@@ -337,17 +337,20 @@ export class EventNodePairTimeChangeOperation extends Operation {
  * 背靠背 = 交界处的 `end` 和下一个 `start`（同一时刻贴身站着）。只改其中
  * 一项就会把这俩拉开，所以值和时刻都跟着走。
  *
- * 时间只发**一条** `EventNodePairTimeChangeOperation`：那个操作本来就是
- * "改一对的时间"，传一个节点就够了 —— 每个节点各发一条会重复搬同一对。
+ * 只收**一个**节点，另一个用 {@linkcode EventNode.getEndStart} 现取 ——
+ * 调用方不需要自己维护"哪两个是一对"。
+ *
+ * 首节点（左边是 HEAD）没有背靠背的伙伴，`getEndStart` 会直接抛错；
+ * 这种情况只改它自己并打一条警告，通常说明调用方的配对判断错了。
  *
  * 子操作包进 `ComplexOperation`：`ineffective` 的会被跳过（比如目标时刻上
  * 已经有节点），事务性由基类保证 —— 不要自己遍历调 `do()`。
  *
  * @example
  * ```ts
- * // 把 4 拍处的交界点整体挪到 8 拍，值一起改成 2
+ * // 把 4 拍处那个交界点整体挪到 8 拍，值一起改成 2
  * operations.do(new EventNodePairChangeOperation(
- *     [endNode, startNode], 2, [8, 0, 1]
+ *     seq.getNodeAt(4), 2, [8, 0, 1]
  * ));
  * ```
  */
@@ -355,19 +358,36 @@ export class EventNodePairChangeOperation<
     VT extends EventValueESType,
 > extends ComplexOperation<Operation[]> {
     constructor(
-        nodes: (EventStartNode<VT> | EventEndNode<VT>)[],
+        node: EventStartNode<VT> | EventEndNode<VT>,
         value: VT,
         time: TimeT,
     ) {
+        const isFirst =
+            node instanceof EventStartNode && node.isFirstStart();
+
+        if (isFirst) {
+            console.warn(
+                "[EventNodePairChangeOperation] 传入的是序列第一个节点，" +
+                    "它没有背靠背的伙伴，只改它自己的值",
+                node,
+            );
+        }
+
+        // `getEndStart` 对首节点会抛错，所以上面先判断
+        const pair: (EventStartNode<VT> | EventEndNode<VT>)[] = isFirst
+            ? [node]
+            : EventNode.getEndStart(node);
+
         super(
-            // 每个节点各改一次值
-            ...nodes.map(
-                (node) => new EventNodeValueChangeOperation(node, value),
+            // 一对里每个节点各改一次值
+            ...pair.map(
+                (target) => new EventNodeValueChangeOperation(target, value),
             ),
-            // 时间操作内部会取 `getEndStart(node)`，一次覆盖整对
-            ...(nodes.length > 0
-                ? [new EventNodePairTimeChangeOperation(nodes[0], time)]
-                : []),
+            // 时间只发一条：`EventNodePairTimeChangeOperation` 内部会
+            // `getEndStart`，本来覆盖的就是整对。首节点的时间动不了，不发。
+            ...(isFirst
+                ? []
+                : [new EventNodePairTimeChangeOperation(node, time)]),
         );
     }
 
