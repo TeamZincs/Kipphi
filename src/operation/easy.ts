@@ -9,7 +9,7 @@ import TC from "../time";
 import { checkType, NodeType, numberToRatio } from "../util";
 import { type Operation } from "./basic";
 import { ChartPropChangeOperation, type ChartPropName } from "./chart";
-import { EventNodeEvaluatorChangeOperation, EventNodePairAutoInsertOperation, EventNodePairRemoveOperation, EventNodeTimeChangeOperation, EventNodeValueChangeOperation } from "./event";
+import { EventNodeEvaluatorChangeOperation, EventNodePairAutoInsertOperation, EventNodePairRemoveOperation, EventNodePairTimeChangeOperation, EventNodeValueChangeOperation } from "./event";
 import { JudgeLineDeleteOperation, JudgeLineENSChangeOperation, JudgeLineExtendENSChangeOperation, JudgeLineInheritanceChangeOperation, JudgeLinePropChangeOperation, type JudgeLinePropName, JudgeLineRegroupOperation, JudgeLineRenameOperation, UIAttachOperation, UIDetachOperation, JudgeLineDetachAllUIOperation } from "./line";
 import { HoldEndTimeChangeOperation, NNListAddBlankOperation, NNListTimeRangeDeleteOperation, NoteAddOperation, NoteDeleteOperation, NotePropChangeOperation, NotePropName, NoteTimeChangeOperation, NoteTypeChangeOperation } from "./note"
 
@@ -266,7 +266,7 @@ class OperableEventNode<T extends EventValueESType> extends Operable<EventNode<T
     set time(userTime: UTime) {
         const timeT = userTimeToTuple(userTime);
         this._time = timeT;
-        this.buffer.push(EventNodeTimeChangeOperation.lazy(this.target as any, timeT));
+        this.buffer.push(EventNodePairTimeChangeOperation.lazy(this.target as any, timeT));
     }
     private _value: T;
     get value() {

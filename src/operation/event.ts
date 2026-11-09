@@ -262,10 +262,10 @@ export class EventNodeValueChangeOperation <VT extends EventValueESType> extends
  *
  * @example
  * ```ts
- * operations.do(new EventNodeTimeChangeOperation(startNode, [4, 0, 1]));
+ * operations.do(new EventNodePairTimeChangeOperation(startNode, [4, 0, 1]));
  * ```
  */
-export class EventNodeTimeChangeOperation extends Operation {
+export class EventNodePairTimeChangeOperation extends Operation {
     updatesEditor = true
     sequence: EventNodeSequence;
     /**
@@ -337,18 +337,21 @@ export class EventNodeTimeChangeOperation extends Operation {
  * 背靠背 = 交界处的 `end` 和下一个 `start`（同一时刻贴身站着）。只改其中
  * 一项就会把这俩拉开，所以值和时刻都跟着走。
  *
+ * 时间只发**一条** `EventNodePairTimeChangeOperation`：那个操作本来就是
+ * "改一对的时间"，传一个节点就够了 —— 每个节点各发一条会重复搬同一对。
+ *
  * 子操作包进 `ComplexOperation`：`ineffective` 的会被跳过（比如目标时刻上
  * 已经有节点），事务性由基类保证 —— 不要自己遍历调 `do()`。
  *
  * @example
  * ```ts
  * // 把 4 拍处的交界点整体挪到 8 拍，值一起改成 2
- * operations.do(new EventNodeBackToBackChangeOperation(
+ * operations.do(new EventNodePairChangeOperation(
  *     [endNode, startNode], 2, [8, 0, 1]
  * ));
  * ```
  */
-export class EventNodeBackToBackChangeOperation<
+export class EventNodePairChangeOperation<
     VT extends EventValueESType,
 > extends ComplexOperation<Operation[]> {
     constructor(
@@ -357,10 +360,14 @@ export class EventNodeBackToBackChangeOperation<
         time: TimeT,
     ) {
         super(
-            ...nodes.flatMap((node) => [
-                new EventNodeValueChangeOperation(node, value),
-                new EventNodeTimeChangeOperation(node, time),
-            ]),
+            // 每个节点各改一次值
+            ...nodes.map(
+                (node) => new EventNodeValueChangeOperation(node, value),
+            ),
+            // 时间操作内部会取 `getEndStart(node)`，一次覆盖整对
+            ...(nodes.length > 0
+                ? [new EventNodePairTimeChangeOperation(nodes[0], time)]
+                : []),
         );
     }
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
 import {
-    EventNodeBackToBackChangeOperation,
-    EventNodeTimeChangeOperation,
+    EventNodePairChangeOperation,
+    EventNodePairTimeChangeOperation,
     EventNodeValueChangeOperation
 } from "../src/operation/event";
 import { NodeType } from "../src/util";
@@ -25,28 +25,29 @@ function fakeNode(type: NodeType, time: [number, number, number]): any {
     };
 }
 
-describe("EventNodeBackToBackChangeOperation", () => {
-    it("每个节点各带一条改值 + 一条改时刻", () => {
+describe("EventNodePairChangeOperation", () => {
+    it("每个节点各带一条改值，时间只有一条（改的就是整对）", () => {
         const end = fakeNode(NodeType.end, [1, 0, 1]);
         const start = fakeNode(NodeType.start, [1, 0, 1]);
 
-        const operation = new EventNodeBackToBackChangeOperation(
+        const operation = new EventNodePairChangeOperation(
             [end, start],
             2,
             [4, 0, 1]
         );
 
-        expect(operation.length).toBe(4);
+        expect(operation.length).toBe(3);
         expect(
             operation.subOperations.filter(
                 (sub) => sub instanceof EventNodeValueChangeOperation
             ).length
         ).toBe(2);
+        // `EventNodePairTimeChangeOperation` 内部用 getEndStart 一次覆盖两个节点
         expect(
             operation.subOperations.filter(
-                (sub) => sub instanceof EventNodeTimeChangeOperation
+                (sub) => sub instanceof EventNodePairTimeChangeOperation
             ).length
-        ).toBe(2);
+        ).toBe(1);
     });
 
     it("子操作全无效时 do() 不会写坏时间（ComplexOperation 会跳过）", () => {
@@ -54,7 +55,7 @@ describe("EventNodeBackToBackChangeOperation", () => {
         const end = fakeNode(NodeType.end, [1, 0, 1]);
         const start = fakeNode(NodeType.start, [1, 0, 1]);
 
-        const operation = new EventNodeBackToBackChangeOperation(
+        const operation = new EventNodePairChangeOperation(
             [end, start],
             0,
             [4, 0, 1]
@@ -71,17 +72,17 @@ describe("EventNodeBackToBackChangeOperation", () => {
         const start = fakeNode(NodeType.start, [1, 0, 1]);
         const other = fakeNode(NodeType.start, [2, 0, 1]);
 
-        const mine = new EventNodeBackToBackChangeOperation(
+        const mine = new EventNodePairChangeOperation(
             [end, start],
             2,
             [4, 0, 1]
         );
-        const same = new EventNodeBackToBackChangeOperation(
+        const same = new EventNodePairChangeOperation(
             [end, start],
             3,
             [5, 0, 1]
         );
-        const different = new EventNodeBackToBackChangeOperation(
+        const different = new EventNodePairChangeOperation(
             [end, other],
             2,
             [4, 0, 1]

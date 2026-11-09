@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { ComplexOperation } from "../src/operation/basic";
-import { EventNodeTimeChangeOperation } from "../src/operation/event";
+import { EventNodePairTimeChangeOperation } from "../src/operation/event";
 import { EventNode } from "../src/event";
 import { NodeType } from "../src/util";
 
@@ -28,9 +28,9 @@ function fakeStart(): any {
     };
 }
 
-describe("无效的 EventNodeTimeChangeOperation", () => {
+describe("无效的 EventNodePairTimeChangeOperation", () => {
     it("构造后带 ineffective 标记，且没有可用的 startNode / value", () => {
-        const operation = new EventNodeTimeChangeOperation(
+        const operation = new EventNodePairTimeChangeOperation(
             fakeStart(),
             [0, 0, 1]
         );
@@ -43,7 +43,7 @@ describe("无效的 EventNodeTimeChangeOperation", () => {
     it("包进 ComplexOperation 后会被跳过，time 不受影响", () => {
         const node = fakeStart();
         const operation = new ComplexOperation(
-            new EventNodeTimeChangeOperation(node, [0, 0, 1])
+            new EventNodePairTimeChangeOperation(node, [0, 0, 1])
         );
 
         operation.do({} as never);

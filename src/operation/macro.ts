@@ -4,7 +4,7 @@ import { EventStartNode } from "../event";
 import { EventValueESType, TimeT } from "../chartTypes";
 import { Chart } from "../chart";
 import { ExpressionEvaluator, MacroEvaluator } from "../evaluator";
-import { EventNodeTimeChangeOperation, EventNodeValueChangeOperation } from "./event";
+import { EventNodePairTimeChangeOperation, EventNodeValueChangeOperation } from "./event";
 import { Note, notePropTypes } from "../note";
 import { HoldEndTimeChangeOperation, NotePropChangeOperation, NotePropName, NoteSpeedChangeOperation, NoteTimeChangeOperation, NoteYOffsetChangeOperation } from "./note";
 import { checkType } from "../util";
@@ -40,7 +40,7 @@ export class MacroTimeReevaluateOperation extends ComplexOperation<EventNodeMacr
  * operations.do(new EventNodeMacroTimeReevaluateOperation(node, chart));
  * ```
  */
-export class EventNodeMacroTimeReevaluateOperation extends EventNodeTimeChangeOperation {
+export class EventNodeMacroTimeReevaluateOperation extends EventNodePairTimeChangeOperation {
     constructor(node: EventStartNode<any>, chart: Chart) {
         let time: TimeT | undefined = node.macroTime?.eval?.(node, chart);
         if (!(Array.isArray(time) && time.length === 3)) {
