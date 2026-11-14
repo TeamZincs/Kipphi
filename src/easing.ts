@@ -384,7 +384,14 @@ export class WrapperEasing extends Easing {
     getValue(t: number): number {
         const end = this.end;
         const start = this.start;
-        return (this.evaluator.func(t) - start) / (end - start);
+        /*
+         * `func` 的完整签名是 `(t, node, ctx)`，但包装缓动在求值时手上只有
+         * `t`（没有节点与上下文）。按「只依赖 t」的约定调用；表达式里真用到
+         * `node` / `ctx` 的包装缓动本来也没法在这里算。
+         */
+        const evaluate = this.evaluator.func as unknown as (t: number) => number;
+
+        return (evaluate(t) - start) / (end - start);
     }
     dump(): WrapperEasingData {
         return {

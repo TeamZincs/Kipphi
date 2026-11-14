@@ -199,3 +199,71 @@ describe("OperationList.onOperation", () => {
         expect(seen).toEqual(["first"]);
     });
 });
+
+describe("Operation.done（幂等执行）", () => {
+    it("同一个操作实例执行两次只生效一次", () => {
+        const chart = makeChart();
+        const list = new Op.OperationList(chart);
+        const op = new Op.ChartPropChangeOperation(chart, "charter", "a");
+
+        list.do(op);
+        expect(op.done).toBe(true);
+        expect(chart.charter).toBe("a");
+
+        // 改个目标值再 do 同一个实例 —— 应该被 done 挡住
+        op.value = "b";
+        list.do(op);
+
+        expect(chart.charter).toBe("a");
+        expect(list.operations.length).toBe(1);
+    });
+
+    it("undo 把 done 置回 false，redo 能重新执行", () => {
+        const chart = makeChart();
+        const list = new Op.OperationList(chart);
+        const op = new Op.ChartPropChangeOperation(chart, "charter", "x");
+
+        list.do(op);
+        expect(op.done).toBe(true);
+
+        list.undo();
+        expect(op.done).toBe(false);
+
+        list.redo();
+        expect(op.done).toBe(true);
+        expect(chart.charter).toBe("x");
+    });
+});
+
+describe("PreparedComplexOperation", () => {
+    it("prepare 只实例化 Lazy 子操作，不产生副作用", () => {
+        const chart = makeChart();
+        const lazy = Op.ChartPropChangeOperation.lazy(chart, "charter", "z");
+        const complex = new Op.PreparedComplexOperation(lazy);
+
+        complex.prepare(chart);
+
+        expect(lazy.operation).not.toBeNull();
+        // 还没执行，谱面不该变
+        expect(chart.charter).not.toBe("z");
+
+        complex.execute(chart);
+        expect(chart.charter).toBe("z");
+    });
+
+    it("构造期就会抛的 Lazy 子操作，在执行之前暴露", () => {
+        const chart = makeChart();
+        // 构造器里访问 null 的字段 → new 的时候就会抛
+        class Boom extends Op.ChartPropChangeOperation<"charter"> {
+            constructor() {
+                super(chart, "charter", (null as any).x);
+            }
+        }
+        const lazy = Op.LazyOperation ? new (Op as any).LazyOperation(Boom) : null;
+        const complex = new Op.PreparedComplexOperation(lazy!);
+
+        expect(() => complex.prepare(chart)).toThrow();
+        // 关键：抛在执行之前，谱面没有任何改动
+        expect(chart.charter).not.toBe(undefined);
+    });
+});

@@ -164,7 +164,7 @@ export class OperationList extends EventTarget {
             }
             
             try {
-                op.undo(this.chart);
+                op.revert(this.chart);
             } catch (e) {
                 this.dispatchEvent(new OperationErrorEvent(op, e as Error))
                 return
@@ -187,7 +187,7 @@ export class OperationList extends EventTarget {
             }
             
             try {
-                op.do(this.chart);
+                op.execute(this.chart);
             } catch (e) {
                 this.dispatchEvent(new OperationErrorEvent(op, e as Error))
                 return
@@ -202,6 +202,13 @@ export class OperationList extends EventTarget {
     }
     do(operation: Operation) {
         if (operation.ineffective) {
+            return
+        }
+        /*
+         * 已经执行过的实例直接丢弃：`execute()` 会挡住重复 do，但这里如果
+         * 放行，操作仍会被 push 进撤销栈，撤一次只退一半。
+         */
+        if (operation.done) {
             return
         }
         if (!this.chart.modified){
@@ -228,7 +235,7 @@ export class OperationList extends EventTarget {
             }
         }
         try {
-            operation.do(this.chart);
+            operation.execute(this.chart);
         } catch (e) {
             this.dispatchEvent(new OperationErrorEvent(operation, e as Error))
             return
@@ -313,12 +320,38 @@ export abstract class Operation {
      * 如果操作自身无法评估，应返回NaN，导致全谱重新数清物量
      */
     comboDelta: number;
+    /**
+     * 是否已执行。
+     *
+     * 由 {@linkcode execute} / {@linkcode revert} 维护，子类不要手动改。
+     */
+    done: boolean = false;
     constructor() {
 
     }
     abstract do(chart: Chart): void
     abstract undo(chart: Chart): void
     rewrite(op: this, chart: Chart): boolean {return false;}
+    /**
+     * 执行，**幂等**：已经执行过就直接返回。
+     *
+     * `OperationList` 和 `ComplexOperation` 都走这里，保证同一个操作实例不会
+     * 被 do 两次 —— 那会让"快照旧值"型的操作（构造时记 `originalValue`）
+     * 第二次 do 时把原值覆盖成中间值，undo 就再也回不去了。
+     */
+    execute(chart: Chart): void {
+        if (this.done) return;
+
+        this.do(chart);
+        this.done = true;
+    }
+    /** 撤销，**幂等**：没执行过就直接返回。 */
+    revert(chart: Chart): void {
+        if (!this.done) return;
+
+        this.undo(chart);
+        this.done = false;
+    }
     /**
      * 在自己内部（含自己）查找操作，返回第一个让 `predicate` 为 `true` 的
      *
@@ -367,13 +400,23 @@ export class LazyOperation<C extends new (...args: any[]) => any> extends Operat
         // do 之前还没实例化
         return super.find(predicate) ?? this.operation?.find(predicate) ?? null;
     }
+    /**
+     * 实例化内部操作，**不执行**。
+     *
+     * 已经实例化过就复用（redo 时不该重新读当前状态 —— 那时候谱面已经被
+     * undo 回退过，重新 new 一遍会拿到和第一次不同的快照）。
+     */
+    prepare(_chart?: Chart): InstanceType<C> {
+        this.operation ??= new this.operationClass(...this.args);
+
+        return this.operation as InstanceType<C>;
+    }
     do(chart: Chart) {
-        this.operation = new this.operationClass(...this.args);
-        this.operation!.do(chart);
+        this.prepare(chart).execute(chart);
     }
     undo(chart: Chart) {
-        // do之前operation尚未实例化
-        this.operation?.undo(chart);
+        // do 之前 operation 尚未实例化
+        this.operation?.revert(chart);
     }
 }
 
@@ -460,7 +503,8 @@ export class ComplexOperation<T extends Operation[]> extends Operation {
             if (op.ineffective) {
                 continue;
             }
-            op.do(chart!)
+            // 走 `execute`：子操作可能已经被单独执行过（rewrite 合并）
+            op.execute(chart!)
         }
     }
     undo(chart?: Chart) {
@@ -468,7 +512,44 @@ export class ComplexOperation<T extends Operation[]> extends Operation {
         for (let i = length - 1; i >= 0; i--) {
             const op = this.subOperations[i]
             if (op.ineffective) { continue; }
-            op.undo(chart!)
+            op.revert(chart!)
         }
+    }
+}
+
+/**
+ * 先 **prepare** 再执行的 `ComplexOperation`。
+ *
+ * `LazyOperation` 是"do 的时候才 new 出真操作"，而 new 本身就可能抛
+ * （参数非法、目标已被删……）。普通 `ComplexOperation` 碰上这种子操作时，
+ * 前面几个子操作已经落地、后面那个炸了 —— 没有回滚，谱面留在半截状态。
+ *
+ * 这个类在执行前先把所有 `LazyOperation` 实例化好，构造期的异常就会在
+ * **任何副作用发生之前**暴露出来。
+ *
+ * @example
+ * ```ts
+ * new PreparedComplexOperation(
+ *     new NoteRemoveOperation(note),
+ *     NoteTimeChangeOperation.lazy(next, time),
+ * );
+ * ```
+ */
+export class PreparedComplexOperation<T extends Operation[]> extends ComplexOperation<T> {
+    /**
+     * 把所有 `LazyOperation` 子操作实例化（不执行）。
+     *
+     * 非 Lazy 的子操作在构造时就已经实例化了，这里不碰。
+     */
+    prepare(chart?: Chart): void {
+        for (const op of this.subOperations) {
+            if (op instanceof LazyOperation) {
+                op.prepare(chart);
+            }
+        }
+    }
+    do(chart?: Chart) {
+        this.prepare(chart);
+        super.do(chart);
     }
 }

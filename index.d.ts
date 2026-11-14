@@ -1048,6 +1048,39 @@ declare module "bpm" {
         dump(): BPMSegmentData[];
     }
 }
+declare module "dataCheck" {
+    /**
+     * 谱面原始 JSON 的**形状**检查。
+     *
+     * 只查"明显不是那个东西"的字段（类型不对、时间元组不是三元数组），不查
+     * 语义（比如 Hold 的结束时间早于开始时间 —— 那属于各自的容错逻辑）。
+     *
+     * 发现问题的做法是往 {@linkcode KPAError.buffer} 里记一条 warning，**不抛**：
+     * 谱面往往只是某几个音符写坏了，没必要整张打不开。调用方（桌面 / 移动端）
+     * 在加载完成后读 buffer，提示用户去错误列表看。
+     *
+     * 挂载点放在**父级容器**的解析循环里、构造节点之前 —— 这样不侵入
+     * `Note` / `EventStartNode` 的构造器（它们现在没有、也不该有校验）。
+     */
+    import type { EventDataKPA2, NoteDataKPA } from "chartTypes";
+    /**
+     * 检查一个音符的原始数据。
+     *
+     * @param data 原始 JSON（还没进 `Note` 构造函数）
+     * @param pos 位置描述，形如 `#0.notes[3]`，会进错误信息
+     */
+    export function checkNoteDataShape(data: NoteDataKPA, pos: string): void;
+    /**
+     * 检查一个事件（一对 start / end）的原始数据。
+     *
+     * 值和求值器的**类型**依序列而定（数值 / 文本 / 颜色），这里只查所有序列
+     * 共有的部分：时间元组、求值器是个带数字 `type` 的对象、宏链接是数组。
+     *
+     * @param data 原始 JSON（还没进 `createEventFromData`）
+     * @param pos 位置描述，形如 `#0.moveX.events[2]`
+     */
+    export function checkEventDataShape(data: EventDataKPA2<any>, pos: string): void;
+}
 declare module "macro" {
     import type { Chart } from "chart";
     import type { EventValueESType, MacroData, MacroEvaluatorBodyData, MacroLink, MacroTimeBodyData, MacroValueBodyData, NoteMacroBodyData, NoteMacroLink, NoteType, PhiraAnimVarTuple, RGB, TimeT } from "chartTypes";
@@ -2321,9 +2354,9 @@ declare module "effect" {
         /**
          * 由Phira的动画变量创建一个uniform变量事件序列
          *
-         * 序列的时间区间被裁剪进`[from, to]`：
-         * 关键帧越界会被裁剪，首个关键帧之前会补一个常量节点，
-         * 因此序列在`[from, to]`内始终有定义。
+         * 序列的**求值区间**是`[from, to]`（特效的起止）：首个关键帧之前补一个常量节点，
+         * 所以区间内始终有定义。但关键帧本身**不裁剪** —— 尾段可以拖到特效结束之后，
+         * 那是原数据，留着（编辑器要画、导出要还原）。
          *
          * @param animVar 常量或关键帧数组
          * @param from 区间起点（特效起始时间）
@@ -3205,6 +3238,7 @@ declare module "env" {
         EVENT_NODE_TIME_NOT_INCREMENTAL = 1569,
         EVENT_NODE_NOT_DENSE = 1570,
         EVENT_NODE_SEQUENCE_NOT_FOUND = 1571,
+        INVALID_EVENT_DATA_SHAPE = 1572,
         PARENT_SEQUENCE_NOT_FOUND = 1585,
         NEEDS_AT_LEAST_ONE_ENS = 1586,
         SEQUENCE_TYPE_NOT_CONSISTENT = 1587,
@@ -3229,6 +3263,7 @@ declare module "env" {
         INVALID_NOTE_PROP_TYPE = 2880,
         HOLD_HAS_NO_DURATION = 2848,
         SPEED_0_NOTE_CANNOT_HAVE_NON_0_Y_OFFSET = 2849,
+        INVALID_NOTE_DATA_SHAPE = 2850,
         INVALID_TIME_TUPLE = 3104,
         TIME_MACRO_NOT_FOUND = 3360,
         VALUE_MACRO_NOT_FOUND = 3361,
@@ -3312,6 +3347,8 @@ declare module "env" {
         EFFECT_NOT_FOUND: (pos: string) => string;
         EFFECT_VAR_NOT_FOUND: (name: string, pos: string) => string;
         EFFECT_TIME_OVERLAP: (id: string, time: TimeT) => string;
+        INVALID_NOTE_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => string;
+        INVALID_EVENT_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => string;
     };
     type GetEnumKey<TEnum extends Record<string, any>, TValue extends TEnum[keyof TEnum]> = {
         [K in keyof TEnum]: TEnum[K] extends TValue ? K : never;
@@ -3320,6 +3357,9 @@ declare module "env" {
     interface ErrorMap extends Record<ERROR_NAMES, Array<any>> {
         EVENT_NODE_NOT_DENSE: [EventNode<any>];
         EVENT_NODE_TIME_NOT_INCREMENTAL: [EventNode<any>];
+        /** 位置、字段名、期望形状、实际值 */
+        INVALID_NOTE_DATA_SHAPE: [string, string, string, string];
+        INVALID_EVENT_DATA_SHAPE: [string, string, string, string];
     }
     type ArgsOf<ET extends ERROR_IDS> = GetEnumKey<typeof ERROR_IDS, ET> extends keyof ErrorMap ? ErrorMap[GetEnumKey<typeof ERROR_IDS, ET>] : [];
     export class KPAError<ET extends ERROR_IDS> extends Error {
@@ -3403,6 +3443,8 @@ declare module "env" {
             EFFECT_NOT_FOUND: (pos: string) => KPAError<ERROR_IDS.EFFECT_NOT_FOUND>;
             EFFECT_VAR_NOT_FOUND: (name: string, pos: string) => KPAError<ERROR_IDS.EFFECT_VAR_NOT_FOUND>;
             EFFECT_TIME_OVERLAP: (id: string, time: TimeT) => KPAError<ERROR_IDS.EFFECT_TIME_OVERLAP>;
+            INVALID_NOTE_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => KPAError<ERROR_IDS.INVALID_NOTE_DATA_SHAPE>;
+            INVALID_EVENT_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => KPAError<ERROR_IDS.INVALID_EVENT_DATA_SHAPE>;
         };
         freeze(): void;
     };
@@ -3597,10 +3639,26 @@ declare module "operation/basic" {
          * 如果操作自身无法评估，应返回NaN，导致全谱重新数清物量
          */
         comboDelta: number;
+        /**
+         * 是否已执行。
+         *
+         * 由 {@linkcode execute} / {@linkcode revert} 维护，子类不要手动改。
+         */
+        done: boolean;
         constructor();
         abstract do(chart: Chart): void;
         abstract undo(chart: Chart): void;
         rewrite(op: this, chart: Chart): boolean;
+        /**
+         * 执行，**幂等**：已经执行过就直接返回。
+         *
+         * `OperationList` 和 `ComplexOperation` 都走这里，保证同一个操作实例不会
+         * 被 do 两次 —— 那会让"快照旧值"型的操作（构造时记 `originalValue`）
+         * 第二次 do 时把原值覆盖成中间值，undo 就再也回不去了。
+         */
+        execute(chart: Chart): void;
+        /** 撤销，**幂等**：没执行过就直接返回。 */
+        revert(chart: Chart): void;
         /**
          * 在自己内部（含自己）查找操作，返回第一个让 `predicate` 为 `true` 的
          *
@@ -3629,6 +3687,13 @@ declare module "operation/basic" {
         operation: InstanceType<C> | null;
         constructor(operationClass: C, ...args: ConstructorParameters<C>);
         find(predicate: (operation: Operation) => boolean): Operation | null;
+        /**
+         * 实例化内部操作，**不执行**。
+         *
+         * 已经实例化过就复用（redo 时不该重新读当前状态 —— 那时候谱面已经被
+         * undo 回退过，重新 new 一遍会拿到和第一次不同的快照）。
+         */
+        prepare(_chart?: Chart): InstanceType<C>;
         do(chart: Chart): void;
         undo(chart: Chart): void;
     }
@@ -3677,6 +3742,33 @@ declare module "operation/basic" {
         find(predicate: (operation: Operation) => boolean): Operation | null;
         do(chart?: Chart): void;
         undo(chart?: Chart): void;
+    }
+    /**
+     * 先 **prepare** 再执行的 `ComplexOperation`。
+     *
+     * `LazyOperation` 是"do 的时候才 new 出真操作"，而 new 本身就可能抛
+     * （参数非法、目标已被删……）。普通 `ComplexOperation` 碰上这种子操作时，
+     * 前面几个子操作已经落地、后面那个炸了 —— 没有回滚，谱面留在半截状态。
+     *
+     * 这个类在执行前先把所有 `LazyOperation` 实例化好，构造期的异常就会在
+     * **任何副作用发生之前**暴露出来。
+     *
+     * @example
+     * ```ts
+     * new PreparedComplexOperation(
+     *     new NoteRemoveOperation(note),
+     *     NoteTimeChangeOperation.lazy(next, time),
+     * );
+     * ```
+     */
+    export class PreparedComplexOperation<T extends Operation[]> extends ComplexOperation<T> {
+        /**
+         * 把所有 `LazyOperation` 子操作实例化（不执行）。
+         *
+         * 非 Lazy 的子操作在构造时就已经实例化了，这里不碰。
+         */
+        prepare(chart?: Chart): void;
+        do(chart?: Chart): void;
     }
 }
 declare module "operation/event" {
@@ -3802,10 +3894,10 @@ declare module "operation/event" {
      *
      * @example
      * ```ts
-     * operations.do(new EventNodeTimeChangeOperation(startNode, [4, 0, 1]));
+     * operations.do(new EventNodePairTimeChangeOperation(startNode, [4, 0, 1]));
      * ```
      */
-    export class EventNodeTimeChangeOperation extends Operation {
+    export class EventNodePairTimeChangeOperation extends Operation {
         updatesEditor: boolean;
         sequence: EventNodeSequence;
         /**
@@ -3821,6 +3913,39 @@ declare module "operation/event" {
         constructor(node: EventStartNode<any> | EventEndNode<any>, val: TimeT);
         do(chart: Chart): void;
         undo(chart: Chart): void;
+    }
+    /**
+     * 一对「背靠背」节点一起改值和时刻。
+     *
+     * 背靠背 = 交界处的 `end` 和下一个 `start`（同一时刻贴身站着）。只改其中
+     * 一项就会把这俩拉开，所以值和时刻都跟着走。
+     *
+     * 只收**一个**节点，另一个用 {@linkcode EventNode.getEndStart} 现取 ——
+     * 调用方不需要自己维护"哪两个是一对"。
+     *
+     * 首节点（左边是 HEAD）没有背靠背的伙伴，`getEndStart` 会直接抛错；
+     * 这种情况只改它自己并打一条警告，通常说明调用方的配对判断错了。
+     *
+     * 子操作包进 `ComplexOperation`：`ineffective` 的会被跳过（比如目标时刻上
+     * 已经有节点），事务性由基类保证 —— 不要自己遍历调 `do()`。
+     *
+     * @example
+     * ```ts
+     * // 把 4 拍处那个交界点整体挪到 8 拍，值一起改成 2
+     * operations.do(new EventNodePairChangeOperation(
+     *     seq.getNodeAt(4), 2, [8, 0, 1]
+     * ));
+     * ```
+     */
+    export class EventNodePairChangeOperation<VT extends EventValueESType> extends ComplexOperation<Operation[]> {
+        constructor(node: EventStartNode<VT> | EventEndNode<VT>, value: VT, time: TimeT);
+        /**
+         * 拖动每帧都会构造一条新的，把后续帧合并进第一条。
+         *
+         * `ComplexOperation` 本身不合并 —— 不覆写的话一次拖动会往撤销栈里塞
+         * 几百条记录。
+         */
+        rewrite(next: this, chart: Chart): boolean;
     }
     /**
      * 替换事件节点的求值器（缓动 / 表达式）。
@@ -4008,7 +4133,7 @@ declare module "operation/event" {
     }
 }
 declare module "operation/note" {
-    import { Operation, ComplexOperation, UnionOperation } from "operation/basic";
+    import { Operation, ComplexOperation, LazyOperation, UnionOperation } from "operation/basic";
     import { TimeT } from "chartTypes";
     import { JudgeLine } from "judgeline";
     import { Note, NoteNode, NNList } from "note";
@@ -4186,7 +4311,12 @@ declare module "operation/note" {
      * // 将 note 改为 hold 类型
      * operationList.do(new NoteTypeChangeOperation(note, NoteType.hold));
      */
-    export class NoteTypeChangeOperation extends ComplexOperation<[NotePropChangeOperation<"type">, NoteRemoveOperation, NoteAddOperation] | [NotePropChangeOperation<"type">]> {
+    export class NoteTypeChangeOperation extends ComplexOperation<[
+        NotePropChangeOperation<"type">,
+        NotePropChangeOperation<"endTime">,
+        NoteRemoveOperation,
+        LazyOperation<typeof NoteAddOperation>
+    ] | [NotePropChangeOperation<"type">]> {
         note: Note;
         value: number;
         constructor(note: Note, value: number);
@@ -4568,7 +4698,7 @@ declare module "operation/macro" {
     import { EventValueESType } from "chartTypes";
     import { Chart } from "chart";
     import { MacroEvaluator } from "evaluator";
-    import { EventNodeTimeChangeOperation, EventNodeValueChangeOperation } from "operation/event";
+    import { EventNodePairTimeChangeOperation, EventNodeValueChangeOperation } from "operation/event";
     import { Note } from "note";
     /**
      * 重新求值所有绑定了某个时间宏的节点。
@@ -4594,7 +4724,7 @@ declare module "operation/macro" {
      * operations.do(new EventNodeMacroTimeReevaluateOperation(node, chart));
      * ```
      */
-    export class EventNodeMacroTimeReevaluateOperation extends EventNodeTimeChangeOperation {
+    export class EventNodeMacroTimeReevaluateOperation extends EventNodePairTimeChangeOperation {
         constructor(node: EventStartNode<any>, chart: Chart);
     }
     /**
@@ -5226,6 +5356,7 @@ declare module "index" {
     export * as Op from "operation/index";
     export * from "version";
     export { default as Environment, KPAError } from "env";
+    export { checkNoteDataShape, checkEventDataShape } from "dataCheck";
     export { RPEChartCompiler } from "rpeChartCompiler";
     export { ExtraJsonCompiler } from "extra";
     import { getExpressionEvaluatorContext } from "expressionEvaluatorContext";
