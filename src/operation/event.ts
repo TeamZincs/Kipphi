@@ -38,6 +38,16 @@ export class EventNodePairRemoveOperation extends Operation {
             this.ineffective = true;
             return;
         }
+        /*
+         * 先取出一对节点，再读 `parentSeq`。
+         *
+         * 这里原来先写 `this.sequence = this.startNode.parentSeq`，可
+         * `this.startNode` 到下一行才赋值 —— 永远是 `undefined`，构造直接抛
+         * `Cannot read properties of undefined`，删除操作整个失效
+         *（表现就是"速度事件删不掉"，任何事件类型都受影响）。
+         */
+        [this.endNode, this.startNode] = EventNode.getEndStart(node);
+
         this.sequence = this.startNode.parentSeq;
         if (!this.sequence) {
             throw err.PARENT_SEQUENCE_NOT_FOUND(node.time);
@@ -45,7 +55,6 @@ export class EventNodePairRemoveOperation extends Operation {
         if (node.isSpeed()) {
             this.updatesFP = updatesFP;
         }
-        [this.endNode, this.startNode] = EventNode.getEndStart(node)
         this.originalPrev = (<EventEndNode>node.previous).previous;
     }
     do(chart: Chart) {
