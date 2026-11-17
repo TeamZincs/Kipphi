@@ -693,7 +693,7 @@ export class MultiNodeAddOperation <VT extends EventValueESType> extends Complex
             (this.seq as unknown as SpeedENS).updateFloorPositionAfter(
                 EventNode.previousStartOfStart(
                     this.nodes[0],
-                ) as EventStartNode<number>,
+                ) as unknown as EventStartNode<number>,
                 chart.timeCalculator,
             )
         }
@@ -704,7 +704,7 @@ export class MultiNodeAddOperation <VT extends EventValueESType> extends Complex
             (this.seq as unknown as SpeedENS).updateFloorPositionAfter(
                 EventNode.previousStartOfStart(
                     this.nodes[0],
-                ) as EventStartNode<number>,
+                ) as unknown as EventStartNode<number>,
                 chart.timeCalculator,
             )
         }
