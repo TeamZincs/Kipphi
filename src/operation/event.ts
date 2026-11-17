@@ -322,6 +322,22 @@ export class EventNodePairTimeChangeOperation extends Operation {
         
         if (this.sequence.type === EventType.bpm) {
             chart.updateAllFloorPositions();
+        } else if (this.sequence.type === EventType.speed) {
+            /*
+             * 速度序列的 FP 依赖**节点时刻**（两节点之间的秒数 × 速度），
+             * 时刻一动就得重算。原来只处理 bpm，speed 一路漏过去
+             *（拖一下速度事件，FP 就永久是错的，只有改值或改 BPM 才修回来）。
+             *
+             * 起点必须是**这一对之前**那个 start：`updateFloorPositionAfter`
+             * 拿传入节点的现成 `floorPosition` 当基准，从自己开始的话用的还是
+             * 旧值。
+             */
+            (this.sequence as unknown as SpeedENS).updateFloorPositionAfter(
+                EventNode.previousStartOfStart(
+                    this.startNode,
+                ) as EventStartNode<number>,
+                chart.timeCalculator,
+            );
         }
     }
     undo(chart: Chart) {
@@ -334,6 +350,11 @@ export class EventNodePairTimeChangeOperation extends Operation {
         
         if (this.sequence.type === EventType.bpm) {
             chart.updateAllFloorPositions();
+        } else if (this.sequence.type === EventType.speed) {
+            (this.sequence as unknown as SpeedENS).updateFloorPositionAfter(
+                this.startNode as EventStartNode<number>,
+                chart.timeCalculator,
+            );
         }
     }
 
@@ -741,7 +762,7 @@ export class MultiNodeOffsetOperation extends Operation {
     constructor(public nodes: readonly EventStartNode<any>[], public offset: TimeT) {
         super();
     }
-    do() {
+    do(chart: Chart) {
         const offset = this.offset;
         const nodes = this.nodes;
         const len = nodes.length;
@@ -756,8 +777,10 @@ export class MultiNodeOffsetOperation extends Operation {
             const previous = node.previous as EventEndNode<any>;
             previous.time = TC.validateIp(TC.add(previous.time, offset));
         }
+
+        this.refreshFloorPosition(chart);
     }
-    undo() {
+    undo(chart: Chart) {
         const offset = this.offset;
         const nodes = this.nodes;
         const len = nodes.length;
@@ -771,6 +794,31 @@ export class MultiNodeOffsetOperation extends Operation {
             node.time = TC.vadd(node.time, offset);
             const previous = node.previous as EventEndNode<any>;
             previous.time = TC.vadd(previous.time, offset);
+        }
+
+        this.refreshFloorPosition(chart);
+    }
+
+    /**
+     * 平移改的是**时刻**，速度序列的 FP 依赖时刻 —— 必须从这一批之前
+     * 那个 start 往后重算。原来这里连 `chart` 都没接，等于什么都没做。
+     */
+    protected refreshFloorPosition(chart: Chart): void {
+        const first = this.nodes[0];
+
+        if (!first) return;
+
+        const seq = first.parentSeq;
+
+        if (seq?.type === EventType.bpm) {
+            chart.updateAllFloorPositions();
+        } else if (seq?.type === EventType.speed) {
+            (seq as unknown as SpeedENS).updateFloorPositionAfter(
+                EventNode.previousStartOfStart(
+                    first,
+                ) as EventStartNode<number>,
+                chart.timeCalculator,
+            );
         }
     }
 }
@@ -788,13 +836,13 @@ export class ENSTimeRangeDeleteOperation extends ComplexOperation<[MultiNodeDele
         super(new MultiNodeDeleteOperation(toBeDeleted), new MultiNodeOffsetOperation(toBeOffset, TC.vsub(timeRange[0], timeRange[1])))
         this.beforeToStart = beforeToStart;
     }
-    do() {
-        super.do();
+    do(chart: Chart) {
+        super.do(chart);
         const ens = this.eventNodeSequence;
         ens.updateJump(this.beforeToStart, ens.tail);
     }
-    undo() {
-        super.undo();
+    undo(chart: Chart) {
+        super.undo(chart);
         const ens = this.eventNodeSequence;
         ens.updateJump(this.beforeToStart, ens.tail);
     }
@@ -809,13 +857,13 @@ export class ENSAddBlankOperation extends MultiNodeOffsetOperation {
         );
     }
 
-    do() {
-        super.do();
+    do(chart: Chart) {
+        super.do(chart);
         const ens = this.ens;
         ens.updateJump(ens.head, ens.tail);
     }
-    undo() {
-        super.undo();
+    undo(chart: Chart) {
+        super.undo(chart);
         const ens = this.ens;
         ens.updateJump(ens.head, ens.tail);
     }
