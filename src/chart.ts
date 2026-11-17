@@ -1127,8 +1127,53 @@ export class Chart {
         return `'${effect.value}' z[${range.minZIndex}, ${range.maxZIndex})`;
     }
 
+    /**
+     * 把**游离序列**收回 `sequenceMap`。
+     *
+     * 序列本身挂在 `judgeLine` 上（照画照编辑），索引丢了就只是"全量重算 FP"
+     * 和"错误检查"扫不到它 —— 静默错误，很难发现。典型来源是改名：新旧名字
+     * 撞车时 `set` 会顶掉别人、`delete` 又把刚设的摘掉。
+     *
+     * 收回的同时往控制台发警告，让问题可见（而不是悄悄修好）。
+     */
+    private reclaimOrphanedSequences(): void {
+        for (const line of this.judgeLines) {
+            const sequences: (EventNodeSequence<any> | undefined)[] = [
+                ...line.eventLayers.flatMap((layer) => [
+                    layer.alpha,
+                    layer.moveX,
+                    layer.moveY,
+                    layer.rotate,
+                ]),
+                line.extendedLayer.scaleX,
+                line.extendedLayer.scaleY,
+                line.extendedLayer.text,
+                line.extendedLayer.color,
+                line.speedSequence,
+            ];
+
+            for (const seq of sequences) {
+                if (!seq) continue;
+
+                const existing = this.sequenceMap.get(seq.id);
+
+                if (existing === seq) continue;
+
+                console.warn(
+                    existing
+                        ? `[kipphi] 序列 ${seq.id} 被另一条序列顶替，已收回索引`
+                        : `[kipphi] 序列 ${seq.id} 不在索引里，已收回`,
+                );
+
+                this.sequenceMap.set(seq.id, seq);
+            }
+        }
+    }
+
     checkErrors() {
         KPAError.flush();
+        // 先收游离序列，再逐条检查 —— 否则漏掉的那几条永远检查不到
+        this.reclaimOrphanedSequences();
         for (const [_, seq] of this.sequenceMap) {
             seq.checkErrors();
         }

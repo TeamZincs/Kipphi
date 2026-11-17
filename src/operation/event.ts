@@ -162,7 +162,12 @@ extends UnionOperation<LazyOperation<typeof EventNodePairInsertOperation<VT>> | 
         const equalTime = TC.eq(node.time, targetPrevious.time);
         super(() => {
             if (equalTime) {
-                return new EventNodeValueChangeOperation(targetPrevious, node.value);
+                // 覆盖分支同样听 `updatesFP` —— 批量插入时留给外层统一算
+                return new EventNodeValueChangeOperation(
+                    targetPrevious,
+                    node.value,
+                    updatesFP,
+                );
             } else {
                 return EventNodePairInsertOperation.lazy<typeof EventNodePairInsertOperation<VT>>(node, targetPrevious, updatesFP);
                 // 此处使用懒操作，防止构造器认为自己在连接两个孤立节点而报错
@@ -207,15 +212,24 @@ export class EventNodeValueChangeOperation <VT extends EventValueESType> extends
     node: EventNode<VT>
     value: VT;
     originalValue: VT
-    constructor(node: EventNode<VT>, val: VT) {
+    /**
+     * 是否顺带重算 FP / BPM 缓存。
+     *
+     * 批量操作（{@linkcode MultiNodeAddOperation} 之类）会把它置 `false`：
+     * 内部每一条都算一遍是白干，末尾统一算一次就够。
+     */
+    updatesFP: boolean;
+
+    constructor(node: EventNode<VT>, val: VT, updatesFP = true) {
         super()
         this.node = node
         this.value = val;
         this.originalValue = node.value
+        this.updatesFP = updatesFP;
     }
     do(chart: Chart) {
         this.node.value = this.value;
-        if (!this.node.parentSeq) {
+        if (!this.updatesFP || !this.node.parentSeq) {
             return;
         }
         if (this.node.parentSeq.type === EventType.speed) {
@@ -227,7 +241,7 @@ export class EventNodeValueChangeOperation <VT extends EventValueESType> extends
     }
     undo(chart: Chart) {
         this.node.value = this.originalValue;
-        if (!this.node.parentSeq) {
+        if (!this.updatesFP || !this.node.parentSeq) {
             return;
         }
         if (this.node.parentSeq.type === EventType.speed) {
