@@ -2,13 +2,14 @@
 import { describe, it, expect } from "bun:test";
 
 import { Chart } from "../chart";
-import { EventStartNode } from "../event";
+import { EventEndNode, EventNode, EventStartNode } from "../event";
 import TC from "../time";
 
 import { OperationList } from "./basic";
 import {
     ENSAddBlankOperation,
     EventNodePairTimeChangeOperation,
+    MultiNodeAddOperation,
     MultiNodeOffsetOperation,
 } from "./event";
 
@@ -111,6 +112,20 @@ describe("FloorPosition 重算", () => {
         const { chart, list, seq } = setup();
 
         list.do(new ENSAddBlankOperation(seq, [1, 0, 1], [2, 0, 1]));
+
+        expectFreshFP(chart, seq, 4);
+    });
+
+    it("批量添加速度节点后 FP 立即正确", () => {
+        const { chart, list, seq } = setup();
+
+        // 孤立节点对是 end -> start（`insert` 读的是 `node.previous`）
+        const start = new EventStartNode([1.5, 0, 1], 5);
+        const end = new EventEndNode([1.8, 0, 1], 5);
+
+        EventNode.connect(end, start);
+
+        list.do(new MultiNodeAddOperation([start], seq));
 
         expectFreshFP(chart, seq, 4);
     });

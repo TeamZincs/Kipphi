@@ -684,13 +684,29 @@ export class MultiNodeAddOperation <VT extends EventValueESType> extends Complex
     do(chart: Chart) {
         super.do();
         if (this.updatesFP) {
-            (this.seq as unknown as SpeedENS).updateFloorPositionAfter(this.nodes[0] as unknown as EventStartNode<number>, chart.timeCalculator)
+            /*
+             * 起点必须是**新节点之前**那个 start。
+             *
+             * `updateFloorPositionAfter` 拿传入节点的现成 `floorPosition` 当基准；
+             * 新节点刚 new 出来、FP 还是默认 0，从它开始的话整段都按 0 累加。
+             */
+            (this.seq as unknown as SpeedENS).updateFloorPositionAfter(
+                EventNode.previousStartOfStart(
+                    this.nodes[0],
+                ) as EventStartNode<number>,
+                chart.timeCalculator,
+            )
         }
     }
     undo(chart: Chart) {
         super.undo();
         if (this.updatesFP) {
-            (this.seq as unknown as SpeedENS).updateFloorPositionAfter(this.nodes[0] as unknown as EventStartNode<number>, chart.timeCalculator)
+            (this.seq as unknown as SpeedENS).updateFloorPositionAfter(
+                EventNode.previousStartOfStart(
+                    this.nodes[0],
+                ) as EventStartNode<number>,
+                chart.timeCalculator,
+            )
         }
     }
 }
