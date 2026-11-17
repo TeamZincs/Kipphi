@@ -213,6 +213,16 @@ class JudgeLineRemoveOperation extends Operation {
         this.originalGroup = judgeLine.group;
     }
     do() {
+        /*
+         * 线的序列要一并从索引里摘掉。
+         *
+         * 只 splice 数组的话，被删线的 `#N.alpha` 等 key 还留在 `sequenceMap`
+         * 里 —— 全量重算 FP 和错误检查还会扫到这条已经不存在的线。
+         */
+        for (const seq of this.chart.sequencesOf(this.judgeLine)) {
+            this.chart.sequenceMap.delete(seq.id);
+        }
+
         this.chart.judgeLines.splice(this.chart.judgeLines.indexOf(this.judgeLine), 1);
         if (this.chart.orphanLines.includes(this.judgeLine)) {
             this.chart.orphanLines.splice(this.chart.orphanLines.indexOf(this.judgeLine), 1);
@@ -223,6 +233,11 @@ class JudgeLineRemoveOperation extends Operation {
         this.chart.judgeLines.splice(this.judgeLine.id, 0, this.judgeLine);
         this.chart.orphanLines.push(this.judgeLine);
         this.originalGroup.add(this.judgeLine);
+
+        // 撤销时按当时的 id 挂回去（后续的 `JudgeLineIdChangeOperation` 会再修正）
+        for (const seq of this.chart.sequencesOf(this.judgeLine)) {
+            this.chart.sequenceMap.set(seq.id, seq);
+        }
     }
 }
 
@@ -237,9 +252,35 @@ class JudgeLineRemoveOperation extends Operation {
  * // 原来 id 为 4、5… 的线会变成 3、4…
  * ```
  */
-export class JudgeLineDeleteOperation extends ComplexOperation<[JudgeLineRemoveOperation, ...LazyOperation<typeof JudgeLineIdChangeOperation>[]]> {
+export class JudgeLineDeleteOperation extends Operation {
+    private removed: JudgeLineRemoveOperation;
+
     constructor(public chart: Chart, public judgeLine: JudgeLine) {
-        super(new JudgeLineRemoveOperation(chart, judgeLine), ...chart.judgeLines.slice(judgeLine.id + 1).map(line => JudgeLineIdChangeOperation.lazy(line)));
+        super();
+        this.removed = new JudgeLineRemoveOperation(chart, judgeLine);
+        this.ineffective = this.removed.ineffective;
+    }
+
+    do(chart: Chart) {
+        const index = chart.judgeLines.indexOf(this.judgeLine);
+
+        this.removed.do();
+
+        /*
+         * 不能用 `JudgeLineIdChangeOperation` 链：它在**构造时**就按
+         * `indexOf` 算好了新 id，而那时线还没删 —— 后面的线全部按旧下标
+         * 改名，等于没改（`#2.*` 残留在索引里）。
+         *
+         * 删完之后按实际下标整段重排，一次到位。
+         */
+        chart.renumberLinesFrom(Math.max(0, index));
+        chart.updateAllFloorPositions();
+    }
+
+    undo(chart: Chart) {
+        this.removed.undo();
+        chart.renumberLinesFrom(this.judgeLine.id);
+        chart.updateAllFloorPositions();
     }
 }
 
@@ -393,8 +434,13 @@ export class JudgeLineDetachAllUIOperation extends Operation {
  * 不需要自己传入ID
  *
  * 新 id 取该线在当前 `judgeLines` 里的下标，并同步把所有挂在它名下的事件
- * 序列 id（形如 `#3.alpha`）改名。通常在删除判定线后由
- * {@linkcode JudgeLineDeleteOperation} 内部以懒操作的形式使用。
+ * 序列 id（形如 `#3.alpha`）改名。
+ *
+ * **仅内部使用**（`@internal`）：它是一条一条改的，`sequenceMap.set(新名)`
+ * 之后才 `delete(旧名)`，两条线互换时会互相顶掉。对外请用
+ * {@linkcode JudgeLineSwapId}。这里只留给删除判定线后的「整段前移」用。
+ *
+ * @internal
  *
  * @example
  * ```ts
@@ -448,6 +494,56 @@ export class JudgeLineIdChangeOperation extends ComplexOperation<EventNodeSequen
     }
     undo(chart: Chart) {
         this.judgeLine.id = this.originalValue;
-        super.do(chart);
+        // 这里原来调的是 `super.do` —— 撤销等于再改一遍，id 根本回不去
+        super.undo(chart);
+    }
+}
+
+/**
+ * 交换两条判定线的 id **和它们在 `judgeLines` 里的位置**。
+ *
+ * 为什么不用 {@linkcode JudgeLineIdChangeOperation} 拼：那个是一条一条改的，
+ * `sequenceMap.set(新名)` 在 `delete(旧名)` 之前 —— 两条线互换时，「新名」
+ * 正好撞上对方的「旧名」，set 会顶掉对方、delete 又把刚设的摘掉，最后
+ * 至少丢一条序列（`updateAllFloorPositions` / `checkErrors` 都扫不到它）。
+ *
+ * 这里一次性走完：先把区间内所有序列的 key 全摘掉，换位置、重排 id，
+ * 再按新名字挂回去 —— 中间不存在撞名窗口。
+ *
+ * **id 始终等于下标**（和 `judgeLines` 的约定一致），所以交换后区间内
+ * 每条线都要重新编号，不只是这两条。
+ */
+export class JudgeLineSwapId extends Operation {
+    constructor(
+        public a: JudgeLine,
+        public b: JudgeLine,
+    ) {
+        super();
+
+        if (a === b) this.ineffective = true;
+    }
+
+    do(chart: Chart) {
+        this.swap(chart);
+    }
+
+    /** 交换是自反的，再用一次同样的逻辑即可还原 */
+    undo(chart: Chart) {
+        this.swap(chart);
+    }
+
+    private swap(chart: Chart): void {
+        const lines = chart.judgeLines;
+        const ia = lines.indexOf(this.a);
+        const ib = lines.indexOf(this.b);
+
+        if (ia < 0 || ib < 0) return;
+
+        // 交换在数组里的位置，然后从靠前的那个下标开始整段重排
+        lines[ia] = this.b;
+        lines[ib] = this.a;
+
+        chart.renumberLinesFrom(Math.min(ia, ib));
+        chart.updateAllFloorPositions();
     }
 }

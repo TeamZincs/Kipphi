@@ -688,6 +688,16 @@ export class Chart {
         if (this.sequenceMap.has(name)) {
             throw err.SEQUENCE_NAME_OCCUPIED(name);
         }
+
+        /*
+         * 改名之前先摘掉旧 key。
+         *
+         * 典型场景：`createSequence` 先按 `#0.0.speed` 注册了一次，这里又改成
+         * `#0.speed` —— 只 set 不 delete 的话，索引里会留一条指向**同一个**
+         * 序列的垃圾条目，之后重排 id 时它永远对不上。
+         */
+        if (seq.id !== name) this.sequenceMap.delete(seq.id);
+
         seq.id = name;
         this.sequenceMap.set(name, seq);
     }
@@ -1136,21 +1146,67 @@ export class Chart {
      *
      * 收回的同时往控制台发警告，让问题可见（而不是悄悄修好）。
      */
+    /**
+     * 一条判定线上的全部事件序列（四个基础层 + 扩展层四条 + 速度）。
+     *
+     * 改名 / 回收 / 交换 id 都要用同一套遍历，抽出来免得各处漏一两层。
+     */
+    sequencesOf(line: JudgeLine): EventNodeSequence<any>[] {
+        return [
+            ...line.eventLayers.flatMap((layer) =>
+                [layer.alpha, layer.moveX, layer.moveY, layer.rotate].filter(
+                    (seq): seq is EventNodeSequence => !!seq,
+                ),
+            ),
+            line.extendedLayer.scaleX,
+            line.extendedLayer.scaleY,
+            line.extendedLayer.text,
+            line.extendedLayer.color,
+            line.speedSequence,
+        ].filter((seq): seq is EventNodeSequence => !!seq);
+    }
+
+    /**
+     * 把 `judgeLines[from..]` 的 id 重排成下标，并同步它们的序列名。
+     *
+     * 两阶段：先把这一段的 `sequenceMap` key 全摘掉，改完 id 再按新名字挂回。
+     * 一条一条改的话，「新名字」会撞上别人的「旧名字」—— 删线、换线都会踩。
+     *
+     * 幂等：id 本来就对的话重跑一次也没变化，所以撤销直接再调一次即可。
+     */
+    renumberLinesFrom(from: number): void {
+        const lines = this.judgeLines;
+        const affected = lines.slice(from);
+        const sequences = new Map<JudgeLine, EventNodeSequence<any>[]>();
+
+        for (const line of affected) {
+            const list = this.sequencesOf(line);
+
+            sequences.set(line, list);
+
+            for (const seq of list) this.sequenceMap.delete(seq.id);
+        }
+
+        for (let i = from; i < lines.length; i += 1) {
+            const line = lines[i];
+
+            if (!line) continue;
+
+            line.id = i;
+
+            for (const seq of sequences.get(line) ?? []) {
+                const dot = seq.id.indexOf(".");
+
+                if (dot >= 0) seq.id = `#${i}.${seq.id.slice(dot + 1)}`;
+
+                this.sequenceMap.set(seq.id, seq);
+            }
+        }
+    }
+
     private reclaimOrphanedSequences(): void {
         for (const line of this.judgeLines) {
-            const sequences: (EventNodeSequence<any> | undefined)[] = [
-                ...line.eventLayers.flatMap((layer) => [
-                    layer.alpha,
-                    layer.moveX,
-                    layer.moveY,
-                    layer.rotate,
-                ]),
-                line.extendedLayer.scaleX,
-                line.extendedLayer.scaleY,
-                line.extendedLayer.text,
-                line.extendedLayer.color,
-                line.speedSequence,
-            ];
+            const sequences = this.sequencesOf(line);
 
             for (const seq of sequences) {
                 if (!seq) continue;

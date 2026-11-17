@@ -764,13 +764,14 @@ export class EventNodeSequenceRenameOperation extends Operation {
         }
     }
     do(chart: Chart) {
-        chart.sequenceMap.set(this.newName, this.sequence)
+        // 先摘旧名再挂新名：反过来的话，新名被别人占着时会把它顶掉
         chart.sequenceMap.delete(this.originalName);
+        chart.sequenceMap.set(this.newName, this.sequence);
         this.sequence.id = this.newName;
     }
     undo(chart: Chart) {
-        chart.sequenceMap.set(this.originalName, this.sequence)
         chart.sequenceMap.delete(this.newName);
+        chart.sequenceMap.set(this.originalName, this.sequence);
         this.sequence.id = this.originalName;
     }
 }
