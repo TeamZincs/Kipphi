@@ -156,17 +156,46 @@ export class EventNodePairInsertOperation <VT extends EventValueESType> extends 
  * ```
  */
 export class EventNodePairInsertOrOverwriteOperation <VT extends EventValueESType>
-extends UnionOperation<LazyOperation<typeof EventNodePairInsertOperation<VT>> | EventNodeValueChangeOperation<VT>> {
+extends UnionOperation<
+    | LazyOperation<typeof EventNodePairInsertOperation<VT>>
+    | EventNodeValueChangeOperation<VT>
+    | ComplexOperation<
+          [
+              EventNodeValueChangeOperation<VT>,
+              EventNodeEvaluatorChangeOperation<VT>,
+          ]
+      >
+> {
     overlapping: boolean = false;
     constructor(node: EventStartNode<VT>, targetPrevious: EventStartNode<VT>, updatesFP = true) {
         const equalTime = TC.eq(node.time, targetPrevious.time);
         super(() => {
             if (equalTime) {
                 // 覆盖分支同样听 `updatesFP` —— 批量插入时留给外层统一算
-                return new EventNodeValueChangeOperation(
+                const valueChange = new EventNodeValueChangeOperation(
                     targetPrevious,
                     node.value,
                     updatesFP,
+                );
+
+                /*
+                 * 值要换，**求值器也要换**。
+                 *
+                 * 剪贴板里那个节点带的缓动 / 表达式是整套的，只改值会把原位置
+                 * 那个求值器留下 —— 粘完曲线形状还是旧的，看着像没生效。
+                 *
+                 * 同一个求值器对象就没必要多发一条（撤销栈里会多出一步空操作）。
+                 */
+                if (node.evaluator === targetPrevious.evaluator) {
+                    return valueChange;
+                }
+
+                return new ComplexOperation(
+                    valueChange,
+                    new EventNodeEvaluatorChangeOperation(
+                        targetPrevious,
+                        node.evaluator,
+                    ),
                 );
             } else {
                 return EventNodePairInsertOperation.lazy<typeof EventNodePairInsertOperation<VT>>(node, targetPrevious, updatesFP);
