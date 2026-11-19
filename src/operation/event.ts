@@ -405,6 +405,193 @@ export class EventNodePairTimeChangeOperation extends Operation {
 
 
 /**
+ * 批量平移多个节点对到新时刻（所有节点走同一个 delta）。
+ *
+ * 只支持**步调一致**的移动：拖动时选中的那批节点整体挪一格，不做任意重排。
+ * 这样目标位置冲突只可能来自两种情况：
+ *
+ *   · 落点上站着的节点**也在本批里** —— 它会被一起移走，不算冲突；
+ *   · 落点上站着**本批之外**的节点 —— 才是真重叠，`ineffective`。
+ *
+ * kritisk：校验照旧保留，只是把"同批节点"从冲突集合里排除。单个
+ * {@linkcode EventNodePairTimeChangeOperation} 看不出这一点（它构造时不知道
+ * 别处还有节点会被移走），所以批量场景用这个类。
+ *
+ * do() 里先把本批全摘、再逐个插回；这样同批节点互相不挡路，而非同批的
+ * 真重叠已经在构造期被拦掉。节点对象原地重挂，选中集合 / 外部引用不变。
+ */
+export class EventNodesBatchTimeChangeOperation extends Operation {
+    updatesEditor = true
+
+    private sequence: EventNodeSequence<any>
+    private moves: Array<{
+        endNode: EventEndNode<any>
+        startNode: EventStartNode<any>
+        originalTime: TimeT
+        targetTime: TimeT
+        originalPrevious: EventStartNode<any>
+    }> = []
+
+    constructor(nodes: EventStartNode<any>[], delta: TimeT) {
+        super()
+
+        if (nodes.length === 0) {
+            this.ineffective = true;
+
+            return;
+        }
+
+        const seq = nodes[0]!.parentSeq;
+
+        if (!seq) {
+            throw err.PARENT_SEQUENCE_NOT_FOUND(nodes[0]!.time);
+        }
+
+        this.sequence = seq;
+
+        // 先定下"哪些 start 会被移走"——校验时要把它们从冲突里排除
+        const moving = new Set(nodes);
+        /*
+         * 紫节点模式下调用方可能同时传入 start 和它左边那个 end ——
+         * `getEndStart` 对这两者返回**同一对**，不加去重就会把同一对摘两次：
+         * 第二次 `endNode.previous` 已经是 null，报 "Cannot set properties
+         * of null (setting 'next')"。用 startNode 作唯一键。
+         */
+        const seen = new Set<EventStartNode<any>>();
+
+        for (const node of nodes) {
+            if (node.parentSeq !== seq) continue;
+            if (node.previous === null || node.previous.type === NodeType.HEAD) continue;
+
+            const [endNode0, startNode0] = EventNode.getEndStart(node);
+
+            if (seen.has(startNode0)) continue;
+
+            seen.add(startNode0);
+
+            const target = TC.add(node.time, delta);
+
+            if (!TC.gt(target, [0, 0, 1])) continue;
+
+            /*
+             * 只查**点**：目标时刻上有没有别的 start 节点站着。
+             *
+             * 不查"目标时刻是否落在别人的事件段内部" —— 事件段有长有短，
+             * 落进别人段里是合法的（叠加 / 覆盖视作数据本身的选择），
+             * 真正不能发生的是两个 start 落在同一拍。
+             *
+             * `getNodeAt` 的 jump 表按区间索引，落在 end 边界会返回那段的
+             * start 且 `time` 是 end 的时刻 —— 等值判断会误报。这里直接
+             * 遍历所有 start 比时刻。
+             */
+            const endNode = endNode0;
+            const startNode = startNode0;
+            let overlap = false;
+            let cursor: any = seq.head.next;
+
+            while (cursor && cursor.type !== NodeType.TAIL) {
+                if (
+                    cursor instanceof EventStartNode &&
+                    !moving.has(cursor) &&
+                    cursor !== startNode &&
+                    !cursor.isLastStart() &&
+                    TC.eq(cursor.time, target)
+                ) {
+                    overlap = true;
+
+                    break;
+                }
+
+                cursor = cursor.next?.next ?? null;
+            }
+
+            if (overlap) {
+                this.ineffective = true;
+
+                return;
+            }
+
+            this.moves.push({
+                endNode,
+                startNode,
+                originalTime: startNode.time,
+                targetTime: target,
+                originalPrevious: endNode.previous as EventStartNode<any>,
+            });
+        }
+
+        if (this.moves.length === 0) this.ineffective = true;
+    }
+
+    /** `reverse=true` 时按原时刻重建（undo） */
+    private relink(reverse: boolean): void {
+        const seq = this.sequence;
+
+        // 全摘：从右往左，避免 updateJump 范围互相覆盖
+        const detach = [...this.moves].sort((a, b) =>
+            TC.toBeats(b.startNode.time) - TC.toBeats(a.startNode.time),
+        );
+
+        for (const move of detach) {
+            seq.updateJump(
+                ...EventNode.removeNodePair(move.endNode, move.startNode),
+            );
+        }
+
+        /*
+         * 全插：
+         *   · do  —— 按目标时刻**从大到小**，先放右边的；
+         *   · undo —— 按原时刻**从小到大**，让 originalPrevious 先就位
+         *     （比如 2 拍的原前驱是 1 拍那个，得先把它插回去）。
+         */
+        const attach = [...this.moves].sort((a, b) => {
+            const diff =
+                TC.toBeats(reverse ? a.originalTime : b.targetTime) -
+                TC.toBeats(reverse ? b.originalTime : a.targetTime);
+
+            return diff;
+        });
+
+        for (const move of attach) {
+            const time = reverse ? move.originalTime : move.targetTime;
+            const prev = reverse
+                ? move.originalPrevious
+                : seq.getNodeAt(TC.toBeats(time), true);
+
+            move.startNode.time = move.endNode.time = time;
+            seq.updateJump(...EventNode.insert(move.startNode, prev));
+        }
+    }
+
+    /** 末尾统一重算一次 FP / BPM */
+    private refresh(chart: Chart): void {
+        if (this.sequence.type === EventType.bpm) {
+            chart.updateAllFloorPositions();
+        } else if (this.sequence.type === EventType.speed) {
+            const first = [...this.moves].sort((a, b) =>
+                TC.toBeats(a.startNode.time) - TC.toBeats(b.startNode.time),
+            )[0]!;
+
+            (this.sequence as unknown as SpeedENS).updateFloorPositionAfter(
+                EventNode.previousStartOfStart(first.startNode) as EventStartNode<number>,
+                chart.timeCalculator,
+            );
+        }
+    }
+
+    do(chart: Chart): void {
+        this.relink(false);
+        this.refresh(chart);
+    }
+
+    undo(chart: Chart): void {
+        this.relink(true);
+        this.refresh(chart);
+    }
+}
+
+
+/**
  * 一对「背靠背」节点一起改值和时刻。
  *
  * 背靠背 = 交界处的 `end` 和下一个 `start`（同一时刻贴身站着）。只改其中
