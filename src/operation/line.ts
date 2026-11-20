@@ -163,6 +163,52 @@ export class JudgeLineRegroupOperation extends Operation {
 }
 
 /**
+ * 新建一个判定线组。
+ *
+ * 组只是 `chart.judgeLineGroups` 里的一项，没有别的地方需要挂 —— 撤销时
+ * 直接把它从末尾摘掉（新组总是追加在最后，索引就是 `length - 1`）。
+ *
+ * 重名直接判无效：`judgeLineGroups` 是 `Map` 语义的列表（按名字找组），
+ * 同名会让"归类"这个动作变得有歧义。
+ *
+ * @example
+ * ```ts
+ * operations.do(new JudgeLineGroupCreateOperation(chart, "上半"));
+ * ```
+ */
+export class JudgeLineGroupCreateOperation extends Operation {
+    updatesEditor = true;
+    reflows = JudgeLinesEditorLayoutType.grouped;
+
+    constructor(public chart: Chart, public name: string) {
+        super();
+
+        const trimmed = name.trim();
+
+        if (trimmed === "") {
+            this.ineffective = true;
+            return;
+        }
+
+        if (chart.judgeLineGroups.some((group) => group.name === trimmed)) {
+            this.ineffective = true;
+        }
+    }
+
+    do() {
+        this.chart.judgeLineGroups.push(new JudgeLineGroup(this.name.trim()));
+    }
+
+    undo() {
+        const index = this.chart.judgeLineGroups.findIndex(
+            (group) => group.name === this.name.trim(),
+        );
+
+        if (index >= 0) this.chart.judgeLineGroups.splice(index, 1);
+    }
+}
+
+/**
  * 新建一条判定线。
  *
  * 线在构造时就已由调用方创建好，`do` 时才真正分配 id、挂进
