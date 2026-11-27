@@ -123,7 +123,13 @@ export abstract class EventNode<VT extends EventValueESType = number> extends Ev
                 return new ColorEasedEvaluator(easing) as unknown as EasedEvaluator<VT>;
             }
         };
-        if ((left && right) && (left !== 0.0 || right !== 1.0)) {
+        /*
+         * 这里以前写的是 `left && right`，于是 `easingLeft: 0.0` 的左截段缓动
+         * 会被当成"没有截段"整个丢掉：RPE编译器写出来的 `left: 0, right: 0.5`
+         * 这种事件（截模板的前半段）读回来就变成了完整缓动。0 是合法窗口端点，
+         * 只能按"字段存在且不是整整一段"来判断。
+         */
+        if (typeof left === "number" && typeof right === "number" && left < right && (left !== 0.0 || right !== 1.0)) {
             return wrap(new SegmentedEasing(EventNode.getEasing(data, templates), left, right))
         }
         if (data.bezier) {

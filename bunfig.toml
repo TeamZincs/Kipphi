@@ -1,0 +1,9 @@
+# https://bun.sh/docs/runtime/bunfig#test
+[test]
+# 每次 `bun test` 都输出覆盖率，不用再记 --coverage
+coverage = true
+# 测试文件自己不计入覆盖率
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = ["**/node_modules/**", "**/*.test.ts"]
+# 只输出文本报告；想看 HTML/lcov 就改成 ["text", "html"] / ["text", "lcov"]
+coverageReporter = ["text"]

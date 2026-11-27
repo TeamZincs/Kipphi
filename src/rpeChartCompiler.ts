@@ -51,14 +51,25 @@ export class RPEChartCompiler {
                 || [...line.hnLists].some(([_, l]) => hasNotes(l))
                 || line.eventLayers.length > 0
                   && (["moveX", "moveY", "rotate", "alpha"] as const).some((evType) => {
-                    const seq = line.eventLayers[0][evType]!;
+                    /*
+                     * RPE的层可以只带部分事件类型，{@linkcode JudgeLine.fromRPEJSON}
+                     * 只为存在的字段建序列，缺的那几种是 undefined。以前这里直接
+                     * `!` 断言再解引用，手写谱面只要只写了 moveX 就会整张崩掉。
+                     *
+                     * 从RPE的 `[]` 解析出来的序列会退化成一个没有值的节点，
+                     * 同样按"没有事件"处理 —— undefined 不能算作"非零事件"。
+                     */
+                    const seq = line.eventLayers[0][evType];
+                    if (!seq) {
+                        return false;
+                    }
                     let node = seq.head.next!;
                     for (let i = 0; i < 2; i++) {
                         const endNode = node.next;
-                        if (node.value !== 0) {
+                        if (node.value !== undefined && node.value !== 0) {
                             return true;
                         }
-                        if (endNode.type === NodeType.TAIL) {
+                        if (!endNode || endNode.type === NodeType.TAIL) {
                             return false;
                         }
                         if (endNode.value !== 0) {
@@ -68,7 +79,12 @@ export class RPEChartCompiler {
                     }
                     return true; // 有超过两个的节点
                 })
-                || line.children.size > 0;
+                || line.children.size > 0
+                /*
+                 * 绑了UI的线也不能删：KPA里一条"只用来显示combo"的线本来就是空的，
+                 * 剥掉之后下面绑UI时按下标取不到数据，整个编译直接崩。
+                 */
+                || line.hasAttachUI;
         } : () => true
         const judgeLineList = chart.judgeLines
             .filter(filter);
@@ -94,6 +110,10 @@ export class RPEChartCompiler {
                 continue;
             }
             const lineData = judgeLineDataList[judgeLineList.indexOf(target)];
+            if (!lineData) {
+                // 兜底：线没进编译结果（理论上不该发生），别在这里崩
+                continue;
+            }
             // RPEJSON里面一条线只能绑一个UI，KPAJSON可以绑多个
             // 所以如果绑了多个，自动给它们创建子线
             if (lineData.attachUI) {
@@ -160,7 +180,8 @@ export class RPEChartCompiler {
             anchor: judgeLine.anchor,
             rotateWithFather: judgeLine.rotatesWithFather,
             isGif: 0,
-            zOrder: judgeLine.zOrder
+            zOrder: judgeLine.zOrder,
+            zIndex: judgeLine.zIndex
         };
     }
     
@@ -199,6 +220,15 @@ export class RPEChartCompiler {
         const nodes: EventDataRPELike<VT>[] = [];
         const interpolationStep = this.interpolationStep;
         sequence = this.substitute(sequence);
+        /*
+         * 从RPE的 `[]` 解析出来的序列会退化成一个没有值的节点（RPE没有"最终值"
+         * 这一概念，垫尾节点的 value 是 undefined）。照常编译的话会写出一条
+         * start / end 都是 undefined 的事件 —— JSON 序列化时这两个字段直接消失，
+         * 再读回来就成了 NaN。这种序列当作"没有事件"，直接给空数组。
+         */
+        if (sequence.head.next!.value === undefined) {
+            return [];
+        }
         
         let node = sequence.head.next!;
         // 唯一真史
@@ -217,14 +247,25 @@ export class RPEChartCompiler {
                 let cur = node.time;
                 const endTime = end.time;
                 let value = getValue(node);
+                /*
+                 * 事件长度并不必然是 {@linkcode interpolationStep} 的整数倍，
+                 * 最后一步必须夹在事件终点上：否则会切出一段越过终点的折线，
+                 * 还会在终点之后再补一条 startTime 晚于 endTime 的倒挂事件
+                 *（并且取值会按 t > 1 外推出谱面之外）。
+                 */
                 for (; TC.lt(cur, endTime);) {
-                    const nextTime = TC.validateIp(TC.add(cur, interpolationStep));
+                    const steppedTime = TC.add(cur, interpolationStep);
+                    const nextTime = TC.lt(steppedTime, endTime)
+                        ? TC.validateIp(steppedTime)
+                        : endTime;
                     const nextValue = node.getValueAt(TC.toBeats(nextTime))
                     nodes.push({
                         bezier: 0,
                         bezierPoints: [0, 0, 0, 0],
+                        // 折线段是纯线性的，缓动窗口必须是整整一段：
+                        // 这里以前写 0 / 0，读回来会被当成 [0, 0] 的零宽截段
                         easingLeft: 0.0,
-                        easingRight: 0.0,
+                        easingRight: 1.0,
                         easingType: 1,
                         start: value,
                         startTime: cur,
@@ -235,20 +276,6 @@ export class RPEChartCompiler {
                     cur = nextTime;
                     value = nextValue;
                 }
-                // 所切割的事件长度并不必然是step的整数倍
-                nodes.push({
-                    bezier: 0,
-                    bezierPoints: [0, 0, 0, 0],
-                    easingLeft: 0.0,
-                    easingRight: 0.0,
-                    easingType: 1,
-                    start: value,
-                    startTime: cur,
-                    end: end.value,
-                    endTime: endTime,
-                    linkgroup: 0
-                })
-                
             } else {
                 nodes.push(this.compileEasedEvent(node as EasedStartNode<VT>, getValue));
             }
@@ -572,8 +599,24 @@ export class RPEChartCompiler {
                 const convert: (v: number) => VT
                     = (value: number) => evaluator.convert(startValue, endValue, (value - srcStart) / srcDelta);
                 // 我恨TS没有运算符重载
+                /*
+                 * 这里必须用 vsub（相减并规范化）而不是 sub：`TC.mul` 假定带分数的
+                 * 小数部分在 [0, 1) 内，而 `sub` 不做进位处理（`[1,0,1] - [0,1,2]`
+                 * 得到的是 `[1,-1,2]`）。负数小数部分会让 `mul` 往反方向进位，
+                 * 截段后的事件时刻会整体偏晚（截段窗口跨节点时尤其明显）。
+                 */
                 const convertTime: (t: TimeT) => TimeT
-                    = (time: TimeT) => TC.validateIp(TC.add(startTime, TC.mul(TC.sub(time, srcStartTime), ratio)));
+                    = (time: TimeT) => TC.validateIp(TC.add(startTime, TC.mul(TC.vsub(time, srcStartTime), ratio)));
+
+                /**
+                 * 左刀在源节点上的窗口右端（0 表示没切）。
+                 *
+                 * 截段窗口如果整个落在同一个源事件里（模板只有一段时就会这样），
+                 * 左右两刀切的是同一个节点：左刀把 `first` 设成 `[newLeft, 1]`，
+                 * 右刀随后把 `prev`（此时就是 `first`）设成 `[0, newRight]`，
+                 * 把左刀整个覆盖掉，编译出来就是"没截段"。所以要把它带到右刀去。
+                 */
+                let newLeftOnSrcNode = 0.0;
 
                 /** 目标序列中某次参与替换操作的第一个节点 */
                 const first = currentNode.clone();
@@ -587,7 +630,10 @@ export class RPEChartCompiler {
                 ) {
                     const left = easing.left * srcSeq.effectiveBeats;
                     // 断言：这里left不会大于有效拍数
-                    const newLeft = left / (TC.toBeats((leftDividedNodeSrc.next as EventEndNode).time) - TC.toBeats(leftDividedNodeSrc.time))
+                    // 与右刀同理：先减去节点起始拍数，换算成"在这个源事件里的进度"
+                    const newLeft = (left - TC.toBeats(leftDividedNodeSrc.time))
+                        / (TC.toBeats((leftDividedNodeSrc.next as EventEndNode).time) - TC.toBeats(leftDividedNodeSrc.time))
+                    newLeftOnSrcNode = newLeft;
                     // 如果切到的这个位置是表达式求值器，这是没办法保留缓动的，只能运用表达式求值器
                     if (leftDividedNodeSrc.evaluator instanceof ExpressionEvaluator) {
                         throw err.CANNOT_DIVIDE_EXPRESSION_EVALUATOR(seq.id);
@@ -636,15 +682,24 @@ export class RPEChartCompiler {
                     )
                 ) {
                     const right = easing.right * srcSeq.effectiveBeats
-                    // 断言：这里left不会大于有效拍数
-                    const newRight = right / (TC.toBeats((rightDividedNodeSrc.next as EventEndNode).time) - TC.toBeats(rightDividedNodeSrc.time))
+                    /*
+                     * 窗口右端要换算成"在这个源事件里的进度"，所以得先减去节点自身
+                     * 的起始拍数 —— 以前这里直接拿绝对拍数去除事件长度，窗口跨到第二个
+                     * 节点时算出来的 newRight 会大于 1（比如 1.5），写进谱面就是非法窗口。
+                     */
+                    const newRight = (right - TC.toBeats(rightDividedNodeSrc.time))
+                        / (TC.toBeats((rightDividedNodeSrc.next as EventEndNode).time) - TC.toBeats(rightDividedNodeSrc.time))
                     // 如果切到的这个位置是表达式求值器，这是没办法保留缓动的，只能运用表达式求值器
                     if (rightDividedNodeSrc.evaluator instanceof ExpressionEvaluator) {
                         throw err.CANNOT_DIVIDE_EXPRESSION_EVALUATOR(seq.id);
                     } else {
                         // 否则就是带缓动求值器
                         prev.evaluator = evaluator.deriveWithEasing(
-                            new SegmentedEasing((rightDividedNodeSrc.evaluator as NumericEasedEvaluator).easing, 0.0, newRight)
+                            new SegmentedEasing(
+                                (rightDividedNodeSrc.evaluator as NumericEasedEvaluator).easing,
+                                rightDividedNodeSrc === leftDividedNodeSrc ? newLeftOnSrcNode : 0.0,
+                                newRight
+                            )
                         ) as unknown as Evaluator<VT>;
                         // TypeScript Compiler我*你娘啊
 
@@ -653,8 +708,13 @@ export class RPEChartCompiler {
                     if (rightDividedNodeSrc.evaluator instanceof ExpressionEvaluator) {
                         throw err.CANNOT_DIVIDE_EXPRESSION_EVALUATOR(seq.id);
                     } else {
+                        const innerEasing = rightDividedNodeSrc.evaluator as NumericEasedEvaluator;
+                        // 右刀落在节点边界上时不会新开窗口，但左刀可能已经切过了
+                        // 同一个节点，这里得把左刀的窗口接回来
                         prev.evaluator = evaluator.deriveWithEasing(
-                            (rightDividedNodeSrc.evaluator as NumericEasedEvaluator).easing
+                            rightDividedNodeSrc === leftDividedNodeSrc && newLeftOnSrcNode > 0
+                                ? new SegmentedEasing(innerEasing.easing, newLeftOnSrcNode, 1.0)
+                                : innerEasing.easing
                         ) as unknown as Evaluator<VT>;
                     }
                 }
@@ -674,6 +734,22 @@ export class RPEChartCompiler {
         const lastStart = currentNode.clone();
         EventNode.connect(currentPos, lastStart);
         EventNode.connect(lastStart, newSeq.tail)
+        /*
+         * 新序列是逐个节点克隆拼出来的，跳数组得重建：没有跳数组时
+         * {@linkcode EventNodeSequence.getNodeAt} 只会返回第一个节点。模板缓动的
+         * 左右两刀就是靠它定位源节点的，定位错位后窗口会按错的节点算
+         *（落在同一个节点上 → 窗口越过 1，或者算出零宽窗口让 SegmentedEasing
+         * 直接抛 "delta cannot be zero"）。dumpAnimVar 虽然能靠逐节点向后走兜住，
+         * 但同样会多走很多节点。
+         */
+        let listLength = 0;
+        for (let n: any = newSeq.head.next; n && n.type !== NodeType.TAIL; n = n.next) {
+            if (n instanceof EventStartNode) {
+                listLength++;
+            }
+        }
+        newSeq.listLength = Math.max(listLength, 1);
+        newSeq.initJump();
         return newSeq;
     }
 
