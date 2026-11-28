@@ -55,6 +55,15 @@ export class JudgeLine {
 
     zOrder: number = 0;
 
+    /**
+     * 对象自身的 Z 轴索引。
+     *
+     * 设置后覆盖 {@linkcode zOrder}，把判定线放到指定的层级上（可以是浮点数，
+     * 比如 3.5 表示夹在两个音符层之间）。未设置时为 `undefined`，仍然按
+     * `zOrder` 排序。
+     */
+    zIndex: number | undefined = undefined;
+
     anchor: [number, number] = [0.5, 0.5];
 
     hasAttachUI: boolean = false;
@@ -90,6 +99,7 @@ export class JudgeLine {
         line.anchor = data.anchor ?? [0.5, 0.5];
         line.texture = data.Texture || "line.png";
         line.zOrder = data.zOrder ?? 0;
+        line.zIndex = data.zIndex;
 
         // Process UI
         if (data.attachUI) {
@@ -230,6 +240,7 @@ export class JudgeLine {
         line.texture = (lowerCaseNameAndTexture ? (data as JudgeLineDataKPA2).texture : (data as JudgeLineDataKPA).Texture)  ?? "line.png";
         line.cover = data.cover ?? true;
         line.zOrder = data.zOrder ?? 0;
+        line.zIndex = data.zIndex;
 
 
 
@@ -798,7 +809,8 @@ export class JudgeLine {
             nnLists: nnListsData,
             cover: this.cover,
             extended: extended,
-            zOrder: this.zOrder === 0 ? undefined : this.zOrder
+            zOrder: this.zOrder === 0 ? undefined : this.zOrder,
+            zIndex: this.zIndex
 
         }
     }

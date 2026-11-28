@@ -8,7 +8,7 @@ import { checkType } from "../util";
 import { err } from "../env";
 
 
-type NotePropNamePhiZone = "judgeSize" | "tint" | "tintHitEffects";
+type NotePropNamePhiZone = "judgeSize" | "tint" | "tintHitEffects" | "zIndex" | "zIndexHitEffects";
 
 export type NotePropName = "speed" | "type" | "positionX" | "startTime" | "endTime" | "alpha" | "size" | "visibleBeats" | "yOffset" | "above" | "isFake" | NotePropNamePhiZone;
 

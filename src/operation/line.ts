@@ -102,7 +102,7 @@ export class JudgeLineRenameOperation extends Operation {
     }
 }
 
-export type JudgeLinePropName = "name" | "rotatesWithFather" | "anchor" | "texture" | "cover" | "zOrder";
+export type JudgeLinePropName = "name" | "rotatesWithFather" | "anchor" | "texture" | "cover" | "zOrder" | "zIndex";
 
 /**
  * 修改判定线的单个标量属性。

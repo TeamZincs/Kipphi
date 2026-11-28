@@ -614,6 +614,8 @@ export interface JudgeLineDataKPA {
         colorEvents?: string;
     }
     zOrder?: number;
+    /** Sets the Z index for the object. If set, overrides `zOrder`. */
+    zIndex?: number;
 }
 
 export interface JudgeLineDataKPA2 {
@@ -637,6 +639,8 @@ export interface JudgeLineDataKPA2 {
         colorEvents?: string;
     }
     zOrder?: number;
+    /** Sets the Z index for the object. If set, overrides `zOrder`. */
+    zIndex?: number;
 }
 
 

@@ -188,9 +188,13 @@ interface OperableNote {
     set tintHitEffects(tintHitEffects: string | RGB | HEX);
     get visibleBeats(): number;
     set visibleBeats(visibleBeats: number);
+    get zIndex(): number;
+    set zIndex(zIndex: number);
+    get zIndexHitEffects(): number;
+    set zIndexHitEffects(zIndexHitEffects: number);
 }
 
-for (const propName of ["above", "alpha", "positionX", "judgeSize", "isFake", "size", "tint", "tintHitEffects", "visibleBeats"] satisfies NotePropName[]) {
+for (const propName of ["above", "alpha", "positionX", "judgeSize", "isFake", "size", "tint", "tintHitEffects", "visibleBeats", "zIndex", "zIndexHitEffects"] satisfies NotePropName[]) {
     Object.defineProperty(OperableNote.prototype, propName, {
         get() { return this._fields[propName] ?? this.target[propName]},
         set(value) {
@@ -372,7 +376,7 @@ class OperableEventNodeSequenceSlice<T extends EventValueESType> extends Operabl
     }
 }
 
-type OperableJudgeLineProps = Pick<JudgeLine, "texture" | "cover" | "zOrder" | "anchor" | "rotatesWithFather">;
+type OperableJudgeLineProps = Pick<JudgeLine, "texture" | "cover" | "zOrder" | "anchor" | "rotatesWithFather" | "zIndex">;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
 interface OperableJudgeLine extends OperableJudgeLineProps {}
 class OperableJudgeLine extends Operable<JudgeLine> {
@@ -521,8 +525,8 @@ class OperableJudgeLine extends Operable<JudgeLine> {
             yOffset: params.yOffset ?? 0,
             tintHitEffects: params.tintHitEffects,
             tint: params.tint,
-            // zIndex: params.zIndex ?? null,
-            // zIndexHitEffects: params.zIndexHitEffects ?? null,
+            zIndex: params.zIndex,
+            zIndexHitEffects: params.zIndexHitEffects,
             visibleBeats: params.visibleBeats ?? 0
         };
         const note = new Note(data);
@@ -542,15 +546,16 @@ class OperableJudgeLine extends Operable<JudgeLine> {
     }
 }
 
-const judgeLinePropTypes: { [K in "texture" | "cover" | "zOrder" | "anchor" | "rotatesWithFather"]: string | (string | typeof Function)[] | typeof Function } = {
+const judgeLinePropTypes: { [K in "texture" | "cover" | "zOrder" | "anchor" | "rotatesWithFather" | "zIndex"]: string | (string | typeof Function)[] | typeof Function } = {
     texture: "string",
     cover: "boolean",
     zOrder: "number",
     anchor: ["number", "number"],
     rotatesWithFather: "boolean",
+    zIndex: "number",
 };
 
-const jlProps: ("texture" | "cover" | "zOrder" | "anchor" | "rotatesWithFather")[] = ["texture", "cover", "zOrder", "anchor", "rotatesWithFather"];
+const jlProps: ("texture" | "cover" | "zOrder" | "anchor" | "rotatesWithFather" | "zIndex")[] = ["texture", "cover", "zOrder", "anchor", "rotatesWithFather", "zIndex"];
 for (const prop of jlProps) {
     Object.defineProperty(OperableJudgeLine.prototype, prop, {
         get(this: OperableJudgeLine) { return this.target[prop]; },

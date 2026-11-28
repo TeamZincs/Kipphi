@@ -512,6 +512,10 @@
           "zOrder": {
             "type": "number",
             "description": "Z轴顺序，决定重叠顺序"
+          },
+          "zIndex": {
+            "type": "number",
+            "description": "对象Z轴索引。设置后将覆盖zOrder"
           }
         },
         "required": [

@@ -36,7 +36,9 @@ export const notePropTypes = {
     yOffset: "number",
     tint: ["int[0,255]", "int[0,255]", "int[0,255]"],
     tintHitEffects: ["int[0,255]", "int[0,255]", "int[0,255]"],
-    judgeSize: "number(0,+)"
+    judgeSize: "number(0,+)",
+    zIndex: "number",
+    zIndexHitEffects: "number"
 }
 
 /**
@@ -72,6 +74,10 @@ export class Note {
     tint: HEX | undefined;
     tintHitEffects: HEX | undefined;
     judgeSize: number;
+    /** 对象自身的 Z 轴索引，未设置时跟着播放器的音符分层走 */
+    zIndex: number | undefined;
+    /** 打击特效的 Z 轴索引，未设置时按默认值 7 处理 */
+    zIndexHitEffects: number | undefined;
 
     linkedMacros: Set<NoteMacro>;
     macro: NoteMacro;
@@ -105,6 +111,8 @@ export class Note {
         this.tintHitEffects = data.tintHitEffects ? rgb2hex(data.tintHitEffects) : undefined;
         // @ts-expect-error KPA用judgeSize，RPE用judgeArea，PZP用judgeSize
         this.judgeSize = data.judgeSize ?? data.judgeArea ?? this.size;
+        this.zIndex = data.zIndex;
+        this.zIndexHitEffects = data.zIndexHitEffects;
     }
     static fromKPAJSON(data: NoteDataKPA, chart: Chart, pos: string) {
         const note = new Note(data);
@@ -161,7 +169,9 @@ export class Note {
             speed: this.speed,
             tint: this.tint !== undefined && this.tint !== 0xffffff ? hex2rgb(this.tint) : undefined,
             tintHitEffects: this.tintHitEffects !== undefined && this.tintHitEffects !== 0xffffff ? hex2rgb(this.tintHitEffects) : undefined,
-            judgeArea: this.judgeSize
+            judgeArea: this.judgeSize,
+            zIndex: this.zIndex,
+            zIndexHitEffects: this.zIndexHitEffects
         }
     }
     dumpKPA(): NoteDataKPA {
@@ -183,6 +193,8 @@ export class Note {
             tint: this.tint !== undefined && this.tint !== 0xffffff ? hex2rgb(this.tint) : undefined,
             tintHitEffects: this.tintHitEffects !== undefined && this.tintHitEffects !== 0xffffff ? hex2rgb(this.tintHitEffects) : undefined,
             judgeSize: this.judgeSize && this.judgeSize !== 1.0 ? this.judgeSize : undefined,
+            zIndex: this.zIndex,
+            zIndexHitEffects: this.zIndexHitEffects,
             macro: this.macro?.dumpForNote(this)
         }
     }
