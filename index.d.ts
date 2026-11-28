@@ -295,6 +295,18 @@ declare module "chartTypes" {
         value: string;
         /** 缩放模式，缺省为{@linkcode VideoScale.cropCenter} */
         scale?: VideoScale;
+        /**
+         * 不透明度序列ID，可缺省（缺省即常量1）
+         *
+         * 时间基准是**视频段局部时间**：0对应该视频的`time`。
+         */
+        alpha?: string;
+        /**
+         * 变暗程度序列ID，可缺省（缺省即常量0）
+         *
+         * 时间基准同上。
+         */
+        dim?: string;
     }
     /**
      * 视频事件节点序列数据
@@ -311,18 +323,22 @@ declare module "chartTypes" {
         numeric = 0,
         color = 1,
         text = 2,
-        /** 数值向量（vec2 / vec4），用于Phira特效的uniform变量 @since 2.3.0 */
+        /** 数值向量（vec2 / vec3 / vec4），用于Phira特效的uniform变量 @since 2.3.0 */
         vector = 3
     }
     export type EventValueTypeOfType<T extends EventValueESType> = T extends number ? EventValueType.numeric : T extends RGB ? EventValueType.color : T extends string ? EventValueType.text : EventValueType.vector;
     /**
-     * 二元/四元数值向量
+     * 二/三/四元数值向量
      *
-     * Phira特效的uniform变量可以是vec2或vec4，与RGB（三元组）区分开。
+     * Phira特效的uniform变量可以是vec2、vec3或vec4。
+     *
+     * 三元组和RGB在数据上无法区分，只能靠上下文判断：事件序列的数值类型
+     * （{@linkcode EventValueType.vector}）说了算——特效变量一律按向量处理，
+     * 走{@linkcode VectorEasedEvaluator}逐分量插值，而不是当颜色用。
      *
      * @since 2.3.0
      */
-    export type PhiraAnimVarTuple = [number, number] | [number, number, number, number];
+    export type PhiraAnimVarTuple = [number, number] | [number, number, number] | [number, number, number, number];
     /**
      * Phira动画变量的取值形态：标量或数值向量
      *
@@ -371,9 +387,18 @@ declare module "chartTypes" {
         shader: string;
         /** 是否影响UI元素（连击、暂停按钮等） */
         global: boolean;
-        /** uniform变量表：变量名 -> 事件序列，可缺省 */
+        /**
+         * uniform变量表：变量名 -> 变量序列ID，可缺省
+         *
+         * 变量序列本身位于根部的`eventNodeSequences`，这里只存ID —— 多个特效
+         * 引用同一个ID即共享同一份动画（改一个全改）。
+         *
+         * 时间基准是**特效局部时间**：0对应该特效的`startTime`。
+         *
+         * 兼容：旧数据直接把`EventNodeSequenceDataKPA2`内联在这里，读取时仍然接受。
+         */
         vars?: {
-            [name: string]: EventNodeSequenceDataKPA2<PhiraAnimVarESType>;
+            [name: string]: string | EventNodeSequenceDataKPA2<PhiraAnimVarESType>;
         };
         /** 作用范围（PhiZone Player 的扩展），可缺省；`global` 为 `true` 时无效 */
         targetRange?: PhiraTargetRange;
@@ -535,6 +560,8 @@ declare module "chartTypes" {
             colorEvents?: string;
         };
         zOrder?: number;
+        /** Sets the Z index for the object. If set, overrides `zOrder`. */
+        zIndex?: number;
     }
     export interface JudgeLineDataKPA2 {
         cover: boolean;
@@ -560,6 +587,8 @@ declare module "chartTypes" {
             colorEvents?: string;
         };
         zOrder?: number;
+        /** Sets the Z index for the object. If set, overrides `zOrder`. */
+        zIndex?: number;
     }
     export interface EventNodeSequenceDataKPA<VT> {
         events: EventDataKPA<VT>[];
@@ -650,10 +679,16 @@ declare module "chartTypes" {
         video: {
             /** 视频路径序列 */
             name: VideoEventNodeSequenceDataKPA2;
-            /** 视频变暗序列，取值0~1，全谱拉通 */
-            dim: EventNodeSequenceDataKPA2<number>;
-            /** 视频不透明度序列，取值0~1，全谱拉通 */
-            alpha: EventNodeSequenceDataKPA2<number>;
+            /**
+             * @deprecated 视频的变暗序列已改为**按视频段**的相对序列，
+             * 由`name.events[].dim`引用。这里只是为了读旧数据而保留。
+             */
+            dim?: EventNodeSequenceDataKPA2<number>;
+            /**
+             * @deprecated 视频的不透明度序列已改为**按视频段**的相对序列，
+             * 由`name.events[].alpha`引用。这里只是为了读旧数据而保留。
+             */
+            alpha?: EventNodeSequenceDataKPA2<number>;
         };
         /**
          * 谱面级特效序列
@@ -696,7 +731,20 @@ declare module "chartTypes" {
         /** 视频变暗程度序列，取值0~1 @since 2.2.0 */
         videoDim = 13,
         /** 谱面级特效序列，值为着色器名 @since 2.3.0 */
-        effect = 14
+        effect = 14,
+        /**
+         * 特效/视频的数值型动画变量序列（标量） @since 3.0.0
+         *
+         * 时间基准是**消费者局部时间**，`effectiveBeats`跟随引用它的段的最大长度。
+         */
+        effectVarNumber = 15,
+        /**
+         * 特效的数值型动画变量序列（vec2/vec3/vec4） @since 3.0.0
+         *
+         * 与{@linkcode eventVarNumber}相同，但值一律按向量逐分量插值
+         * （长度3的数组默认会被当成颜色）。
+         */
+        effectVarVector = 16
     }
     export enum NoteType {
         tap = 1,
@@ -704,7 +752,7 @@ declare module "chartTypes" {
         flick = 3,
         hold = 2
     }
-    export type ValueTypeOfEventType<T extends EventType> = [number, number, number, number, number, number, number, number, number, string, RGB, string, number, number, string][T];
+    export type ValueTypeOfEventType<T extends EventType> = [number, number, number, number, number, number, number, number, number, string, RGB, string, number, number, string, number, PhiraAnimVarTuple][T];
     export type ExtendedEventTypeName = "scaleX" | "scaleY" | "text" | "color";
 }
 declare module "version" {
@@ -728,6 +776,13 @@ declare module "util" {
     export const rgb2hex: (rgb: RGB) => number;
     export const hex2rgb: (hex: number) => RGB;
     export const numberToRatio: (num: number) => [number, number];
+    /**
+     * 将拍数转换为时间三元组
+     *
+     * 动画变量（`duration`之外的局部时间）常常需要现算一个`TimeT`，
+     * 这里统一走分母固定的有理数近似，避免浮点误差扩散。
+     */
+    export const beatsToTimeT: (beats: number) => TimeT;
     export const toTimeString: (beaT: TimeT) => string;
 }
 declare module "jumparray" {
@@ -1251,6 +1306,8 @@ declare module "note" {
         tint: string[];
         tintHitEffects: string[];
         judgeSize: string;
+        zIndex: string;
+        zIndexHitEffects: string;
     };
     /**
      * 音符
@@ -1284,6 +1341,10 @@ declare module "note" {
         tint: HEX | undefined;
         tintHitEffects: HEX | undefined;
         judgeSize: number;
+        /** 对象自身的 Z 轴索引，未设置时跟着播放器的音符分层走 */
+        zIndex: number | undefined;
+        /** 打击特效的 Z 轴索引，未设置时按默认值 7 处理 */
+        zIndexHitEffects: number | undefined;
         linkedMacros: Set<NoteMacro>;
         macro: NoteMacro;
         constructor(data: NoteDataRPE | NoteDataKPA);
@@ -1465,6 +1526,14 @@ declare module "judgeline" {
         father: JudgeLine | null;
         children: Set<JudgeLine>;
         zOrder: number;
+        /**
+         * 对象自身的 Z 轴索引。
+         *
+         * 设置后覆盖 {@linkcode zOrder}，把判定线放到指定的层级上（可以是浮点数，
+         * 比如 3.5 表示夹在两个音符层之间）。未设置时为 `undefined`，仍然按
+         * `zOrder` 排序。
+         */
+        zIndex: number | undefined;
         anchor: [number, number];
         hasAttachUI: boolean;
         /**
@@ -1642,7 +1711,7 @@ declare module "evaluator" {
     /**
      * 数值向量缓动求值器
      *
-     * 逐分量线性插值，用于Phira特效的vec2/vec4型uniform变量。
+     * 逐分量线性插值，用于Phira特效的vec2/vec3/vec4型uniform变量。
      *
      * @since 2.3.0
      */
@@ -1940,6 +2009,7 @@ declare module "video" {
     import type { PhiraVideo } from "extraTypes";
     import { EventEndNode, EventNodeLike, EventNodeSequence, EventStartNode } from "event";
     import { NodeType } from "util";
+    import type { Chart } from "chart";
     /**
      * 与{@linkcode VideoScale}一一对应的Phira缩放模式字符串
      */
@@ -1963,6 +2033,14 @@ declare module "video" {
     export class VideoEventStartNode extends EventStartNode<string> {
         /** 视频缩放模式 */
         scale: VideoScale;
+        /**
+         * 不透明度序列（**视频段局部时间**，0对应该视频的`time`）
+         *
+         * `null`表示整段恒为1。序列是谱面级共享的，登记在`chart.sequenceMap`里。
+         */
+        alpha: EventNodeSequence<number> | null;
+        /** 变暗程度序列（局部时间），`null`表示整段恒为0 */
+        dim: EventNodeSequence<number> | null;
         next: VideoEventEndNode | EventNodeLike<NodeType.TAIL, string>;
         previous: VideoEventEndNode | EventNodeLike<NodeType.HEAD, string>;
         /**
@@ -1971,6 +2049,12 @@ declare module "video" {
          * @param scale 缩放模式
          */
         constructor(time: TimeT, value: string, scale?: VideoScale);
+        /** 视频段局部拍数：变量序列的时间基准是视频起点 */
+        get localBeats(): number;
+        /** 求指定（谱面）拍数处的不透明度 */
+        evalAlpha(beats: number): number;
+        /** 求指定（谱面）拍数处的变暗程度 */
+        evalDim(beats: number): number;
         clone(offset?: TimeT): VideoEventStartNode;
     }
     /**
@@ -1989,6 +2073,11 @@ declare module "video" {
         /** 缩放模式同样代理到前一个起始节点 */
         get scale(): VideoScale;
         set scale(scale: VideoScale);
+        /** 变量序列同样代理到前一个起始节点 */
+        get alpha(): EventNodeSequence<number> | null;
+        set alpha(alpha: EventNodeSequence<number> | null);
+        get dim(): EventNodeSequence<number> | null;
+        set dim(dim: EventNodeSequence<number> | null);
         constructor(time: TimeT);
     }
     /** 视频段，即一个视频的播放区间 */
@@ -2036,7 +2125,7 @@ declare module "video" {
          * @param effectiveBeats 谱面有效拍数
          * @param pos 用于报错的位置标识
          */
-        static fromKPA2JSON(data: VideoEventNodeSequenceDataKPA2 | null | undefined, effectiveBeats: number, pos?: string): VideoEventNodeSequence;
+        static fromKPA2JSON(data: VideoEventNodeSequenceDataKPA2 | null | undefined, effectiveBeats: number, pos?: string, chart?: Chart): VideoEventNodeSequence;
         /**
          * 从Phira的extra.json视频列表创建视频事件节点序列
          *
@@ -2046,7 +2135,12 @@ declare module "video" {
          * @param effectiveBeats 谱面有效拍数
          * @since 2.2.0
          */
-        static fromPhiraVideos(videos: PhiraVideo[] | null | undefined, effectiveBeats: number, pos?: string): VideoEventNodeSequence;
+        static fromPhiraVideos(videos: PhiraVideo[] | null | undefined, effectiveBeats: number, pos?: string, buildVar?: (video: PhiraVideo) => {
+            alpha: EventNodeSequence<number> | null;
+            dim: EventNodeSequence<number> | null;
+        }): VideoEventNodeSequence;
+        /** 解析一个变量序列ID引用 */
+        private static resolveVarSeq;
         /**
          * 导出为KPA2数据
          */
@@ -2063,9 +2157,10 @@ declare module "video" {
 }
 declare module "effect" {
     import { EventEndNode, EventNodeLike, EventNodeSequence, EventStartNode } from "event";
-    import { type EffectEventDataKPA2, type EffectNodeSequenceDataKPA2, type PhiraAnimVarESType, type TimeT } from "chartTypes";
+    import { type EffectEventDataKPA2, type EffectNodeSequenceDataKPA2, type EventNodeSequenceDataKPA2, type PhiraAnimVarESType, type TimeT } from "chartTypes";
     import { type PhiraAnimVar, type PhiraAnimVarEvent, type PhiraEffect, type PhiraEffectVars, type PhiraTargetRange } from "extraTypes";
     import { NodeType } from "util";
+    import type { Chart } from "chart";
     /** 特效序列ID的前缀，遵循`#${line}.fx`格式以便RPE侧识别 @since 2.3.0 */
     export const EFFECT_SEQUENCE_ID_PREFIX = "#";
     /**
@@ -2134,11 +2229,18 @@ declare module "effect" {
         /** 该特效在指定拍数处是否激活 */
         isActiveAt(beats: number): boolean;
         /**
-         * 求指定uniform在指定拍数处的值
+         * 特效局部拍数：变量序列的时间基准是特效起点
+         *
+         * 变量序列是谱面级共享的，时间从0开始增长；同一个序列被多个特效引用时，
+         * 各自的"0"落在各自的起点上，所以求值前必须减去本特效的起点。
+         */
+        get localBeats(): number;
+        /**
+         * 求指定uniform在指定（谱面）拍数处的值
          * @returns 变量不存在时返回`undefined`
          */
         evalVar(name: string, beats: number): PhiraAnimVarESType | undefined;
-        /** 求所有uniform在指定拍数处的值 */
+        /** 求所有uniform在指定（谱面）拍数处的值 */
         evalVars(beats: number): Record<string, PhiraAnimVarESType>;
         /**
          * 由Phira特效数据创建特效起始节点
@@ -2150,11 +2252,14 @@ declare module "effect" {
          * @throws {KPAError<ERROR_IDS.INVALID_EFFECT>} 数据结构不合法时
          */
         static fromPhiraEffect(effect: PhiraEffect, pos?: string): EffectStartNode;
-        /** 导出为Phira特效数据 */
-        toPhiraEffect(): PhiraEffect;
+        /**
+         * 导出为Phira特效数据
+         *
+         * Phira的关键帧用的是**谱面绝对时间**，所以这里要把变量序列的局部时间
+         * 整体平移 `+localBeats`。
+         */
+        toPhiraEffect(dumpVar?: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null): PhiraEffect;
         clone(offset?: TimeT): EffectStartNode;
-        /** 深拷贝一个uniform变量序列，offset为整体时间偏移 */
-        private static cloneVarSequence;
     }
     /**
      * 特效事件结束节点
@@ -2214,6 +2319,13 @@ declare module "effect" {
          */
         insertEffect(node: EffectStartNode, endTime: TimeT): void;
         /**
+         * 段的时间变了之后，让引用到的变量序列重新按最长消费者算长度
+         *
+         * 序列是共享的、局部时间的，所以只要段长变了就得重算；
+         * 没有绑定谱面（例如脱离谱面的单元测试）时什么也不做。
+         */
+        private refreshVarEffectiveBeats;
+        /**
          * 原地修改一个特效段的起止时刻
          *
          * 直接改链表上相关节点的时刻并按需插入/收缩填充节点，
@@ -2243,7 +2355,21 @@ declare module "effect" {
          * @param effectiveBeats 谱面有效拍数
          * @param pos 用于报错的位置标识
          */
-        static fromKPA2JSON(data: EffectNodeSequenceDataKPA2 | null | undefined, effectiveBeats: number, pos?: string): EffectNodeSequence;
+        static fromKPA2JSON(data: EffectNodeSequenceDataKPA2 | null | undefined, effectiveBeats: number, pos?: string, chart?: Chart): EffectNodeSequence;
+        /**
+         * 解析一个特效段上的`vars`引用
+         *
+         * 引用形式是序列ID（序列本体在根部`eventNodeSequences`里）；旧数据把
+         * `EventNodeSequenceDataKPA2`内联在这里，也一并接受，按局部时间重新编码。
+         */
+        private resolveVars;
+        /**
+         * 把本序列中所有变量序列分配到ID并登记进`chart.sequenceMap`
+         *
+         * ID形如`#0.fx.alpha`（`#${line}.fx.${变量名}`）。已经是同一个对象的
+         * 引用直接跳过，因此共享是允许的。
+         */
+        registerVarSequences(chart: Chart): void;
         /**
          * 导出为KPA2数据
          *
@@ -2268,7 +2394,7 @@ declare module "effect" {
          *
          * 结果按起始时间升序，与Phira的extra.json一致。
          */
-        static toPhiraEffects(sequences: EffectNodeSequence[]): PhiraEffect[];
+        static toPhiraEffects(sequences: EffectNodeSequence[], dumpVar?: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null): PhiraEffect[];
         /** 序列中最后一个特效的结束拍数，没有特效时返回`null` */
         private static lastEffectEndBeats;
     }
@@ -2330,7 +2456,7 @@ declare module "effect" {
          */
         static parseAnimVarEvent(raw: unknown, pos: string, from: TimeT, to: TimeT): PhiraAnimVarEvent<PhiraAnimVarESType> | undefined;
         /**
-         * 解析关键帧的起止值（数值或长度2/4的数值元组）
+         * 解析关键帧的起止值（数值或长度2/3/4的数值元组）
          * @returns 无效时返回`undefined`（已warn）
          */
         static parseAnimVarValue(raw: unknown, pos: string): PhiraAnimVarESType | undefined;
@@ -2354,27 +2480,39 @@ declare module "effect" {
         /**
          * 由Phira的动画变量创建一个uniform变量事件序列
          *
-         * 序列的**求值区间**是`[from, to]`（特效的起止）：首个关键帧之前补一个常量节点，
-         * 所以区间内始终有定义。但关键帧本身**不裁剪** —— 尾段可以拖到特效结束之后，
-         * 那是原数据，留着（编辑器要画、导出要还原）。
+         * 序列的时间基准是**特效局部时间**：0 对应`from`（特效起始时间），
+         * 序列本身是稠密的（处处有定义）、尾部无限延伸，`effectiveBeats`由
+         * {@linkcode Chart.refreshAnimVarEffectiveBeats} 跟着引用它的段重新计算。
+         *
+         * 起点之前的关键帧没法表示：跨过起点的那个关键帧会被截到 0 处
+         * （缓动窗口按比例重映射）并 warn，整段都在起点之前的只留下它的结束值。
+         * 尾段可以拖到特效结束之后，那是原数据，留着。
          *
          * @param animVar 常量或关键帧数组
-         * @param from 区间起点（特效起始时间）
-         * @param to 区间终点（特效结束时间）
+         * @param from 区间起点（特效起始时间，绝对时间）
+         * @param to 区间终点（特效结束时间，绝对时间）
          * @param pos 用于报错的位置标识
          * @returns 变量序列；`animVar`无效时返回`null`（已warn）
          */
-        static animVarToSequence(animVar: PhiraAnimVar<PhiraAnimVarESType>, from: TimeT, to: TimeT, pos?: string): EventNodeSequence<PhiraAnimVarESType> | null;
+        static animVarToSequence<T extends PhiraAnimVarESType = PhiraAnimVarESType>(animVar: PhiraAnimVar<T>, from: TimeT, to: TimeT, pos?: string): EventNodeSequence<T> | null;
         /**
          * 把uniform变量事件序列导出为Phira的动画变量
          *
+         * 序列是局部时间，Phira要绝对时间，所以整体平移`+originBeats`。
          * 只有单个节点（值无限延伸）时导出为常量，否则导出为关键帧数组。
+         *
+         * @param seq 变量序列（局部时间）
+         * @param originBeats 消费者（特效/视频段）的起始拍数
          */
-        static sequenceToAnimVar(seq: EventNodeSequence<PhiraAnimVarESType>): PhiraAnimVar<PhiraAnimVarESType>;
-        /** 把关键帧数组按稠密链规则接到`last`之后 */
+        static sequenceToAnimVar(seq: EventNodeSequence<PhiraAnimVarESType>, originBeats?: number): PhiraAnimVar<PhiraAnimVarESType>;
+        /** 把局部拍数的关键帧数组按稠密链规则接到`last`之后 */
         private static appendVarEvents;
-        /** 把KPA2的变量序列数据转回Phira动画变量 */
-        private static varSeqToPhiraAnimVar;
+        /**
+         * 把KPA2的变量序列数据转回Phira动画变量
+         *
+         * 只用于读取旧格式（变量序列内联在`effects[].vars`里）的数据。
+         */
+        static varSeqToPhiraAnimVar<T extends PhiraAnimVarESType = PhiraAnimVarESType>(data: EventNodeSequenceDataKPA2<T>): PhiraAnimVar<T>;
         /** 从求值器数据中取出缓动编号与缓动窗口 */
         private static evaluatorDataEasing;
         private static varEvaluatorEasingType;
@@ -2382,145 +2520,6 @@ declare module "effect" {
         private static varEvaluatorEasingRight;
         /** 合并首尾相接且参数一致的关键帧，减少导出冗余 */
         private static mergeVarEvents;
-    }
-}
-declare module "rpeChartCompiler" {
-    import type { Chart } from "chart";
-    import { type TimeT, type ChartDataRPE, type JudgeLineDataRPE, type EventDataRPELike, type NoteDataRPE, type EventValueESType } from "chartTypes";
-    import { type EasedEvaluatorOfType } from "evaluator";
-    import { EventEndNode, EventNodeSequence, EventStartNode, SpeedENS } from "event";
-    import type { JudgeLine } from "judgeline";
-    import type { NNList, HNList } from "note";
-    import type { PhiraAnimVar } from "extraTypes";
-    /**
-     * 全生命周期只会编译一次，想多次就再构造一个
-     */
-    export class RPEChartCompiler {
-        chart: Chart;
-        sequenceMap: Map<EventNodeSequence<any>, EventNodeSequence<any>>;
-        interpolationStep: TimeT;
-        deletesEmptyLines: boolean;
-        constructor(chart: Chart);
-        compileChart(): ChartDataRPE;
-        compileJudgeLine(judgeLine: JudgeLine, lines: JudgeLine[]): JudgeLineDataRPE;
-        compileEasedEvent<VT extends EventValueESType>(snode: EventStartNode<VT> & {
-            evaluator: EasedEvaluatorOfType<VT>;
-        }, getValue: (node: EventStartNode<VT> | EventEndNode<VT>) => VT): EventDataRPELike<VT>;
-        dumpEventNodeSequence<VT extends EventValueESType>(sequence: EventNodeSequence<VT>): EventDataRPELike<VT>[];
-        /**
-         * 将数值事件节点序列的某个区间编译为Phira的动画变量
-         *
-         * Phira的动画变量与RPE事件共用同一套缓动编号，但不支持模板缓动
-         * （会先由{@linkcode substitute}展开）、表达式缓动与贝塞尔缓动
-         * （二者会被按{@linkcode interpolationStep}插值成折线）。
-         *
-         * 若区间内恒为同一个值，则返回裸数值而非动画数组。
-         *
-         * @param sequence 数值事件节点序列
-         * @param from 起始拍数（含）
-         * @param to 结束拍数（含）
-         * @returns 常量或动画事件数组
-         * @since 2.2.0
-         */
-        dumpAnimVar(sequence: EventNodeSequence<number>, from: number, to: number): PhiraAnimVar<number>;
-        /**
-         * 向动画变量数组中压入一个区间。
-         *
-         * 区间可能只是原事件的一部分（当视频的边界截在事件中间时），
-         * 此时需要把缓动窗口按比例重新映射；若原事件本身就带
-         * easingLeft/easingRight，则是在其基础上再截一段。
-         *
-         * 表达式缓动与贝塞尔缓动无法用Phira的缓动编号表达，按步长插值成折线。
-         *
-         * @param startBeats 原事件起始拍数
-         * @param endBeats 原事件结束拍数
-         * @param from 截取后的起始拍数
-         * @param to 截取后的结束拍数
-         */
-        private pushAnimVarSegment;
-        dumpSpeedENS(seq: SpeedENS): EventDataRPELike<number>[];
-        compileNNLists(nnLists: NNList[], hnLists: HNList[]): NoteDataRPE[];
-        /**
-         * 倒序转换为数组
-         * @param nnList
-         * @returns 一个按照时间降序排列的数组
-         */
-        nnListToArray(nnList: NNList): NoteDataRPE[];
-        /**
-         * 将当前序列中所有通过模板缓动引用了其他序列的事件直接展开为被引用的序列内容
-         * transform all events that reference other sequences by template easing
-         * into the content of the referenced sequence
-         *
-         * 有点类似于MediaWiki的`{{subst:templateName}}`
-         * @returns
-         */
-        substitute<VT extends EventValueESType>(seq: EventNodeSequence<VT>): EventNodeSequence<VT>;
-        static replaceFilename(filename: string): string;
-    }
-}
-declare module "extra" {
-    import type { Chart } from "chart";
-    import { EventNodeSequence } from "event";
-    import { type EventDataRPELike, type TimeT } from "chartTypes";
-    import { PhiraAnimVar, PhiraEffect, PhiraExtraJson, PhiraVideo } from "extraTypes";
-    import { RPEChartCompiler } from "rpeChartCompiler";
-    /**
-     * 将Phira的动画变量转换为RPE风格的事件数据列表
-     *
-     * Phira的动画变量与RPE事件共用同一套缓动编号，也没有贝塞尔缓动，
-     * 所以可以直接一对一转换。
-     *
-     * 动画变量的时间被当作谱面绝对时间。
-     *
-     * @param animVar 常量或动画事件数组
-     * @param from 区间起点，仅当animVar为常量时用到
-     * @param to 区间终点，仅当animVar为常量时用到
-     * @since 2.2.0
-     */
-    export function animVarToEventData(animVar: PhiraAnimVar<number>, from: TimeT, to: TimeT): EventDataRPELike<number>[];
-    /**
-     * 将谱面编译为Phira的extra.json
-     *
-     * @example
-     * const extra = new ExtraJsonCompiler(chart).compile();
-     */
-    export class ExtraJsonCompiler {
-        chart: Chart;
-        /**
-         * 用于编译动画变量，懒创建
-         *
-         * 因为模板缓动的展开结果会被缓存，所以整个生命周期内复用同一个实例。
-         */
-        protected rpeCompiler: RPEChartCompiler | null;
-        constructor(chart: Chart);
-        compile(): PhiraExtraJson;
-        /**
-         * 导出特效为Phira的`effects`数组
-         *
-         * 由谱面模型中的特效序列拆平而来，按起始时间升序。
-         * 变量序列在构建时已保证关键帧不越出特效区间。
-         *
-         * @returns 特效列表
-         * @since 2.3.0
-         */
-        dumpEffects(): PhiraEffect[];
-        /**
-         * 导出视频列表
-         *
-         * 每个视频的不透明度与变暗程度都由对应的全谱拉通序列在
-         * 该视频播放区间内的片段编译而来。
-         *
-         * Phira的动画变量不支持贝塞尔缓动与表达式缓动，
-         * 这两者会被{@linkcode RPEChartCompiler.interpolationStep}插值成折线。
-         *
-         * @returns 视频列表，空路径的节点会被跳过
-         */
-        dumpVideos(): PhiraVideo[];
-        /**
-         * 将数值序列的某个区间编译为Phira的动画变量
-         * @see {@linkcode RPEChartCompiler.dumpAnimVar}
-         */
-        dumpAnimVar(sequence: EventNodeSequence<number>, from: number, to: number): PhiraAnimVar<number>;
     }
 }
 declare module "chart" {
@@ -2532,28 +2531,25 @@ declare module "chart" {
     import type { EffectStartNode } from "effect";
     import { JudgeLine } from "judgeline";
     import { NNNList, NNNode, Note } from "note";
-    import { type TimeT, type ValueTypeOfEventType, type BPMSegmentData, type ChartDataRPE, type ChartDataKPA, type EffectNodeSequenceDataKPA2, type EasingDataKPA2, type EvaluatorDataKPA2, type EasedEvaluatorDataOfType, EventType, type EventValueTypeOfType, type EventValueESType, type ExpressionEvaluatorDataKPA2, type ChartDataKPA2, type EventDataKPA2, InterpreteAs, MacroEvaluatorDataKPA2, FinalEventStartNodeDataKPA2, MacroData, MacroLink, NoteMacroLink } from "chartTypes";
+    import { type TimeT, type ValueTypeOfEventType, type BPMSegmentData, type ChartDataRPE, type ChartDataKPA, type EffectNodeSequenceDataKPA2, type EasingDataKPA2, type EvaluatorDataKPA2, type EasedEvaluatorDataOfType, EventType, type EventValueTypeOfType, type EventValueESType, type PhiraAnimVarESType, type ExpressionEvaluatorDataKPA2, type ChartDataKPA2, type EventDataKPA2, InterpreteAs, MacroEvaluatorDataKPA2, FinalEventStartNodeDataKPA2, MacroData, MacroLink, NoteMacroLink } from "chartTypes";
     import { ExpressionEvaluator, type EasedEvaluatorOfType } from "evaluator";
     import { MacroLib } from "macro";
-    import type { PhiraEffect, PhiraExtraJson } from "extraTypes";
+    import type { PhiraAnimVar, PhiraEffect, PhiraExtraJson } from "extraTypes";
     /** 事件层上可以编辑的事件类型（速度不在事件层上，单独存在speedSequence） */
     export type BasicEventName = "moveX" | "moveY" | "rotate" | "alpha";
     export type UIName = "combo" | "combonumber" | "score" | "pause" | "bar" | "name" | "level";
     /**
      * 谱面级视频通道
      *
-     * 三个序列彼此独立：`name`是阶梯型的视频切换序列，
-     * `alpha`与`dim`则是全谱拉通的常规数值序列，取值均为0~1。
+     * 只有`name`是谱面级的阶梯序列；不透明度`alpha`与变暗程度`dim`
+     * **不是**全谱拉通的序列，而是挂在每个视频段上、以该段起点为0的
+     * 局部序列（见{@linkcode VideoEventStartNode.alpha}）。
      *
      * @since 2.2.0
      */
     export interface VideoChannel {
         /** 视频路径序列 */
         name: VideoEventNodeSequence;
-        /** 视频不透明度序列，取值0~1 */
-        alpha: EventNodeSequence<number>;
-        /** 视频变暗程度序列，取值0~1 */
-        dim: EventNodeSequence<number>;
     }
     /**
      * 表示一张谱面的核心数据结构
@@ -2598,7 +2594,8 @@ declare module "chart" {
         /**
          * 谱面级视频通道
          *
-         * 三条序列彼此独立，均不进入{@linkcode sequenceMap}。
+         * `name`不进入{@linkcode sequenceMap}；视频段上的`alpha`/`dim`变量序列
+         * 会以`#video.${下标}.alpha`之类的ID登记进去（与特效的变量序列同一套规则）。
          * @since 2.2.0
          */
         video: VideoChannel;
@@ -2677,6 +2674,15 @@ declare module "chart" {
          */
         initVideo(data: ChartDataKPA2, effectiveBeats: number): void;
         /**
+         * 把旧格式（全谱拉通的`video.alpha` / `video.dim`）切片成每段的局部序列
+         *
+         * @param videoData KPA2的视频数据
+         * @param effectiveBeats 谱面有效拍数
+         */
+        private migrateLegacyVideoVars;
+        /** 把视频段上的变量序列登记进`sequenceMap`（ID形如`#video.0.alpha`） */
+        private registerVideoVarSequences;
+        /**
          * 从Phira的extra.json初始化视频通道
          *
          * 每个视频各自的alpha与dim动画变量会按时间顺序拼接成两条全谱拉通的序列。
@@ -2709,6 +2715,30 @@ declare module "chart" {
          */
         initEffects(data: ChartDataKPA2, effectiveBeats: number): void;
         /**
+         * 把动画变量序列登记进{@linkcode sequenceMap}
+         *
+         * 序列ID优先沿用数据里已有的；没有或撞名时用`fallbackId`。
+         * 已经是同一个对象的引用直接跳过（共享是允许的）。
+         *
+         * @returns 最终使用的ID
+         */
+        registerAnimVarSequence(seq: EventNodeSequence<any>, preferredId: string): string;
+        /**
+         * 重算动画变量序列的有效拍数
+         *
+         * 变量序列的时间基准是**消费者局部时间**，所以它的长度应当取"引用它的
+         * 那些段里最长的那个"。序列可以被多个特效/视频段引用，任何一段的时间
+         * 发生变化后都应当调用本方法。
+         */
+        refreshAnimVarEffectiveBeats(): void;
+        /**
+         * 把所有动画变量序列（特效 + 视频）收进给定集合
+         *
+         * 导出KPA时它们要和别的事件序列一起写进`eventNodeSequences`；
+         * 顺便确保ID已经分配好。
+         */
+        collectAnimVarSequences(collector: Set<EventNodeSequence<any>>): void;
+        /**
          * 往特效序列数组末尾追加一条序列，并维护`line`下标
          * @returns 新序列的`line`
          * @since 2.3.0
@@ -2731,8 +2761,13 @@ declare module "chart" {
         getActiveEffects(beats: number): EffectStartNode[];
         /** 导出特效序列为KPA2数据 */
         dumpEffects(): EffectNodeSequenceDataKPA2[];
-        /** 导出特效为Phira的extra.json的`effects`数组 */
-        dumpPhiraEffects(): PhiraEffect[];
+        /**
+         * 导出特效为Phira的extra.json的`effects`数组
+         *
+         * @param dumpVar 变量序列的导出器（默认不做线性化，见
+         * {@linkcode RPEChartCompiler.dumpAnimVarSequence}）
+         */
+        dumpPhiraEffects(dumpVar?: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null): PhiraEffect[];
         /**
          * 更新有效节拍数
          * @param duration 新的持续时间
@@ -2875,6 +2910,31 @@ declare module "chart" {
         /** 两个特效的时间区间是否重叠（无限延伸的尾段按+∞处理） */
         private static overlapsInTime;
         private static describeEffectRange;
+        /**
+         * 把**游离序列**收回 `sequenceMap`。
+         *
+         * 序列本身挂在 `judgeLine` 上（照画照编辑），索引丢了就只是"全量重算 FP"
+         * 和"错误检查"扫不到它 —— 静默错误，很难发现。典型来源是改名：新旧名字
+         * 撞车时 `set` 会顶掉别人、`delete` 又把刚设的摘掉。
+         *
+         * 收回的同时往控制台发警告，让问题可见（而不是悄悄修好）。
+         */
+        /**
+         * 一条判定线上的全部事件序列（四个基础层 + 扩展层四条 + 速度）。
+         *
+         * 改名 / 回收 / 交换 id 都要用同一套遍历，抽出来免得各处漏一两层。
+         */
+        sequencesOf(line: JudgeLine): EventNodeSequence<any>[];
+        /**
+         * 把 `judgeLines[from..]` 的 id 重排成下标，并同步它们的序列名。
+         *
+         * 两阶段：先把这一段的 `sequenceMap` key 全摘掉，改完 id 再按新名字挂回。
+         * 一条一条改的话，「新名字」会撞上别人的「旧名字」—— 删线、换线都会踩。
+         *
+         * 幂等：id 本来就对的话重跑一次也没变化，所以撤销直接再调一次即可。
+         */
+        renumberLinesFrom(from: number): void;
+        private reclaimOrphanedSequences;
         checkErrors(): void;
         updateAllFloorPositions(): void;
         /**
@@ -3288,7 +3348,9 @@ declare module "env" {
         SHADER_CONFLICT = 3628,
         EFFECT_NOT_FOUND = 3632,
         EFFECT_VAR_NOT_FOUND = 3633,
-        EFFECT_TIME_OVERLAP = 3634
+        EFFECT_TIME_OVERLAP = 3634,
+        /** 特效/视频引用了不存在的动画变量序列ID */
+        ANIM_VAR_SEQUENCE_NOT_FOUND = 3635
     }
     export const ERRORS: {
         UI_OCCUPIED: (name: string) => string;
@@ -3347,6 +3409,7 @@ declare module "env" {
         EFFECT_NOT_FOUND: (pos: string) => string;
         EFFECT_VAR_NOT_FOUND: (name: string, pos: string) => string;
         EFFECT_TIME_OVERLAP: (id: string, time: TimeT) => string;
+        ANIM_VAR_SEQUENCE_NOT_FOUND: (id: string, pos: string) => string;
         INVALID_NOTE_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => string;
         INVALID_EVENT_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => string;
     };
@@ -3443,6 +3506,7 @@ declare module "env" {
             EFFECT_NOT_FOUND: (pos: string) => KPAError<ERROR_IDS.EFFECT_NOT_FOUND>;
             EFFECT_VAR_NOT_FOUND: (name: string, pos: string) => KPAError<ERROR_IDS.EFFECT_VAR_NOT_FOUND>;
             EFFECT_TIME_OVERLAP: (id: string, time: TimeT) => KPAError<ERROR_IDS.EFFECT_TIME_OVERLAP>;
+            ANIM_VAR_SEQUENCE_NOT_FOUND: (id: string, pos: string) => KPAError<ERROR_IDS.ANIM_VAR_SEQUENCE_NOT_FOUND>;
             INVALID_NOTE_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => KPAError<ERROR_IDS.INVALID_NOTE_DATA_SHAPE>;
             INVALID_EVENT_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => KPAError<ERROR_IDS.INVALID_EVENT_DATA_SHAPE>;
         };
@@ -3846,7 +3910,10 @@ declare module "operation/event" {
      * operations.do(new EventNodePairInsertOrOverwriteOperation(node, seq.getNodeAt(4)));
      * ```
      */
-    export class EventNodePairInsertOrOverwriteOperation<VT extends EventValueESType> extends UnionOperation<LazyOperation<typeof EventNodePairInsertOperation<VT>> | EventNodeValueChangeOperation<VT>> {
+    export class EventNodePairInsertOrOverwriteOperation<VT extends EventValueESType> extends UnionOperation<LazyOperation<typeof EventNodePairInsertOperation<VT>> | EventNodeValueChangeOperation<VT> | ComplexOperation<[
+        EventNodeValueChangeOperation<VT>,
+        EventNodeEvaluatorChangeOperation<VT>
+    ]>> {
         overlapping: boolean;
         constructor(node: EventStartNode<VT>, targetPrevious: EventStartNode<VT>, updatesFP?: boolean);
     }
@@ -3880,7 +3947,14 @@ declare module "operation/event" {
         node: EventNode<VT>;
         value: VT;
         originalValue: VT;
-        constructor(node: EventNode<VT>, val: VT);
+        /**
+         * 是否顺带重算 FP / BPM 缓存。
+         *
+         * 批量操作（{@linkcode MultiNodeAddOperation} 之类）会把它置 `false`：
+         * 内部每一条都算一遍是白干，末尾统一算一次就够。
+         */
+        updatesFP: boolean;
+        constructor(node: EventNode<VT>, val: VT, updatesFP?: boolean);
         do(chart: Chart): void;
         undo(chart: Chart): void;
         updateSpeedENS(chart: Chart, seq: SpeedENS): void;
@@ -3911,6 +3985,34 @@ declare module "operation/event" {
         originalPrevious: EventStartNode<any>;
         newPrevious: EventStartNode<any>;
         constructor(node: EventStartNode<any> | EventEndNode<any>, val: TimeT);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+    /**
+     * 批量平移多个节点对到新时刻（所有节点走同一个 delta）。
+     *
+     * 只支持**步调一致**的移动：拖动时选中的那批节点整体挪一格，不做任意重排。
+     * 这样目标位置冲突只可能来自两种情况：
+     *
+     *   · 落点上站着的节点**也在本批里** —— 它会被一起移走，不算冲突；
+     *   · 落点上站着**本批之外**的节点 —— 才是真重叠，`ineffective`。
+     *
+     * kritisk：校验照旧保留，只是把"同批节点"从冲突集合里排除。单个
+     * {@linkcode EventNodePairTimeChangeOperation} 看不出这一点（它构造时不知道
+     * 别处还有节点会被移走），所以批量场景用这个类。
+     *
+     * do() 里先把本批全摘、再逐个插回；这样同批节点互相不挡路，而非同批的
+     * 真重叠已经在构造期被拦掉。节点对象原地重挂，选中集合 / 外部引用不变。
+     */
+    export class EventNodesBatchTimeChangeOperation extends Operation {
+        updatesEditor: boolean;
+        private sequence;
+        private moves;
+        constructor(nodes: EventStartNode<any>[], delta: TimeT);
+        /** `reverse=true` 时按原时刻重建（undo） */
+        private relink;
+        /** 末尾统一重算一次 FP / BPM */
+        private refresh;
         do(chart: Chart): void;
         undo(chart: Chart): void;
     }
@@ -4104,23 +4206,28 @@ declare module "operation/event" {
         nodes: readonly EventStartNode<any>[];
         offset: TimeT;
         constructor(nodes: readonly EventStartNode<any>[], offset: TimeT);
-        do(): void;
-        undo(): void;
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+        /**
+         * 平移改的是**时刻**，速度序列的 FP 依赖时刻 —— 必须从这一批之前
+         * 那个 start 往后重算。原来这里连 `chart` 都没接，等于什么都没做。
+         */
+        protected refreshFloorPosition(chart: Chart): void;
     }
     export class ENSTimeRangeDeleteOperation extends ComplexOperation<[MultiNodeDeleteOperation, MultiNodeOffsetOperation]> {
         eventNodeSequence: EventNodeSequence<any>;
         timeRange: TimeRange;
         beforeToStart: EventStartNode<any> | EventNodeLike<NodeType.HEAD, any>;
         constructor(eventNodeSequence: EventNodeSequence<any>, timeRange: TimeRange);
-        do(): void;
-        undo(): void;
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
     }
     export class ENSAddBlankOperation extends MultiNodeOffsetOperation {
         ens: EventNodeSequence<any>;
         updatesEditor: boolean;
         constructor(ens: EventNodeSequence<any>, pos: TimeT, length: TimeT);
-        do(): void;
-        undo(): void;
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
     }
     export class VideoEventScaleChangeOperation extends Operation {
         node: VideoEventStartNode;
@@ -4137,7 +4244,7 @@ declare module "operation/note" {
     import { TimeT } from "chartTypes";
     import { JudgeLine } from "judgeline";
     import { Note, NoteNode, NNList } from "note";
-    type NotePropNamePhiZone = "judgeSize" | "tint" | "tintHitEffects";
+    type NotePropNamePhiZone = "judgeSize" | "tint" | "tintHitEffects" | "zIndex" | "zIndexHitEffects";
     export type NotePropName = "speed" | "type" | "positionX" | "startTime" | "endTime" | "alpha" | "size" | "visibleBeats" | "yOffset" | "above" | "isFake" | NotePropNamePhiZone;
     /**
      * 修改 Note 的任意属性值
@@ -4385,8 +4492,7 @@ declare module "operation/line" {
     import { ExtendedEventTypeName, RGB } from "chartTypes";
     import { EventNodeSequence } from "event";
     import { JudgeLine } from "judgeline";
-    import { ComplexOperation, LazyOperation, Operation } from "operation/basic";
-    import { EventNodeSequenceRenameOperation } from "operation/event";
+    import { Operation } from "operation/basic";
     enum JudgeLinesEditorLayoutType {
         ordered = 1,
         tree = 2,
@@ -4435,7 +4541,7 @@ declare module "operation/line" {
         do(): void;
         undo(): void;
     }
-    export type JudgeLinePropName = "name" | "rotatesWithFather" | "anchor" | "texture" | "cover" | "zOrder";
+    export type JudgeLinePropName = "name" | "rotatesWithFather" | "anchor" | "texture" | "cover" | "zOrder" | "zIndex";
     /**
      * 修改判定线的单个标量属性。
      *
@@ -4480,6 +4586,29 @@ declare module "operation/line" {
         undo(): void;
     }
     /**
+     * 新建一个判定线组。
+     *
+     * 组只是 `chart.judgeLineGroups` 里的一项，没有别的地方需要挂 —— 撤销时
+     * 直接把它从末尾摘掉（新组总是追加在最后，索引就是 `length - 1`）。
+     *
+     * 重名直接判无效：`judgeLineGroups` 是 `Map` 语义的列表（按名字找组），
+     * 同名会让"归类"这个动作变得有歧义。
+     *
+     * @example
+     * ```ts
+     * operations.do(new JudgeLineGroupCreateOperation(chart, "上半"));
+     * ```
+     */
+    export class JudgeLineGroupCreateOperation extends Operation {
+        chart: Chart;
+        name: string;
+        updatesEditor: boolean;
+        reflows: JudgeLinesEditorLayoutType;
+        constructor(chart: Chart, name: string);
+        do(): void;
+        undo(): void;
+    }
+    /**
      * 新建一条判定线。
      *
      * 线在构造时就已由调用方创建好，`do` 时才真正分配 id、挂进
@@ -4500,20 +4629,6 @@ declare module "operation/line" {
         undo(): void;
     }
     /**
-     * 把判定线从谱面中摘下来的内部操作。
-     *
-     * 不对外导出：单独使用会让后面的线 id 出现空洞，应当走
-     * {@linkcode JudgeLineDeleteOperation}。
-     */
-    class JudgeLineRemoveOperation extends Operation {
-        chart: Chart;
-        judgeLine: JudgeLine;
-        readonly originalGroup: JudgeLineGroup;
-        constructor(chart: Chart, judgeLine: JudgeLine);
-        do(): void;
-        undo(): void;
-    }
-    /**
      * 删除一条判定线，并把后面所有线的 id 依次前移。
      *
      * 是"移除 + 批量改 id"的复合操作，保证 `judgeLines` 里 id 连续。
@@ -4524,10 +4639,13 @@ declare module "operation/line" {
      * // 原来 id 为 4、5… 的线会变成 3、4…
      * ```
      */
-    export class JudgeLineDeleteOperation extends ComplexOperation<[JudgeLineRemoveOperation, ...LazyOperation<typeof JudgeLineIdChangeOperation>[]]> {
+    export class JudgeLineDeleteOperation extends Operation {
         chart: Chart;
         judgeLine: JudgeLine;
+        private removed;
         constructor(chart: Chart, judgeLine: JudgeLine);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
     }
     /**
      * 替换判定线某个事件层上的整条事件序列。
@@ -4636,33 +4754,27 @@ declare module "operation/line" {
         undo(): void;
     }
     /**
-     * 修改判定线id
-     * 不需要自己传入ID
+     * 交换两条判定线的 id **和它们在 `judgeLines` 里的位置**。
      *
-     * 新 id 取该线在当前 `judgeLines` 里的下标，并同步把所有挂在它名下的事件
-     * 序列 id（形如 `#3.alpha`）改名。通常在删除判定线后由
-     * {@linkcode JudgeLineDeleteOperation} 内部以懒操作的形式使用。
+     * 为什么不用 {@linkcode JudgeLineIdChangeOperation} 拼：那个是一条一条改的，
+     * `sequenceMap.set(新名)` 在 `delete(旧名)` 之前 —— 两条线互换时，「新名」
+     * 正好撞上对方的「旧名」，set 会顶掉对方、delete 又把刚设的摘掉，最后
+     * 至少丢一条序列（`updateAllFloorPositions` / `checkErrors` 都扫不到它）。
      *
-     * @example
-     * ```ts
-     * // id 从 5 变成 3，`#5.alpha` 一并变成 `#3.alpha`
-     * operations.do(new JudgeLineIdChangeOperation(chart.judgeLines[3]));
-     * // 只改 id、不动序列名
-     * operations.do(new JudgeLineIdChangeOperation(line, false));
-     * ```
+     * 这里一次性走完：先把区间内所有序列的 key 全摘掉，换位置、重排 id，
+     * 再按新名字挂回去 —— 中间不存在撞名窗口。
+     *
+     * **id 始终等于下标**（和 `judgeLines` 的约定一致），所以交换后区间内
+     * 每条线都要重新编号，不只是这两条。
      */
-    export class JudgeLineIdChangeOperation extends ComplexOperation<EventNodeSequenceRenameOperation[]> {
-        originalValue: number;
-        value: number;
-        judgeLine: JudgeLine;
-        /**
-         *
-         * @param judgeLine
-         * @param renamesENS 是否对事件序列进行重命名
-         */
-        constructor(judgeLine: JudgeLine, renamesENS?: boolean);
+    export class JudgeLineSwapId extends Operation {
+        a: JudgeLine;
+        b: JudgeLine;
+        constructor(a: JudgeLine, b: JudgeLine);
         do(chart: Chart): void;
+        /** 交换是自反的，再用一次同样的逻辑即可还原 */
         undo(chart: Chart): void;
+        private swap;
     }
 }
 declare module "operation/chart" {
@@ -5194,6 +5306,10 @@ declare module "operation/easy" {
         set tintHitEffects(tintHitEffects: string | RGB | HEX);
         get visibleBeats(): number;
         set visibleBeats(visibleBeats: number);
+        get zIndex(): number;
+        set zIndex(zIndex: number);
+        get zIndexHitEffects(): number;
+        set zIndexHitEffects(zIndexHitEffects: number);
     }
     class OperableNoteNode extends Operable<NoteNode> {
         constructor(target: NoteNode, buffer: Operation[], chart: Chart);
@@ -5255,7 +5371,7 @@ declare module "operation/easy" {
             interpreteAs?: InterpreteAs;
         }): this;
     }
-    type OperableJudgeLineProps = Pick<JudgeLine, "texture" | "cover" | "zOrder" | "anchor" | "rotatesWithFather">;
+    type OperableJudgeLineProps = Pick<JudgeLine, "texture" | "cover" | "zOrder" | "anchor" | "rotatesWithFather" | "zIndex">;
     interface OperableJudgeLine extends OperableJudgeLineProps {
     }
     class OperableJudgeLine extends Operable<JudgeLine> {
@@ -5335,6 +5451,164 @@ declare module "operation/index" {
     export * from "operation/macro";
     export * from "operation/effect";
     export * as ez from "operation/easy";
+}
+declare module "rpeChartCompiler" {
+    import type { Chart } from "chart";
+    import { type TimeT, type ChartDataRPE, type JudgeLineDataRPE, type EventDataRPELike, type NoteDataRPE, type EventValueESType, type PhiraAnimVarESType } from "chartTypes";
+    import { type EasedEvaluatorOfType } from "evaluator";
+    import { EventEndNode, EventNodeSequence, EventStartNode, SpeedENS } from "event";
+    import type { JudgeLine } from "judgeline";
+    import type { NNList, HNList } from "note";
+    import type { PhiraAnimVar } from "extraTypes";
+    /**
+     * 全生命周期只会编译一次，想多次就再构造一个
+     */
+    export class RPEChartCompiler {
+        chart: Chart;
+        sequenceMap: Map<EventNodeSequence<any>, EventNodeSequence<any>>;
+        interpolationStep: TimeT;
+        deletesEmptyLines: boolean;
+        constructor(chart: Chart);
+        compileChart(): ChartDataRPE;
+        compileJudgeLine(judgeLine: JudgeLine, lines: JudgeLine[]): JudgeLineDataRPE;
+        compileEasedEvent<VT extends EventValueESType>(snode: EventStartNode<VT> & {
+            evaluator: EasedEvaluatorOfType<VT>;
+        }, getValue: (node: EventStartNode<VT> | EventEndNode<VT>) => VT): EventDataRPELike<VT>;
+        dumpEventNodeSequence<VT extends EventValueESType>(sequence: EventNodeSequence<VT>): EventDataRPELike<VT>[];
+        /**
+         * 将数值事件节点序列的某个区间编译为Phira的动画变量
+         *
+         * Phira的动画变量与RPE事件共用同一套缓动编号，但不支持模板缓动
+         * （会先由{@linkcode substitute}展开）、表达式缓动与贝塞尔缓动
+         * （二者会被按{@linkcode interpolationStep}插值成折线）。
+         *
+         * 若区间内恒为同一个值，则返回裸数值而非动画数组。
+         *
+         * @param sequence 数值事件节点序列
+         * @param from 起始拍数（含）
+         * @param to 结束拍数（含）
+         * @param offsetBeats 输出的时间偏移
+         *
+         * 动画变量序列的时间基准是**消费者局部时间**，Phira要的是谱面绝对时间，
+         * 所以导出时需要把消费者的起始拍数作为偏移加上。
+         *
+         * @returns 常量或动画事件数组
+         * @since 2.2.0
+         */
+        dumpAnimVar(sequence: EventNodeSequence<number>, from: number, to: number, offsetBeats?: number): PhiraAnimVar<number>;
+        /**
+         * 把一整条动画变量序列导出为Phira的动画变量
+         *
+         * 动画变量序列是**消费者局部时间**、稠密且尾部无限延伸的，所以不需要
+         * 区间参数：整条序列就是动画本身，只是输出时要把消费者的起始拍数作为
+         * 偏移加上（Phira的关键帧是谱面绝对时间）。
+         *
+         * 表达式缓动、贝塞尔缓动与模板缓动无法用Phira的缓动编号表达：模板缓动会被
+         * {@linkcode substitute}展开，前两者按{@linkcode interpolationStep}插值成折线。
+         *
+         * @param sequence 变量序列（局部时间）
+         * @param originBeats 消费者起始拍数
+         */
+        dumpAnimVarSequence<VT extends PhiraAnimVarESType>(sequence: EventNodeSequence<VT>, originBeats?: number): PhiraAnimVar<VT> | null;
+        /**
+         * 向动画变量数组中压入一个区间。
+         *
+         * 区间可能只是原事件的一部分（当视频的边界截在事件中间时），
+         * 此时需要把缓动窗口按比例重新映射；若原事件本身就带
+         * easingLeft/easingRight，则是在其基础上再截一段。
+         *
+         * 表达式缓动与贝塞尔缓动无法用Phira的缓动编号表达，按步长插值成折线。
+         *
+         * @param startBeats 原事件起始拍数
+         * @param endBeats 原事件结束拍数
+         * @param from 截取后的起始拍数
+         * @param to 截取后的结束拍数
+         */
+        private pushAnimVarSegment;
+        dumpSpeedENS(seq: SpeedENS): EventDataRPELike<number>[];
+        compileNNLists(nnLists: NNList[], hnLists: HNList[]): NoteDataRPE[];
+        /**
+         * 倒序转换为数组
+         * @param nnList
+         * @returns 一个按照时间降序排列的数组
+         */
+        nnListToArray(nnList: NNList): NoteDataRPE[];
+        /**
+         * 将当前序列中所有通过模板缓动引用了其他序列的事件直接展开为被引用的序列内容
+         * transform all events that reference other sequences by template easing
+         * into the content of the referenced sequence
+         *
+         * 有点类似于MediaWiki的`{{subst:templateName}}`
+         * @returns
+         */
+        substitute<VT extends EventValueESType>(seq: EventNodeSequence<VT>): EventNodeSequence<VT>;
+        static replaceFilename(filename: string): string;
+    }
+}
+declare module "extra" {
+    import type { Chart } from "chart";
+    import { EventNodeSequence } from "event";
+    import { type EventDataRPELike, type TimeT } from "chartTypes";
+    import { PhiraAnimVar, PhiraEffect, PhiraExtraJson, PhiraVideo } from "extraTypes";
+    import { RPEChartCompiler } from "rpeChartCompiler";
+    /**
+     * 将Phira的动画变量转换为RPE风格的事件数据列表
+     *
+     * Phira的动画变量与RPE事件共用同一套缓动编号，也没有贝塞尔缓动，
+     * 所以可以直接一对一转换。
+     *
+     * 动画变量的时间被当作谱面绝对时间。
+     *
+     * @param animVar 常量或动画事件数组
+     * @param from 区间起点，仅当animVar为常量时用到
+     * @param to 区间终点，仅当animVar为常量时用到
+     * @since 2.2.0
+     */
+    export function animVarToEventData(animVar: PhiraAnimVar<number>, from: TimeT, to: TimeT): EventDataRPELike<number>[];
+    /**
+     * 将谱面编译为Phira的extra.json
+     *
+     * @example
+     * const extra = new ExtraJsonCompiler(chart).compile();
+     */
+    export class ExtraJsonCompiler {
+        chart: Chart;
+        /**
+         * 用于编译动画变量，懒创建
+         *
+         * 因为模板缓动的展开结果会被缓存，所以整个生命周期内复用同一个实例。
+         */
+        protected rpeCompiler: RPEChartCompiler | null;
+        constructor(chart: Chart);
+        compile(): PhiraExtraJson;
+        /**
+         * 导出特效为Phira的`effects`数组
+         *
+         * 由谱面模型中的特效序列拆平而来，按起始时间升序。
+         * 变量序列在构建时已保证关键帧不越出特效区间。
+         *
+         * @returns 特效列表
+         * @since 2.3.0
+         */
+        dumpEffects(): PhiraEffect[];
+        /**
+         * 导出视频列表
+         *
+         * 每个视频的不透明度与变暗程度都由对应的全谱拉通序列在
+         * 该视频播放区间内的片段编译而来。
+         *
+         * Phira的动画变量不支持贝塞尔缓动与表达式缓动，
+         * 这两者会被{@linkcode RPEChartCompiler.interpolationStep}插值成折线。
+         *
+         * @returns 视频列表，空路径的节点会被跳过
+         */
+        dumpVideos(): PhiraVideo[];
+        /**
+         * 将数值序列的某个区间编译为Phira的动画变量
+         * @see {@linkcode RPEChartCompiler.dumpAnimVar}
+         */
+        dumpAnimVar(sequence: EventNodeSequence<number>, from: number, to: number, offsetBeats?: number): PhiraAnimVar<number>;
+    }
 }
 declare module "index" {
     export * from "time";
