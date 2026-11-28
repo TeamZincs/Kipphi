@@ -119,6 +119,8 @@ export enum ERROR_IDS {
     EFFECT_NOT_FOUND =                              EFFECT     | INVALID_USAGE | 0,
     EFFECT_VAR_NOT_FOUND =                          EFFECT     | INVALID_USAGE | 1,
     EFFECT_TIME_OVERLAP =                           EFFECT     | INVALID_USAGE | 2,
+    /** 特效/视频引用了不存在的动画变量序列ID */
+    ANIM_VAR_SEQUENCE_NOT_FOUND =                   EFFECT     | INVALID_USAGE | 3,
 }
 
 export const ERRORS = {
@@ -251,6 +253,8 @@ export const ERRORS = {
         `Effect variable '${name}' not found. At ${pos}`,
     EFFECT_TIME_OVERLAP: (id: string, time: TimeT) =>
         `Effect at ${toTimeString(time)} overlaps another effect in sequence '${id}'`,
+    ANIM_VAR_SEQUENCE_NOT_FOUND: (id: string, pos: string) =>
+        `Animation variable sequence '${id}' not found (it should be in eventNodeSequences). At ${pos}`,
     INVALID_NOTE_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) =>
         `Invalid note data: '${field}' should be ${expected} but seen '${seen}'. At ${pos}`,
     INVALID_EVENT_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) =>

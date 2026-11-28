@@ -1,6 +1,6 @@
 
 import type { Chart, UIName } from "./chart";
-import { type TimeT, type ChartDataRPE, type MetaData, type JudgeLineDataRPE, type EventLayerDataRPE, type EventDataRPELike, EventType, InterpreteAs, type NoteDataRPE, type EventValueESType, EventValueType } from "./chartTypes";
+import { type TimeT, type ChartDataRPE, type MetaData, type JudgeLineDataRPE, type EventLayerDataRPE, type EventDataRPELike, EventType, InterpreteAs, type NoteDataRPE, type EventValueESType, EventValueType, type PhiraAnimVarESType } from "./chartTypes";
 import { SegmentedEasing, BezierEasing, NormalEasing, fixedEasing, TemplateEasing, Easing } from "./easing";
 import { err } from "./env";
 import { EasedEvaluator, Evaluator, ExpressionEvaluator, NumericEasedEvaluator, TextEasedEvaluator, type EasedEvaluatorConstructorOfType, type EasedEvaluatorOfType } from "./evaluator";
@@ -9,14 +9,25 @@ import type { JudgeLine } from "./judgeline";
 import type { NNList, HNList, NNOrHead } from "./note";
 import type { PhiraAnimVar, PhiraAnimVarEvent } from "./extraTypes";
 import TC from "./time";
-import { NodeType, numberToRatio } from "./util";
+import { NodeType, beatsToTimeT, numberToRatio } from "./util";
 
 /// #declaration:global
 
 const getInnerEasing = (easing: Easing) => easing instanceof SegmentedEasing ? easing.easing : easing;
 
-/** 将拍数转换为时间三元组 */
-const beatsToTimeT = (beats: number): TimeT => TC.validateIp([0, ...numberToRatio(beats)]);
+/** 深拷贝动画变量的值（元组要拷贝，标量原样返回） */
+const cloneAnimVarValue = <T extends PhiraAnimVarESType>(value: T): T =>
+    (Array.isArray(value) ? [...value] : value) as T;
+
+/** 两个动画变量值是否相同（元组逐分量比较） */
+const sameAnimVarValue = (a: PhiraAnimVarESType, b: PhiraAnimVarESType): boolean => {
+    if (Array.isArray(a) || Array.isArray(b)) {
+        return Array.isArray(a) && Array.isArray(b)
+            && a.length === b.length
+            && a.every((value, index) => value === b[index]);
+    }
+    return a === b;
+};
 
 type EasedStartNode<VT extends EventValueESType> = EventStartNode<VT> & { evaluator: EasedEvaluatorOfType<VT>};
 
@@ -303,10 +314,20 @@ export class RPEChartCompiler {
      * @param sequence 数值事件节点序列
      * @param from 起始拍数（含）
      * @param to 结束拍数（含）
+     * @param offsetBeats 输出的时间偏移
+     *
+     * 动画变量序列的时间基准是**消费者局部时间**，Phira要的是谱面绝对时间，
+     * 所以导出时需要把消费者的起始拍数作为偏移加上。
+     *
      * @returns 常量或动画事件数组
      * @since 2.2.0
      */
-    dumpAnimVar(sequence: EventNodeSequence<number>, from: number, to: number): PhiraAnimVar<number> {
+    dumpAnimVar(
+        sequence: EventNodeSequence<number>,
+        from: number,
+        to: number,
+        offsetBeats: number = 0
+    ): PhiraAnimVar<number> {
         const seq = this.substitute(sequence);
         if (!(to > from)) {
             return seq.getValueAt(from);
@@ -322,8 +343,8 @@ export class RPEChartCompiler {
                     events.push({
                         start: node.value,
                         end: node.value,
-                        startTime: beatsToTimeT(startBeats),
-                        endTime: beatsToTimeT(to),
+                        startTime: beatsToTimeT(startBeats + offsetBeats),
+                        endTime: beatsToTimeT(to + offsetBeats),
                         easingType: 1,
                         easingLeft: 0.0,
                         easingRight: 1.0
@@ -347,7 +368,8 @@ export class RPEChartCompiler {
                     segFrom,
                     segTo,
                     segFrom === startBeats ? node.value : node.getValueAt(segFrom),
-                    segTo === endBeats ? end.value : node.getValueAt(segTo)
+                    segTo === endBeats ? end.value : node.getValueAt(segTo),
+                    offsetBeats
                 );
             }
             if (endBeats >= to) {
@@ -367,6 +389,103 @@ export class RPEChartCompiler {
         }
         return first;
     }
+    /**
+     * 把一整条动画变量序列导出为Phira的动画变量
+     *
+     * 动画变量序列是**消费者局部时间**、稠密且尾部无限延伸的，所以不需要
+     * 区间参数：整条序列就是动画本身，只是输出时要把消费者的起始拍数作为
+     * 偏移加上（Phira的关键帧是谱面绝对时间）。
+     *
+     * 表达式缓动、贝塞尔缓动与模板缓动无法用Phira的缓动编号表达：模板缓动会被
+     * {@linkcode substitute}展开，前两者按{@linkcode interpolationStep}插值成折线。
+     *
+     * @param sequence 变量序列（局部时间）
+     * @param originBeats 消费者起始拍数
+     */
+    dumpAnimVarSequence<VT extends PhiraAnimVarESType>(
+        sequence: EventNodeSequence<VT>,
+        originBeats: number = 0
+    ): PhiraAnimVar<VT> | null {
+        const seq = this.substitute(sequence as unknown as EventNodeSequence<number>) as unknown as EventNodeSequence<VT>;
+        const first = seq.head.next as EventStartNode<VT> | null;
+        if (!first) {
+            return null;
+        }
+        if (first.next.type === NodeType.TAIL) {
+            // 单个节点即常量
+            return cloneAnimVarValue(first.value);
+        }
+        const events: PhiraAnimVarEvent<VT>[] = [];
+        let node: EventStartNode<VT> = first;
+        while (node.next.type !== NodeType.TAIL) {
+            const end = node.next as EventEndNode<VT>;
+            const startBeats = TC.toBeats(node.time);
+            const endBeats = TC.toBeats(end.time);
+            const evaluator = node.evaluator;
+            const easing = evaluator instanceof EasedEvaluator ? evaluator.easing : null;
+            const innerEasing = easing ? getInnerEasing(easing) : null;
+            if (evaluator instanceof ExpressionEvaluator || innerEasing instanceof BezierEasing) {
+                // 只能用折线逼近
+                const stepBeats = TC.toBeats(this.interpolationStep);
+                let cur = startBeats;
+                let value = node.value;
+                while (cur < endBeats) {
+                    const next = Math.min(cur + stepBeats, endBeats);
+                    /*
+                     * 终点也要用求值器算，不能拿 `end.value`：表达式求值器根本不看
+                     * 声明的起止值（那是给线性插值用的元数据）。
+                     */
+                    const nextValue = node.getValueAt(next);
+                    events.push({
+                        start: cloneAnimVarValue(value),
+                        end: cloneAnimVarValue(nextValue),
+                        startTime: beatsToTimeT(cur + originBeats),
+                        endTime: beatsToTimeT(next + originBeats),
+                        easingType: 1,
+                        easingLeft: 0.0,
+                        easingRight: 1.0
+                    });
+                    cur = next;
+                    value = nextValue;
+                }
+            } else {
+                events.push({
+                    start: cloneAnimVarValue(node.value),
+                    end: cloneAnimVarValue(end.value),
+                    startTime: beatsToTimeT(startBeats + originBeats),
+                    endTime: beatsToTimeT(endBeats + originBeats),
+                    easingType: innerEasing instanceof NormalEasing ? innerEasing.rpeId ?? 1 : 1,
+                    easingLeft: easing instanceof SegmentedEasing ? easing.left : 0.0,
+                    easingRight: easing instanceof SegmentedEasing ? easing.right : 1.0
+                });
+            }
+            node = end.next as EventStartNode<VT>;
+        }
+        /*
+         * 只合并"相邻且都是常量"的段。
+         *
+         * 不能按"缓动参数相同"合并：线性化出来的折线段参数全都一样，
+         * 合并以后线性插值会直接抹掉折线形状（等于没插值）。
+         */
+        const result: PhiraAnimVarEvent<VT>[] = [];
+        for (const event of events) {
+            const last = result[result.length - 1];
+            if (last && TC.eq(last.endTime, event.startTime)
+                && last.easingType === event.easingType
+                && last.easingLeft === event.easingLeft
+                && last.easingRight === event.easingRight
+                && sameAnimVarValue(last.start, last.end)
+                && sameAnimVarValue(event.start, event.end)
+                && sameAnimVarValue(last.end, event.start)) {
+                last.end = event.end;
+                last.endTime = event.endTime;
+                continue;
+            }
+            result.push(event);
+        }
+        return result;
+    }
+
     /**
      * 向动画变量数组中压入一个区间。
      *
@@ -389,7 +508,8 @@ export class RPEChartCompiler {
         from: number,
         to: number,
         startValue: number,
-        endValue: number
+        endValue: number,
+        offsetBeats: number = 0
     ) {
         const evaluator = node.evaluator;
         const easing = evaluator instanceof EasedEvaluator ? evaluator.easing : null;
@@ -404,8 +524,8 @@ export class RPEChartCompiler {
                 events.push({
                     start: value,
                     end: nextValue,
-                    startTime: beatsToTimeT(cur),
-                    endTime: beatsToTimeT(next),
+                    startTime: beatsToTimeT(cur + offsetBeats),
+                    endTime: beatsToTimeT(next + offsetBeats),
                     easingType: 1,
                     easingLeft: 0.0,
                     easingRight: 1.0
@@ -436,8 +556,8 @@ export class RPEChartCompiler {
         events.push({
             start: startValue,
             end: flat ? startValue : endValue,
-            startTime: beatsToTimeT(from),
-            endTime: beatsToTimeT(to),
+            startTime: beatsToTimeT(from + offsetBeats),
+            endTime: beatsToTimeT(to + offsetBeats),
             easingType: !flat && innerEasing instanceof NormalEasing ? innerEasing.rpeId ?? 1 : 1,
             easingLeft: flat ? 0.0 : easingLeft,
             easingRight: flat ? 1.0 : easingRight

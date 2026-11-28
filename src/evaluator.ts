@@ -179,7 +179,7 @@ export class ColorEasedEvaluator extends EasedEvaluator<RGB> {
 /**
  * 数值向量缓动求值器
  *
- * 逐分量线性插值，用于Phira特效的vec2/vec4型uniform变量。
+ * 逐分量线性插值，用于Phira特效的vec2/vec3/vec4型uniform变量。
  *
  * @since 2.3.0
  */

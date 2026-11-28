@@ -67,6 +67,8 @@ export class ExtraJsonCompiler {
     constructor(public chart: Chart) {
     }
     compile(): PhiraExtraJson {
+        // 变量序列的长度跟随消费者，导出前先对齐
+        this.chart.refreshAnimVarEffectiveBeats();
         return {
             bpm: this.chart.timeCalculator.bpmSequence.dumpPhiraBPM(),
             effects: this.dumpEffects(),
@@ -83,7 +85,11 @@ export class ExtraJsonCompiler {
      * @since 2.3.0
      */
     dumpEffects(): PhiraEffect[] {
-        return this.chart.dumpPhiraEffects();
+        // 变量序列交给编译器导出：模板缓动会被展开，表达式/贝塞尔按步长插成折线
+        return this.chart.dumpPhiraEffects(
+            (seq, origin) => (this.rpeCompiler ??= new RPEChartCompiler(this.chart))
+                .dumpAnimVarSequence(seq, origin)
+        );
     }
     /**
      * 导出视频列表
@@ -105,12 +111,18 @@ export class ExtraJsonCompiler {
             }
             // 最后一个视频段一直持续到谱面结束
             const to = endBeats === Infinity ? chart.getEffectiveBeats() : endBeats;
+            // 变量序列是**段局部时间**，Phira要绝对时间 → 把段起点作为偏移
+            const length = Math.max(to - startBeats, 0);
             ret.push({
                 path: node.value,
                 time: node.time,
                 scale: toPhiraScale(node.scale),
-                alpha: this.dumpAnimVar(chart.video.alpha, startBeats, to),
-                dim: this.dumpAnimVar(chart.video.dim, startBeats, to)
+                alpha: node.alpha
+                    ? this.dumpAnimVar(node.alpha, 0, length, startBeats)
+                    : node.evalAlpha(startBeats),
+                dim: node.dim
+                    ? this.dumpAnimVar(node.dim, 0, length, startBeats)
+                    : node.evalDim(startBeats)
             });
         }
         return ret;
@@ -119,7 +131,13 @@ export class ExtraJsonCompiler {
      * 将数值序列的某个区间编译为Phira的动画变量
      * @see {@linkcode RPEChartCompiler.dumpAnimVar}
      */
-    dumpAnimVar(sequence: EventNodeSequence<number>, from: number, to: number): PhiraAnimVar<number> {
-        return (this.rpeCompiler ??= new RPEChartCompiler(this.chart)).dumpAnimVar(sequence, from, to);
+    dumpAnimVar(
+        sequence: EventNodeSequence<number>,
+        from: number,
+        to: number,
+        offsetBeats: number = 0
+    ): PhiraAnimVar<number> {
+        return (this.rpeCompiler ??= new RPEChartCompiler(this.chart))
+            .dumpAnimVar(sequence, from, to, offsetBeats);
     }
 }

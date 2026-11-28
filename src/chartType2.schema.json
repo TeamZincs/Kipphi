@@ -957,6 +957,10 @@
           "zOrder": {
             "type": "number",
             "description": "Z轴顺序，决定重叠顺序\n\nZ-axis order, determines overlap order"
+          },
+          "zIndex": {
+            "type": "number",
+            "description": "对象Z轴索引。设置后将覆盖zOrder\n\nZ-axis index for the object. Overrides zOrder if set"
           }
         },
         "required": [
@@ -1040,6 +1044,14 @@
                       2
                     ],
                     "description": "视频缩放模式(cropCenter, inside, fit)\n\nVideo scale mode (cropCenter, inside, fit)"
+                  },
+                  "alpha": {
+                    "type": "string",
+                    "description": "不透明度序列ID（序列本体在eventNodeSequences里，时间基准是本视频段局部时间）\n\nAlpha sequence id (the sequence lives in eventNodeSequences, its time base is local to this video segment)"
+                  },
+                  "dim": {
+                    "type": "string",
+                    "description": "变暗程度序列ID（时间基准同上）\n\nDim sequence id (same time base as above)"
                   }
                 },
                 "required": [
@@ -1056,17 +1068,15 @@
         },
         "alpha": {
           "type": "object",
-          "description": "视频不透明度序列，取值0~1，全谱拉通\n\nVideo alpha sequence, 0~1, spanning the whole chart"
+          "description": "@deprecated 视频的alpha已改为按视频段的相对序列（见name.events[].alpha）\n\nDeprecated: alpha is now a per-segment relative sequence (see name.events[].alpha)"
         },
         "dim": {
           "type": "object",
-          "description": "视频变暗程度序列，取值0~1，全谱拉通\n\nVideo dim sequence, 0~1, spanning the whole chart"
+          "description": "@deprecated 视频的dim已改为按视频段的相对序列（见name.events[].dim）\n\nDeprecated: dim is now a per-segment relative sequence (see name.events[].dim)"
         }
       },
       "required": [
-        "name",
-        "alpha",
-        "dim"
+        "name"
       ]
     },
     "judgeLineGroups": {

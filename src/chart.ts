@@ -33,14 +33,11 @@ import {
 } from "./effect";
 import type { EffectStartNode } from "./effect";
 
-import {
-    animVarToEventData,
-} from "./extra";
-
 import TC from "./time";
 
 import {
-    NodeType
+    NodeType,
+    beatsToTimeT
 } from "./util"
 
 import {
@@ -71,6 +68,7 @@ import {
     EventValueType,
     type EventValueTypeOfType,
     type EventValueESType,
+    type PhiraAnimVarESType,
     type ExpressionEvaluatorDataKPA2,
     type TextEasedEvaluatorKPA2,
     type EventNodeSequenceDataKPA2,
@@ -88,7 +86,7 @@ import {
 import { ColorEasedEvaluator, Evaluator, ExpressionEvaluator, NumericEasedEvaluator, TextEasedEvaluator, VectorEasedEvaluator, type EasedEvaluatorOfType } from "./evaluator";
 import { err, ERROR_IDS, KPAError }  from "./env";
 import { MacroLib, EventMacroTime, EventMacroValue, EventMacro, NoteMacro } from "./macro";
-import type { PhiraEffect, PhiraExtraJson } from "./extraTypes";
+import type { PhiraAnimVar, PhiraEffect, PhiraExtraJson, PhiraVideo } from "./extraTypes";
 
 /// #declaration:global
 
@@ -105,18 +103,15 @@ export type UIName = "combo"  | "combonumber" | "score" | "pause" | "bar" | "nam
 /**
  * 谱面级视频通道
  *
- * 三个序列彼此独立：`name`是阶梯型的视频切换序列，
- * `alpha`与`dim`则是全谱拉通的常规数值序列，取值均为0~1。
+ * 只有`name`是谱面级的阶梯序列；不透明度`alpha`与变暗程度`dim`
+ * **不是**全谱拉通的序列，而是挂在每个视频段上、以该段起点为0的
+ * 局部序列（见{@linkcode VideoEventStartNode.alpha}）。
  *
  * @since 2.2.0
  */
 export interface VideoChannel {
     /** 视频路径序列 */
     name: VideoEventNodeSequence;
-    /** 视频不透明度序列，取值0~1 */
-    alpha: EventNodeSequence<number>;
-    /** 视频变暗程度序列，取值0~1 */
-    dim: EventNodeSequence<number>;
 }
 
 /**
@@ -169,13 +164,12 @@ export class Chart {
     /**
      * 谱面级视频通道
      *
-     * 三条序列彼此独立，均不进入{@linkcode sequenceMap}。
+     * `name`不进入{@linkcode sequenceMap}；视频段上的`alpha`/`dim`变量序列
+     * 会以`#video.${下标}.alpha`之类的ID登记进去（与特效的变量序列同一套规则）。
      * @since 2.2.0
      */
     video: VideoChannel = {
-        name: VideoEventNodeSequence.newVideoSeq(0),
-        alpha: EventNodeSequence.newSeq(EventType.videoAlpha, 0),
-        dim: EventNodeSequence.newSeq(EventType.videoDim, 0)
+        name: VideoEventNodeSequence.newVideoSeq(0)
     };
 
     /**
@@ -224,8 +218,6 @@ export class Chart {
 
     constructor() {
         this.video.name.id = "@video.name";
-        this.video.alpha.id = "@video.alpha";
-        this.video.dim.id = "@video.dim";
     }
     
     /**
@@ -435,19 +427,50 @@ export class Chart {
      */
     initVideo(data: ChartDataKPA2, effectiveBeats: number) {
         const videoData = data.video;
-        const name = VideoEventNodeSequence.fromKPA2JSON(videoData?.name, effectiveBeats, "video.name");
-        const alpha = videoData?.alpha
-            ? EventNodeSequence.fromKPA2JSON<EventType.videoAlpha, number>(
-                EventType.videoAlpha, videoData.alpha.events, this, "video.alpha", videoData.alpha.final)
-            : EventNodeSequence.newSeq(EventType.videoAlpha, effectiveBeats);
-        const dim = videoData?.dim
-            ? EventNodeSequence.fromKPA2JSON<EventType.videoDim, number>(
-                EventType.videoDim, videoData.dim.events, this, "video.dim", videoData.dim.final)
-            : EventNodeSequence.newSeq(EventType.videoDim, effectiveBeats);
-        name.id  = videoData?.name?.id  ?? "@video.name";
-        alpha.id = videoData?.alpha?.id ?? "@video.alpha";
-        dim.id   = videoData?.dim?.id   ?? "@video.dim";
-        this.video = { name, alpha, dim };
+        const name = VideoEventNodeSequence.fromKPA2JSON(videoData?.name, effectiveBeats, "video.name", this);
+        name.id = videoData?.name?.id ?? "@video.name";
+        this.video = { name };
+        // 旧数据把alpha/dim存成全谱拉通的两条序列，这里切片成每段的局部序列
+        this.migrateLegacyVideoVars(videoData, effectiveBeats);
+        this.registerVideoVarSequences();
+        this.refreshAnimVarEffectiveBeats();
+    }
+
+    /**
+     * 把旧格式（全谱拉通的`video.alpha` / `video.dim`）切片成每段的局部序列
+     *
+     * @param videoData KPA2的视频数据
+     * @param effectiveBeats 谱面有效拍数
+     */
+    private migrateLegacyVideoVars(videoData: ChartDataKPA2["video"], effectiveBeats: number) {
+        const alphaAnim = videoData?.alpha ? PhiraEffectParser.varSeqToPhiraAnimVar(videoData.alpha) : undefined;
+        const dimAnim = videoData?.dim ? PhiraEffectParser.varSeqToPhiraAnimVar(videoData.dim) : undefined;
+        if (!alphaAnim && !dimAnim) {
+            return;
+        }
+        for (const { node, startBeats, endBeats } of this.video.name.segments()) {
+            const to = beatsToTimeT(endBeats === Infinity ? effectiveBeats : endBeats);
+            if (alphaAnim) {
+                node.alpha = PhiraEffectParser.animVarToSequence(alphaAnim, node.time, to, `video[${startBeats}].alpha`);
+            }
+            if (dimAnim) {
+                node.dim = PhiraEffectParser.animVarToSequence(dimAnim, node.time, to, `video[${startBeats}].dim`);
+            }
+        }
+    }
+
+    /** 把视频段上的变量序列登记进`sequenceMap`（ID形如`#video.0.alpha`） */
+    private registerVideoVarSequences() {
+        let index = 0;
+        for (const { node } of this.video.name.segments()) {
+            if (node.alpha) {
+                this.registerAnimVarSequence(node.alpha, `#video.${index}.alpha`);
+            }
+            if (node.dim) {
+                this.registerAnimVarSequence(node.dim, `#video.${index}.dim`);
+            }
+            index++;
+        }
     }
 
     /**
@@ -463,30 +486,26 @@ export class Chart {
     initVideoFromExtraJson(extraJson: PhiraExtraJson, effectiveBeats: number) {
         const videos = (extraJson.videos ?? []).slice();
         videos.sort((a, b) => TC.cmp(a.time, b.time));
-        const alphaEvents: EventDataRPELike<number>[] = [];
-        const dimEvents: EventDataRPELike<number>[] = [];
-        const length = videos.length;
-        for (let i = 0; i < length; i++) {
-            const video = videos[i]!;
-            const next = videos[i + 1];
+        const indexOf = new Map<PhiraVideo, number>();
+        videos.forEach((video, index) => indexOf.set(video, index));
+        const name = VideoEventNodeSequence.fromPhiraVideos(videos, effectiveBeats, "video.name", video => {
+            const index = indexOf.get(video) ?? 0;
+            const next = videos[index + 1];
             // 最后一个视频一直持续到谱面结束。这里给常量型动画变量一个占位区间即可，
             // 因为序列末尾节点的值会无限延伸
             const to = next ? next.time : TC.vadd(video.time, [1, 0, 1]);
             // extra.json里这两个字段可能整个缺失，回落到各自的默认值
-            alphaEvents.push(...animVarToEventData(video.alpha ?? 1, video.time, to));
-            dimEvents.push(...animVarToEventData(video.dim ?? 0, video.time, to));
-        }
-        const name = VideoEventNodeSequence.fromPhiraVideos(videos, effectiveBeats);
-        const alpha = alphaEvents.length
-            ? EventNodeSequence.fromRPEJSON(EventType.videoAlpha, alphaEvents, this, "video.alpha")
-            : EventNodeSequence.newSeq(EventType.videoAlpha, effectiveBeats);
-        const dim = dimEvents.length
-            ? EventNodeSequence.fromRPEJSON(EventType.videoDim, dimEvents, this, "video.dim")
-            : EventNodeSequence.newSeq(EventType.videoDim, effectiveBeats);
-        name.id  = "@video.name";
-        alpha.id = "@video.alpha";
-        dim.id   = "@video.dim";
-        this.video = { name, alpha, dim };
+            return {
+                alpha: PhiraEffectParser.animVarToSequence(
+                    video.alpha ?? 1, video.time, to, `videos[${index}].alpha`),
+                dim: PhiraEffectParser.animVarToSequence(
+                    video.dim ?? 0, video.time, to, `videos[${index}].dim`)
+            };
+        });
+        name.id = "@video.name";
+        this.video = { name };
+        this.registerVideoVarSequences();
+        this.refreshAnimVarEffectiveBeats();
     }
     
     /**
@@ -502,6 +521,11 @@ export class Chart {
     initEffectsFromExtraJson(extraJson: PhiraExtraJson) {
         const effects = PhiraEffectParser.parse(extraJson.effects, "effects");
         this.effects = EffectNodeSequence.fromPhiraEffects(effects, this.getEffectiveBeats());
+        for (const seq of this.effects) {
+            seq.chart = this;
+            seq.registerVarSequences(this);
+        }
+        this.refreshAnimVarEffectiveBeats();
         this.checkShaderConflicts();
     }
 
@@ -516,11 +540,108 @@ export class Chart {
      */
     initEffects(data: ChartDataKPA2, effectiveBeats: number) {
         this.effects = (data.effects ?? []).map((seqData, line) => {
-            const seq = EffectNodeSequence.fromKPA2JSON(seqData, effectiveBeats, `effects[${line}]`);
+            const seq = EffectNodeSequence.fromKPA2JSON(seqData, effectiveBeats, `effects[${line}]`, this);
             seq.line = line;
             return seq;
         });
+        for (const seq of this.effects) {
+            seq.chart = this;
+            seq.registerVarSequences(this);
+        }
+        this.refreshAnimVarEffectiveBeats();
         this.checkShaderConflicts();
+    }
+
+    /**
+     * 把动画变量序列登记进{@linkcode sequenceMap}
+     *
+     * 序列ID优先沿用数据里已有的；没有或撞名时用`fallbackId`。
+     * 已经是同一个对象的引用直接跳过（共享是允许的）。
+     *
+     * @returns 最终使用的ID
+     */
+    registerAnimVarSequence(seq: EventNodeSequence<any>, preferredId: string): string {
+        // 从KPA文件读进来的序列已经按文件里的ID登记过了，原样保留
+        if (this.sequenceMap.get(seq.id) === seq) {
+            return seq.id;
+        }
+        let id = preferredId;
+        if (this.sequenceMap.has(id)) {
+            // 撞名（例如同一条线上多个同名变量）：追加序号兜底
+            let suffix = 2;
+            while (this.sequenceMap.has(`${preferredId}.${suffix}`)) {
+                suffix++;
+            }
+            id = `${preferredId}.${suffix}`;
+        }
+        seq.id = id;
+        this.sequenceMap.set(id, seq);
+        return id;
+    }
+
+    /**
+     * 重算动画变量序列的有效拍数
+     *
+     * 变量序列的时间基准是**消费者局部时间**，所以它的长度应当取"引用它的
+     * 那些段里最长的那个"。序列可以被多个特效/视频段引用，任何一段的时间
+     * 发生变化后都应当调用本方法。
+     */
+    refreshAnimVarEffectiveBeats() {
+        const lengths = new Map<EventNodeSequence<any>, number>();
+        const consider = (seq: EventNodeSequence<any>, startBeats: number, endBeats: number) => {
+            const length = endBeats - startBeats;
+            if (!(length > 0)) { return; }
+            const current = lengths.get(seq);
+            if (current === undefined || length > current) {
+                lengths.set(seq, length);
+            }
+        };
+        const chartEnd = this.getEffectiveBeats();
+        for (const effectSeq of this.effects) {
+            for (const effect of effectSeq.effects()) {
+                const end = effect.next;
+                const endBeats = end.type === NodeType.TAIL ? chartEnd : TC.toBeats(end.time);
+                for (const [, varSeq] of effect.vars) {
+                    consider(varSeq, effect.localBeats, endBeats);
+                }
+            }
+        }
+        for (const { node, startBeats, endBeats } of this.video.name.segments()) {
+            const to = endBeats === Infinity ? chartEnd : endBeats;
+            for (const varSeq of [node.alpha, node.dim]) {
+                if (varSeq) {
+                    consider(varSeq, startBeats, to);
+                }
+            }
+        }
+        for (const [seq, length] of lengths) {
+            if (seq.effectiveBeats !== length) {
+                seq.effectiveBeats = length;
+                seq.initJump();
+            }
+        }
+    }
+
+    /**
+     * 把所有动画变量序列（特效 + 视频）收进给定集合
+     *
+     * 导出KPA时它们要和别的事件序列一起写进`eventNodeSequences`；
+     * 顺便确保ID已经分配好。
+     */
+    collectAnimVarSequences(collector: Set<EventNodeSequence<any>>) {
+        for (const seq of this.effects) {
+            seq.registerVarSequences(this);
+            for (const effect of seq.effects()) {
+                for (const [, varSeq] of effect.vars) {
+                    collector.add(varSeq);
+                }
+            }
+        }
+        this.registerVideoVarSequences();
+        for (const { node } of this.video.name.segments()) {
+            if (node.alpha) { collector.add(node.alpha); }
+            if (node.dim) { collector.add(node.dim); }
+        }
     }
 
     /**
@@ -531,6 +652,8 @@ export class Chart {
     addEffectSequence(sequence: EffectNodeSequence): number {
         const line = this.effects.length;
         sequence.line = line;
+        sequence.chart = this;
+        sequence.registerVarSequences(this);
         this.effects.push(sequence);
         return line;
     }
@@ -579,9 +702,16 @@ export class Chart {
         return this.effects.map(seq => seq.dumpEffect());
     }
 
-    /** 导出特效为Phira的extra.json的`effects`数组 */
-    dumpPhiraEffects(): PhiraEffect[] {
-        return EffectNodeSequence.toPhiraEffects(this.effects);
+    /**
+     * 导出特效为Phira的extra.json的`effects`数组
+     *
+     * @param dumpVar 变量序列的导出器（默认不做线性化，见
+     * {@linkcode RPEChartCompiler.dumpAnimVarSequence}）
+     */
+    dumpPhiraEffects(
+        dumpVar?: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null
+    ): PhiraEffect[] {
+        return EffectNodeSequence.toPhiraEffects(this.effects, dumpVar);
     }
 
     /**
@@ -595,10 +725,10 @@ export class Chart {
             judgeLine.updateEffectiveBeats(EB);
         }
         // 视频序列不隶属于任何判定线，需要单独更新
-        for (const seq of [this.video.name, this.video.alpha, this.video.dim]) {
-            seq.effectiveBeats = EB;
-            seq.initJump();
-        }
+        this.video.name.effectiveBeats = EB;
+        this.video.name.initJump();
+        // 动画变量序列的长度跟随引用它们的段
+        this.refreshAnimVarEffectiveBeats();
     }
     
     /**
@@ -612,6 +742,9 @@ export class Chart {
             orphanLines.push(line.dumpKPA(eventNodeSequenceCollector, this.judgeLineGroups));
         }
         const envEasings = this.templateEasingLib.dump(eventNodeSequenceCollector);
+        // 动画变量序列（特效/视频）也住在 eventNodeSequences 里
+        this.refreshAnimVarEffectiveBeats();
+        this.collectAnimVarSequences(eventNodeSequenceCollector);
         const eventNodeSequenceData: EventNodeSequenceDataKPA2<EventValueESType>[] = [];
         for (const sequence of eventNodeSequenceCollector) {
             eventNodeSequenceData.push(sequence.dump());
@@ -646,9 +779,8 @@ export class Chart {
             },
             offset: this.offset,
             video: {
-                name: this.video.name.dumpVideo(),
-                alpha: this.video.alpha.dump(),
-                dim: this.video.dim.dump()
+                // alpha/dim 按视频段存在 name.events[].alpha/dim 里
+                name: this.video.name.dumpVideo()
             },
             effects: this.dumpEffects(),
             orphanLines: orphanLines,
@@ -1233,9 +1365,8 @@ export class Chart {
         for (const [_, seq] of this.sequenceMap) {
             seq.checkErrors();
         }
-        // 视频的三条序列不在sequenceMap中，单独检查
-        this.video.alpha.checkErrors();
-        this.video.dim.checkErrors();
+        // 视频路径序列不在sequenceMap中，单独检查（alpha/dim已作为变量序列进了map）
+        this.video.name.checkErrors();
         this.checkShaderConflicts();
     }
     updateAllFloorPositions() {

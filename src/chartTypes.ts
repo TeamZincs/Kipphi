@@ -341,6 +341,18 @@ export interface VideoEventNodeDataKPA2 {
     value: string;
     /** 缩放模式，缺省为{@linkcode VideoScale.cropCenter} */
     scale?: VideoScale;
+    /**
+     * 不透明度序列ID，可缺省（缺省即常量1）
+     *
+     * 时间基准是**视频段局部时间**：0对应该视频的`time`。
+     */
+    alpha?: string;
+    /**
+     * 变暗程度序列ID，可缺省（缺省即常量0）
+     *
+     * 时间基准同上。
+     */
+    dim?: string;
 }
 
 /**
@@ -359,7 +371,7 @@ export enum EventValueType {
     numeric,
     color,
     text,
-    /** 数值向量（vec2 / vec4），用于Phira特效的uniform变量 @since 2.3.0 */
+    /** 数值向量（vec2 / vec3 / vec4），用于Phira特效的uniform变量 @since 2.3.0 */
     vector,
 }
 
@@ -369,13 +381,20 @@ export type EventValueTypeOfType<T extends EventValueESType> =
     : T extends string ? EventValueType.text
     : EventValueType.vector;
 /**
- * 二元/四元数值向量
+ * 二/三/四元数值向量
  *
- * Phira特效的uniform变量可以是vec2或vec4，与RGB（三元组）区分开。
+ * Phira特效的uniform变量可以是vec2、vec3或vec4。
+ *
+ * 三元组和RGB在数据上无法区分，只能靠上下文判断：事件序列的数值类型
+ * （{@linkcode EventValueType.vector}）说了算——特效变量一律按向量处理，
+ * 走{@linkcode VectorEasedEvaluator}逐分量插值，而不是当颜色用。
  *
  * @since 2.3.0
  */
-export type PhiraAnimVarTuple = [number, number] | [number, number, number, number];
+export type PhiraAnimVarTuple =
+    | [number, number]
+    | [number, number, number]
+    | [number, number, number, number];
 /**
  * Phira动画变量的取值形态：标量或数值向量
  *
@@ -425,8 +444,17 @@ export interface EffectEventDataKPA2 {
     shader: string;
     /** 是否影响UI元素（连击、暂停按钮等） */
     global: boolean;
-    /** uniform变量表：变量名 -> 事件序列，可缺省 */
-    vars?: { [name: string]: EventNodeSequenceDataKPA2<PhiraAnimVarESType> };
+    /**
+     * uniform变量表：变量名 -> 变量序列ID，可缺省
+     *
+     * 变量序列本身位于根部的`eventNodeSequences`，这里只存ID —— 多个特效
+     * 引用同一个ID即共享同一份动画（改一个全改）。
+     *
+     * 时间基准是**特效局部时间**：0对应该特效的`startTime`。
+     *
+     * 兼容：旧数据直接把`EventNodeSequenceDataKPA2`内联在这里，读取时仍然接受。
+     */
+    vars?: { [name: string]: string | EventNodeSequenceDataKPA2<PhiraAnimVarESType> };
     /** 作用范围（PhiZone Player 的扩展），可缺省；`global` 为 `true` 时无效 */
     targetRange?: PhiraTargetRange;
 }
@@ -740,10 +768,16 @@ export interface ChartDataKPA2 {
     video: {
         /** 视频路径序列 */
         name: VideoEventNodeSequenceDataKPA2;
-        /** 视频变暗序列，取值0~1，全谱拉通 */
-        dim: EventNodeSequenceDataKPA2<number>;
-        /** 视频不透明度序列，取值0~1，全谱拉通 */
-        alpha: EventNodeSequenceDataKPA2<number>;
+        /**
+         * @deprecated 视频的变暗序列已改为**按视频段**的相对序列，
+         * 由`name.events[].dim`引用。这里只是为了读旧数据而保留。
+         */
+        dim?: EventNodeSequenceDataKPA2<number>;
+        /**
+         * @deprecated 视频的不透明度序列已改为**按视频段**的相对序列，
+         * 由`name.events[].alpha`引用。这里只是为了读旧数据而保留。
+         */
+        alpha?: EventNodeSequenceDataKPA2<number>;
     }
     /**
      * 谱面级特效序列
@@ -787,7 +821,20 @@ export enum EventType {
     /** 视频变暗程度序列，取值0~1 @since 2.2.0 */
     videoDim,
     /** 谱面级特效序列，值为着色器名 @since 2.3.0 */
-    effect
+    effect,
+    /**
+     * 特效/视频的数值型动画变量序列（标量） @since 3.0.0
+     *
+     * 时间基准是**消费者局部时间**，`effectiveBeats`跟随引用它的段的最大长度。
+     */
+    effectVarNumber,
+    /**
+     * 特效的数值型动画变量序列（vec2/vec3/vec4） @since 3.0.0
+     *
+     * 与{@linkcode eventVarNumber}相同，但值一律按向量逐分量插值
+     * （长度3的数组默认会被当成颜色）。
+     */
+    effectVarVector
 }
 export enum NoteType {
     tap=1,
@@ -797,7 +844,7 @@ export enum NoteType {
 }
 
 
-export type ValueTypeOfEventType<T extends EventType> = [number, number, number, number, number, number, number, number, number, string, RGB, string, number, number, string][T]
+export type ValueTypeOfEventType<T extends EventType> = [number, number, number, number, number, number, number, number, number, string, RGB, string, number, number, string, number, PhiraAnimVarTuple][T]
 
 export type ExtendedEventTypeName = "scaleX" | "scaleY" | "text" | "color"
 /// #enddeclaration

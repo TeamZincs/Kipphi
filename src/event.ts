@@ -545,6 +545,8 @@ export class EventNodeSequence<VT extends EventValueESType = number> { // 泛型
                type === EventType.video                               ? ""  :
                type === EventType.videoAlpha                          ? 1   :
                type === EventType.effect                              ? ""  :
+               // vec的长度由数据决定，这里只能给个最小长度；空序列不会真的被求值
+               type === EventType.effectVarVector                     ? [0, 0] :
                0
     }
     /**
@@ -675,6 +677,8 @@ export class EventNodeSequence<VT extends EventValueESType = number> { // 泛型
 
         const valueType = (type === EventType.color ? EventValueType.color
                         : type === EventType.text  ? EventValueType.text
+                        // 长度3的数组默认会被当成颜色，特效变量必须强制按向量处理
+                        : type === EventType.effectVarVector ? EventValueType.vector
                         : EventValueType.numeric) as EventValueTypeOfType<VT>;
 
 

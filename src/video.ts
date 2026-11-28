@@ -6,6 +6,7 @@ import { fixedEasing } from "./easing";
 import { NodeType } from "./util";
 import TC from "./time";
 import { err } from "./env";
+import type { Chart } from "./chart";
 
 /// #declaration:global
 
@@ -39,6 +40,14 @@ export const fromPhiraScale = (scale: string): VideoScale => {
 export class VideoEventStartNode extends EventStartNode<string> {
     /** 视频缩放模式 */
     scale: VideoScale = VideoScale.cropCenter;
+    /**
+     * 不透明度序列（**视频段局部时间**，0对应该视频的`time`）
+     *
+     * `null`表示整段恒为1。序列是谱面级共享的，登记在`chart.sequenceMap`里。
+     */
+    alpha: EventNodeSequence<number> | null = null;
+    /** 变暗程度序列（局部时间），`null`表示整段恒为0 */
+    dim: EventNodeSequence<number> | null = null;
     override next!: VideoEventEndNode | EventNodeLike<NodeType.TAIL, string>;
     override previous!: VideoEventEndNode | EventNodeLike<NodeType.HEAD, string>;
     /**
@@ -53,9 +62,24 @@ export class VideoEventStartNode extends EventStartNode<string> {
         // @ts-expect-error 去哪那么多规矩啊
         this.evaluator = CONST_EVALUATOR;
     }
+    /** 视频段局部拍数：变量序列的时间基准是视频起点 */
+    get localBeats(): number {
+        return TC.toBeats(this.time);
+    }
+    /** 求指定（谱面）拍数处的不透明度 */
+    evalAlpha(beats: number): number {
+        return this.alpha ? this.alpha.getValueAt(beats - this.localBeats) : 1;
+    }
+    /** 求指定（谱面）拍数处的变暗程度 */
+    evalDim(beats: number): number {
+        return this.dim ? this.dim.getValueAt(beats - this.localBeats) : 0;
+    }
     override clone(offset?: TimeT): VideoEventStartNode {
         const ret = super.clone(offset) as VideoEventStartNode;
         ret.scale = this.scale;
+        // 变量序列共享，不复制
+        ret.alpha = this.alpha;
+        ret.dim = this.dim;
         return ret;
     }
 }
@@ -87,6 +111,21 @@ export class VideoEventEndNode extends EventEndNode<string> {
     set scale(scale: VideoScale) {
         if (!this.previous) { return; }
         this.previous.scale = scale;
+    }
+    /** 变量序列同样代理到前一个起始节点 */
+    get alpha(): EventNodeSequence<number> | null {
+        return this.previous.alpha;
+    }
+    set alpha(alpha: EventNodeSequence<number> | null) {
+        if (!this.previous) { return; }
+        this.previous.alpha = alpha;
+    }
+    get dim(): EventNodeSequence<number> | null {
+        return this.previous.dim;
+    }
+    set dim(dim: EventNodeSequence<number> | null) {
+        if (!this.previous) { return; }
+        this.previous.dim = dim;
     }
     constructor(time: TimeT) {
         super(time, "");
@@ -155,7 +194,8 @@ export class VideoEventNodeSequence extends EventNodeSequence<string> {
     static fromKPA2JSON(
         data: VideoEventNodeSequenceDataKPA2 | null | undefined,
         effectiveBeats: number,
-        pos: string = "video.name"
+        pos: string = "video.name",
+        chart?: Chart
     ): VideoEventNodeSequence {
         const sequence = new VideoEventNodeSequence(effectiveBeats);
         const raw = (data?.events ?? []).slice();
@@ -185,6 +225,8 @@ export class VideoEventNodeSequence extends EventNodeSequence<string> {
                 event.value ?? "",
                 event.scale ?? VideoScale.cropCenter
             );
+            start.alpha = VideoEventNodeSequence.resolveVarSeq(event.alpha, chart, `${pos}.events[${i}].alpha`);
+            start.dim = VideoEventNodeSequence.resolveVarSeq(event.dim, chart, `${pos}.events[${i}].dim`);
             if (previous) {
                 EventNode.connect(previous, start);
             } else {
@@ -215,9 +257,13 @@ export class VideoEventNodeSequence extends EventNodeSequence<string> {
     static fromPhiraVideos(
         videos: PhiraVideo[] | null | undefined,
         effectiveBeats: number,
-        pos: string = "video.name"
+        pos: string = "video.name",
+        buildVar?: (video: PhiraVideo) => {
+            alpha: EventNodeSequence<number> | null;
+            dim: EventNodeSequence<number> | null;
+        }
     ): VideoEventNodeSequence {
-        return VideoEventNodeSequence.fromKPA2JSON({
+        const seq = VideoEventNodeSequence.fromKPA2JSON({
             id: "@video.name",
             events: (videos ?? []).map(video => ({
                 time: video.time,
@@ -225,6 +271,38 @@ export class VideoEventNodeSequence extends EventNodeSequence<string> {
                 scale: fromPhiraScale(video.scale)
             }))
         }, effectiveBeats, pos);
+        if (buildVar) {
+            // 按时刻对应：补出来的空路径节点在`videos`里没有对应项
+            const byBeats = new Map<number, PhiraVideo>();
+            for (const video of videos ?? []) {
+                byBeats.set(TC.toBeats(video.time), video);
+            }
+            for (const { node } of seq.segments()) {
+                const video = byBeats.get(TC.toBeats(node.time));
+                if (!video) { continue; }
+                const vars = buildVar(video);
+                node.alpha = vars.alpha;
+                node.dim = vars.dim;
+            }
+        }
+        return seq;
+    }
+
+    /** 解析一个变量序列ID引用 */
+    private static resolveVarSeq(
+        id: string | undefined,
+        chart: Chart | undefined,
+        pos: string
+    ): EventNodeSequence<number> | null {
+        if (!id) {
+            return null;
+        }
+        const seq = chart?.sequenceMap.get(id) as EventNodeSequence<number> | undefined;
+        if (!seq) {
+            err.ANIM_VAR_SEQUENCE_NOT_FOUND(id, pos).warn();
+            return null;
+        }
+        return seq;
     }
     /**
      * 导出为KPA2数据
@@ -236,7 +314,10 @@ export class VideoEventNodeSequence extends EventNodeSequence<string> {
             events.push({
                 time: [...node.time] as TimeT,
                 value: node.value,
-                scale: node.scale
+                scale: node.scale,
+                // 变量序列本体在根部`eventNodeSequences`，这里只存ID
+                ...(node.alpha ? { alpha: node.alpha.id } : {}),
+                ...(node.dim ? { dim: node.dim.id } : {})
             });
             const end = node.next;
             if (end.type === NodeType.TAIL) {

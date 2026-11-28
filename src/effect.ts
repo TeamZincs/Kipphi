@@ -26,6 +26,7 @@ import {
     type EventNodeSequenceDataKPA2,
     type EvaluatorDataKPA2,
     type PhiraAnimVarESType,
+    type PhiraAnimVarTuple,
     type TimeT,
 } from "./chartTypes";
 
@@ -41,7 +42,7 @@ import { CONST_EVALUATOR } from "./evaluator";
 import { Easing, linearEasing, rpeEasingArray, SegmentedEasing } from "./easing";
 import { err } from "./env";
 import TC from "./time";
-import { NodeType } from "./util";
+import { NodeType, beatsToTimeT } from "./util";
 import type { Chart } from "./chart";
 
 /// #declaration:global
@@ -73,13 +74,13 @@ export const EMPTY_EFFECT_SHADER = "";
  */
 const DEFAULT_EASING_TYPE = 1;
 
-/** 常量型动画变量：数值或长度2/4的数值元组 */
+/** 常量型动画变量：数值或长度2/3/4的数值元组（vec2 / vec3 / vec4） */
 const isAnimVarConstant = (value: unknown): value is PhiraAnimVarESType => {
     if (typeof value === "number") {
         return Number.isFinite(value);
     }
     return Array.isArray(value)
-        && (value.length === 2 || value.length === 4)
+        && (value.length === 2 || value.length === 3 || value.length === 4)
         && value.every(item => typeof item === "number" && Number.isFinite(item));
 };
 
@@ -97,6 +98,66 @@ const isAnimVarEvents = (
 /** 深拷贝一个动画变量的值（元组要拷贝，标量原样返回） */
 const cloneAnimVarValue = (value: PhiraAnimVarESType): PhiraAnimVarESType =>
     Array.isArray(value) ? [...value] as PhiraAnimVarESType : value;
+
+/** 已换算成**局部拍数**的变量关键帧，是`appendVarEvents`的输入 */
+interface LocalVarEvent {
+    startTime: number;
+    endTime: number;
+    start: PhiraAnimVarESType;
+    end: PhiraAnimVarESType;
+    easingType: number;
+    easingLeft: number;
+    easingRight: number;
+}
+
+/** 动画变量值的线性插值（向量逐分量） */
+const lerpAnimVar = (
+    start: PhiraAnimVarESType,
+    end: PhiraAnimVarESType,
+    progress: number
+): PhiraAnimVarESType => {
+    if (Array.isArray(start)) {
+        return start.map((value, index) =>
+            value + ((end as PhiraAnimVarTuple)[index]! - value) * progress
+        ) as PhiraAnimVarTuple;
+    }
+    return start + ((end as number) - start) * progress;
+};
+
+/**
+ * 求关键帧在给定进度处的值
+ *
+ * `progress`是0~1的原始进度，缓动与窗口（easingLeft/easingRight）都要算进去；
+ * 窗口内变化量为0时返回起始值（否则会除零）。
+ */
+const evalAnimVarAt = (
+    event: PhiraAnimVarEvent<PhiraAnimVarESType>,
+    progress: number
+): PhiraAnimVarESType => {
+    const easing = rpeEasingArray[event.easingType] ?? linearEasing;
+    const windowLeft = event.easingLeft ?? 0;
+    const windowRight = event.easingRight ?? 1;
+    const at = (x: number) => easing.getValue(windowLeft + x * (windowRight - windowLeft));
+    const leftValue = at(0);
+    const rightValue = at(1);
+    const normalized = rightValue === leftValue
+        ? 0
+        : (at(progress) - leftValue) / (rightValue - leftValue);
+    return lerpAnimVar(event.start, event.end, normalized);
+};
+
+/**
+ * 数组取值的节点一律用**向量求值器**。
+ *
+ * `EventNode` 的构造器只看值的长相，长度 3 的数组会被当成 RGB（颜色求值器）；
+ * 但特效变量里的三元组是 vec3，必须逐分量插值。
+ */
+const useVectorEvaluator = <T extends PhiraAnimVarESType>(node: EventStartNode<T>): EventStartNode<T> => {
+    if (Array.isArray(node.value)) {
+        node.evaluator = VectorEasedEvaluator.default as unknown as Evaluator<T>;
+    }
+    return node;
+};
 
 /**
  * 特效事件起始节点
@@ -171,17 +232,27 @@ export class EffectStartNode extends EventStartNode<string> {
         return this.next.type === NodeType.TAIL || beats < TC.toBeats(this.next.time);
     }
     /**
-     * 求指定uniform在指定拍数处的值
+     * 特效局部拍数：变量序列的时间基准是特效起点
+     *
+     * 变量序列是谱面级共享的，时间从0开始增长；同一个序列被多个特效引用时，
+     * 各自的"0"落在各自的起点上，所以求值前必须减去本特效的起点。
+     */
+    get localBeats(): number {
+        return TC.toBeats(this.time);
+    }
+    /**
+     * 求指定uniform在指定（谱面）拍数处的值
      * @returns 变量不存在时返回`undefined`
      */
     evalVar(name: string, beats: number): PhiraAnimVarESType | undefined {
-        return this.vars.get(name)?.getValueAt(beats);
+        return this.vars.get(name)?.getValueAt(beats - this.localBeats);
     }
-    /** 求所有uniform在指定拍数处的值 */
+    /** 求所有uniform在指定（谱面）拍数处的值 */
     evalVars(beats: number): Record<string, PhiraAnimVarESType> {
         const ret: Record<string, PhiraAnimVarESType> = {};
+        const local = beats - this.localBeats;
         for (const [name, seq] of this.vars) {
-            ret[name] = seq.getValueAt(beats);
+            ret[name] = seq.getValueAt(local);
         }
         return ret;
     }
@@ -227,12 +298,23 @@ export class EffectStartNode extends EventStartNode<string> {
         return node;
     }
 
-    /** 导出为Phira特效数据 */
-    toPhiraEffect(): PhiraEffect {
+    /**
+     * 导出为Phira特效数据
+     *
+     * Phira的关键帧用的是**谱面绝对时间**，所以这里要把变量序列的局部时间
+     * 整体平移 `+localBeats`。
+     */
+    toPhiraEffect(
+        dumpVar: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null
+            = (seq, origin) => PhiraEffectParser.sequenceToAnimVar(seq, origin)
+    ): PhiraEffect {
         const end = this.next as EffectEndNode;
         const vars: PhiraEffectVars = {};
         for (const [name, seq] of this.vars) {
-            vars[name] = PhiraEffectParser.sequenceToAnimVar(seq);
+            const animVar = dumpVar(seq, this.localBeats);
+            if (animVar !== null) {
+                vars[name] = animVar;
+            }
         }
         return {
             start: [...this.time] as TimeT,
@@ -248,49 +330,14 @@ export class EffectStartNode extends EventStartNode<string> {
         const ret = super.clone(offset) as EffectStartNode;
         ret.global = this.global;
         ret.targetRange = this.targetRange ? { ...this.targetRange } : null;
-        ret.vars = new Map();
-        for (const [name, seq] of this.vars) {
-            ret.vars.set(name, EffectStartNode.cloneVarSequence(seq, offset));
-        }
-        return ret;
-    }
-
-    /** 深拷贝一个uniform变量序列，offset为整体时间偏移 */
-    private static cloneVarSequence(
-        seq: EventNodeSequence<PhiraAnimVarESType>,
-        offset?: TimeT
-    ): EventNodeSequence<PhiraAnimVarESType> {
-        const ret = new EventNodeSequence<PhiraAnimVarESType>(EventType.effect, seq.effectiveBeats);
-        ret.id = seq.id;
-        // 链表游标：head -> (Start -> End)* -> tail
-        let last: any = ret.head;
-        let listLength = 0;
-        let node = seq.head.next as EventStartNode<PhiraAnimVarESType> | null;
-        while (node) {
-            const start = new EventStartNode<PhiraAnimVarESType>(
-                offset ? TC.add(node.time, offset) : node.time,
-                cloneAnimVarValue(node.value)
-            );
-            start.evaluator = node.evaluator;
-            EventNode.connect(last, start);
-            last = start;
-            listLength++;
-            const end = node.next;
-            if (end.type === NodeType.TAIL) {
-                break;
-            }
-            const endNode = new EventEndNode<PhiraAnimVarESType>(
-                offset ? TC.add(end.time, offset) : end.time,
-                cloneAnimVarValue(end.value)
-            );
-            EventNode.connect(start, endNode);
-            last = endNode;
-            listLength++;
-            node = end.next as EventStartNode<PhiraAnimVarESType>;
-        }
-        EventNode.connect(last, ret.tail);
-        ret.listLength = listLength;
-        ret.initJump();
+        /*
+         * 变量序列是**共享**的，克隆只换引用、绝不复制。
+         *
+         * 序列的时间基准是特效局部时间，"把特效往后挪"只改节点自己的`time`，
+         * 关键帧一个都不用动；两个特效引用同一个序列时改一个就是改全部，
+         * 这也是"想复用就复制一份新的"这条使用约定的前提。
+         */
+        ret.vars = new Map(this.vars);
         return ret;
     }
 }
@@ -438,6 +485,17 @@ export class EffectNodeSequence extends EventNodeSequence<string> {
             }
         }
         this.initJump();
+        this.refreshVarEffectiveBeats();
+    }
+
+    /**
+     * 段的时间变了之后，让引用到的变量序列重新按最长消费者算长度
+     *
+     * 序列是共享的、局部时间的，所以只要段长变了就得重算；
+     * 没有绑定谱面（例如脱离谱面的单元测试）时什么也不做。
+     */
+    private refreshVarEffectiveBeats() {
+        (this.chart as Chart | undefined)?.refreshAnimVarEffectiveBeats();
     }
     /**
      * 原地修改一个特效段的起止时刻
@@ -538,6 +596,7 @@ export class EffectNodeSequence extends EventNodeSequence<string> {
         }
 
         this.initJump();
+        this.refreshVarEffectiveBeats();
     }
 
     /**
@@ -561,6 +620,7 @@ export class EffectNodeSequence extends EventNodeSequence<string> {
         if (node.next.type !== NodeType.TAIL) {
             (node.next as EffectEndNode).value = EMPTY_EFFECT_SHADER;
         }
+        this.refreshVarEffectiveBeats();
     }
     /**
      * 从KPA2数据创建特效序列
@@ -571,7 +631,8 @@ export class EffectNodeSequence extends EventNodeSequence<string> {
     static fromKPA2JSON(
         data: EffectNodeSequenceDataKPA2 | null | undefined,
         effectiveBeats: number,
-        pos: string = "effects"
+        pos: string = "effects",
+        chart?: Chart
     ): EffectNodeSequence {
         const sequence = new EffectNodeSequence(effectiveBeats, data?.line ?? 0);
         sequence.id = data?.id ?? `${EFFECT_SEQUENCE_ID_PREFIX}${sequence.line}.fx`;
@@ -583,12 +644,62 @@ export class EffectNodeSequence extends EventNodeSequence<string> {
         const events = (data?.events ?? []).slice().sort((a, b) => TC.cmp(a.startTime, b.startTime));
         for (let i = 0; i < events.length; i++) {
             const event = events[i]!;
-            const effect = EffectStartNode.fromPhiraEffect(
-                PhiraEffectParser.effectFromKPA2(event, `${pos}[${i}]`)
+            const effect = new EffectStartNode(
+                event.startTime,
+                event.shader,
+                event.global ?? PHIRA_EFFECT_DEFAULT_GLOBAL,
+                event.targetRange ? { ...event.targetRange } : null
             );
+            sequence.resolveVars(effect, event, `${pos}[${i}]`, chart);
             sequence.insertEffect(effect, event.endTime);
         }
         return sequence;
+    }
+
+    /**
+     * 解析一个特效段上的`vars`引用
+     *
+     * 引用形式是序列ID（序列本体在根部`eventNodeSequences`里）；旧数据把
+     * `EventNodeSequenceDataKPA2`内联在这里，也一并接受，按局部时间重新编码。
+     */
+    private resolveVars(effect: EffectStartNode, event: EffectEventDataKPA2, pos: string, chart?: Chart) {
+        const vars = event.vars;
+        if (!vars) {
+            return;
+        }
+        for (const name of Object.keys(vars)) {
+            const ref = vars[name]!;
+            const varPos = `${pos}.vars.${name}`;
+            if (typeof ref === "string") {
+                const seq = chart?.sequenceMap.get(ref) as EventNodeSequence<PhiraAnimVarESType> | undefined;
+                if (!seq) {
+                    err.EFFECT_VAR_NOT_FOUND(name, varPos).warn();
+                    continue;
+                }
+                effect.vars.set(name, seq);
+                continue;
+            }
+            // 旧格式：内联的绝对时间序列
+            const animVar = PhiraEffectParser.varSeqToPhiraAnimVar(ref);
+            const seq = PhiraEffectParser.animVarToSequence(animVar, event.startTime, event.endTime, varPos);
+            if (seq) {
+                effect.vars.set(name, seq);
+            }
+        }
+    }
+
+    /**
+     * 把本序列中所有变量序列分配到ID并登记进`chart.sequenceMap`
+     *
+     * ID形如`#0.fx.alpha`（`#${line}.fx.${变量名}`）。已经是同一个对象的
+     * 引用直接跳过，因此共享是允许的。
+     */
+    registerVarSequences(chart: Chart) {
+        for (const effect of this.effects()) {
+            for (const [name, seq] of effect.vars) {
+                chart.registerAnimVarSequence(seq, `#${this.line}.fx.${name}`);
+            }
+        }
     }
     /**
      * 导出为KPA2数据
@@ -600,9 +711,10 @@ export class EffectNodeSequence extends EventNodeSequence<string> {
         const events: EffectEventDataKPA2[] = [];
         for (const node of this.effects()) {
             const end = node.next as EffectEndNode;
-            const vars: { [name: string]: EventNodeSequenceDataKPA2<PhiraAnimVarESType> } = {};
+            // 变量序列本体在根部`eventNodeSequences`，这里只存ID
+            const vars: { [name: string]: string } = {};
             for (const [name, seq] of node.vars) {
-                vars[name] = seq.dump();
+                vars[name] = seq.id;
             }
             events.push({
                 startTime: [...node.time] as TimeT,
@@ -658,11 +770,14 @@ export class EffectNodeSequence extends EventNodeSequence<string> {
      *
      * 结果按起始时间升序，与Phira的extra.json一致。
      */
-    static toPhiraEffects(sequences: EffectNodeSequence[]): PhiraEffect[] {
+    static toPhiraEffects(
+        sequences: EffectNodeSequence[],
+        dumpVar?: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null
+    ): PhiraEffect[] {
         const effects: PhiraEffect[] = [];
         for (const seq of sequences) {
             for (const node of seq.effects()) {
-                effects.push(node.toPhiraEffect());
+                effects.push(dumpVar ? node.toPhiraEffect(dumpVar) : node.toPhiraEffect());
             }
         }
         effects.sort((a, b) => TC.cmp(a.start, b.start));
@@ -921,7 +1036,7 @@ export class PhiraEffectParser {
     }
 
     /**
-     * 解析关键帧的起止值（数值或长度2/4的数值元组）
+     * 解析关键帧的起止值（数值或长度2/3/4的数值元组）
      * @returns 无效时返回`undefined`（已warn）
      */
     static parseAnimVarValue(raw: unknown, pos: string): PhiraAnimVarESType | undefined {
@@ -963,10 +1078,11 @@ export class PhiraEffectParser {
             global: data.global ?? PHIRA_EFFECT_DEFAULT_GLOBAL,
             vars: data.vars
                 ? Object.fromEntries(
-                    Object.entries(data.vars).map(([name, seqData]) => [
-                        name,
-                        this.varSeqToPhiraAnimVar(seqData)
-                    ])
+                    Object.entries(data.vars)
+                        // 以ID引用的变量序列这里解析不了，交给`EffectNodeSequence.fromKPA2JSON`
+                        .filter((entry): entry is [string, EventNodeSequenceDataKPA2<PhiraAnimVarESType>] =>
+                            typeof entry[1] !== "string")
+                        .map(([name, seqData]) => [name, this.varSeqToPhiraAnimVar(seqData)])
                 )
                 : {},
             ...(data.targetRange ? { targetRange: { ...data.targetRange } } : {})
@@ -991,63 +1107,138 @@ export class PhiraEffectParser {
     /**
      * 由Phira的动画变量创建一个uniform变量事件序列
      *
-     * 序列的**求值区间**是`[from, to]`（特效的起止）：首个关键帧之前补一个常量节点，
-     * 所以区间内始终有定义。但关键帧本身**不裁剪** —— 尾段可以拖到特效结束之后，
-     * 那是原数据，留着（编辑器要画、导出要还原）。
+     * 序列的时间基准是**特效局部时间**：0 对应`from`（特效起始时间），
+     * 序列本身是稠密的（处处有定义）、尾部无限延伸，`effectiveBeats`由
+     * {@linkcode Chart.refreshAnimVarEffectiveBeats} 跟着引用它的段重新计算。
+     *
+     * 起点之前的关键帧没法表示：跨过起点的那个关键帧会被截到 0 处
+     * （缓动窗口按比例重映射）并 warn，整段都在起点之前的只留下它的结束值。
+     * 尾段可以拖到特效结束之后，那是原数据，留着。
      *
      * @param animVar 常量或关键帧数组
-     * @param from 区间起点（特效起始时间）
-     * @param to 区间终点（特效结束时间）
+     * @param from 区间起点（特效起始时间，绝对时间）
+     * @param to 区间终点（特效结束时间，绝对时间）
      * @param pos 用于报错的位置标识
      * @returns 变量序列；`animVar`无效时返回`null`（已warn）
      */
-    static animVarToSequence(
-        animVar: PhiraAnimVar<PhiraAnimVarESType>,
+    static animVarToSequence<T extends PhiraAnimVarESType = PhiraAnimVarESType>(
+        animVar: PhiraAnimVar<T>,
         from: TimeT,
         to: TimeT,
         pos: string = "effect.vars"
-    ): EventNodeSequence<PhiraAnimVarESType> | null {
-        if (!isAnimVarEvents(animVar)) {
-            const seq = new EventNodeSequence<PhiraAnimVarESType>(EventType.effect, TC.toBeats(to));
+    ): EventNodeSequence<T> | null {
+        const origin = TC.toBeats(from);
+        const length = Math.max(TC.toBeats(to) - origin, 0);
+        /** 按值的形态选择序列类型：数组一律当向量（长度3的数组默认会被当成颜色） */
+        const newSeq = (value: PhiraAnimVarESType, effBeats: number) => {
+            const seq = new EventNodeSequence<PhiraAnimVarESType>(
+                Array.isArray(value) ? EventType.effectVarVector : EventType.effectVarNumber,
+                Math.max(effBeats, length)
+            );
             seq.id = pos;
+            return seq;
+        };
+        if (!isAnimVarEvents(animVar)) {
+            const seq = newSeq(animVar, length);
             // 常量：单个节点即可，值无限延伸
-            const node = new EventStartNode<PhiraAnimVarESType>(from, animVar);
+            const node = useVectorEvaluator(new EventStartNode<PhiraAnimVarESType>([0, 0, 1], animVar));
             EventNode.connect(seq.head, node);
             EventNode.connect(node, seq.tail);
             seq.listLength = 1;
             seq.initJump();
-            return seq;
+            return seq as unknown as EventNodeSequence<T>;
         }
-        const events = animVar;
+        const events = animVar as unknown as PhiraAnimVarEvent<PhiraAnimVarESType>[];
         if (!events.length) return null;
+
+        // 先换算成局部拍数，并裁掉起点之前的部分
+        const local: LocalVarEvent[] = [];
+        let valueAtOrigin: PhiraAnimVarESType | null = null;
+        let cropped = false;
+        for (const event of events) {
+            const startBeats = TC.toBeats(event.startTime);
+            const endBeats = TC.toBeats(event.endTime);
+            if (endBeats <= origin) {
+                // 整段都在起点之前：只保留"起点处的值"，这一段动画本身丢了
+                valueAtOrigin = cloneAnimVarValue(event.end);
+                cropped = true;
+                continue;
+            }
+            if (startBeats < origin) {
+                // 跨过起点：截到 0 处，缓动窗口按比例重映射
+                const progress = (origin - startBeats) / (endBeats - startBeats);
+                const windowLeft = event.easingLeft ?? 0;
+                const windowRight = event.easingRight ?? 1;
+                const value = evalAnimVarAt(event, progress);
+                local.push({
+                    startTime: 0,
+                    endTime: endBeats - origin,
+                    start: value,
+                    end: cloneAnimVarValue(event.end),
+                    easingType: event.easingType,
+                    easingLeft: windowLeft + progress * (windowRight - windowLeft),
+                    easingRight: windowRight
+                });
+                valueAtOrigin = value;
+                cropped = true;
+                continue;
+            }
+            local.push({
+                startTime: startBeats - origin,
+                endTime: endBeats - origin,
+                start: cloneAnimVarValue(event.start),
+                end: cloneAnimVarValue(event.end),
+                easingType: event.easingType,
+                easingLeft: event.easingLeft ?? 0,
+                easingRight: event.easingRight ?? 1
+            });
+        }
+        if (cropped) {
+            err.EFFECT_ANIM_VAR_OUT_OF_RANGE(pos).warn();
+        }
+        const headValue = valueAtOrigin ?? local[0]?.start;
+        if (headValue === undefined) {
+            return null;
+        }
         // 序列长度要盖住最后一个关键帧：变量的尾段可能超出特效结束时间
-        const lastEnd = TC.toBeats(events[events.length - 1].endTime);
-        const seq = new EventNodeSequence<PhiraAnimVarESType>(
-            EventType.effect,
-            Math.max(TC.toBeats(to), lastEnd)
-        );
-        seq.id = pos;
-        // 首个关键帧之前补一个常量节点，值取首个关键帧的起始值
-        if (TC.lt(from, events[0].startTime)) {
-            const head = new EventStartNode<PhiraAnimVarESType>(from, events[0].start);
-            const headEnd = new EventEndNode<PhiraAnimVarESType>(events[0].startTime, events[0].start);
+        const lastLocalEnd = local.length ? local[local.length - 1]!.endTime : 0;
+        const seq = newSeq(headValue, lastLocalEnd);
+        if (!local.length) {
+            // 整个变量就是"起点处的一个常量"
+            const node = useVectorEvaluator(new EventStartNode<PhiraAnimVarESType>([0, 0, 1], headValue));
+            EventNode.connect(seq.head, node);
+            EventNode.connect(node, seq.tail);
+            seq.listLength = 1;
+            seq.initJump();
+            return seq as unknown as EventNodeSequence<T>;
+        }
+        if (local[0]!.startTime > 0) {
+            // 起点到首个关键帧之间是常量
+            const head = useVectorEvaluator(new EventStartNode<PhiraAnimVarESType>([0, 0, 1], headValue));
+            const headEnd = new EventEndNode<PhiraAnimVarESType>(beatsToTimeT(local[0]!.startTime), headValue);
             EventNode.connect(seq.head, head);
             EventNode.connect(head, headEnd);
-            this.appendVarEvents(seq, events, headEnd);
+            this.appendVarEvents(seq, local, headEnd);
         } else {
-            this.appendVarEvents(seq, events, seq.head);
+            // 首个关键帧就从 0 开始，它的起始节点即首节点
+            this.appendVarEvents(seq, local, seq.head);
         }
         seq.initJump();
-        return seq;
+        return seq as unknown as EventNodeSequence<T>;
     }
 
     /**
      * 把uniform变量事件序列导出为Phira的动画变量
      *
+     * 序列是局部时间，Phira要绝对时间，所以整体平移`+originBeats`。
      * 只有单个节点（值无限延伸）时导出为常量，否则导出为关键帧数组。
+     *
+     * @param seq 变量序列（局部时间）
+     * @param originBeats 消费者（特效/视频段）的起始拍数
      */
     static sequenceToAnimVar(
-        seq: EventNodeSequence<PhiraAnimVarESType>
+        seq: EventNodeSequence<PhiraAnimVarESType>,
+        originBeats: number = 0
     ): PhiraAnimVar<PhiraAnimVarESType> {
         const first = seq.head.next as EventStartNode<PhiraAnimVarESType> | null;
         if (!first) {
@@ -1057,6 +1248,8 @@ export class PhiraEffectParser {
             // 单个节点即常量
             return cloneAnimVarValue(first.value);
         }
+        const shift = (time: TimeT): TimeT =>
+            originBeats === 0 ? [...time] as TimeT : beatsToTimeT(TC.toBeats(time) + originBeats);
         const events: PhiraAnimVarEvent<PhiraAnimVarESType>[] = [];
         let node: EventStartNode<PhiraAnimVarESType> = first;
         while (node.next.type !== NodeType.TAIL) {
@@ -1064,8 +1257,8 @@ export class PhiraEffectParser {
             events.push({
                 start: cloneAnimVarValue(node.value),
                 end: cloneAnimVarValue(end.value),
-                startTime: [...node.time] as TimeT,
-                endTime: [...end.time] as TimeT,
+                startTime: shift(node.time),
+                endTime: shift(end.time),
                 easingType: this.varEvaluatorEasingType(node),
                 easingLeft: this.varEvaluatorEasingLeft(node),
                 easingRight: this.varEvaluatorEasingRight(node)
@@ -1076,23 +1269,23 @@ export class PhiraEffectParser {
         return this.mergeVarEvents(events);
     }
 
-    /** 把关键帧数组按稠密链规则接到`last`之后 */
+    /** 把局部拍数的关键帧数组按稠密链规则接到`last`之后 */
     private static appendVarEvents(
         seq: EventNodeSequence<PhiraAnimVarESType>,
-        events: PhiraAnimVarEvent<PhiraAnimVarESType>[],
+        events: LocalVarEvent[],
         last: any
     ): void {
         let listLength = 0;
         for (let i = 0; i < events.length; i++) {
             const event = events[i]!;
-            const start = new EventStartNode<PhiraAnimVarESType>(event.startTime, event.start);
+            const start = new EventStartNode<PhiraAnimVarESType>(beatsToTimeT(event.startTime), event.start);
             start.evaluator = this.createVarEvaluator(
                 event.easingType,
-                event.easingLeft ?? 0,
-                event.easingRight ?? 1,
+                event.easingLeft,
+                event.easingRight,
                 event.start
             ) as unknown as Evaluator<PhiraAnimVarESType>;
-            const end = new EventEndNode<PhiraAnimVarESType>(event.endTime, event.end);
+            const end = new EventEndNode<PhiraAnimVarESType>(beatsToTimeT(event.endTime), event.end);
             EventNode.connect(last, start);
             EventNode.connect(start, end);
             last = end;
@@ -1100,10 +1293,10 @@ export class PhiraEffectParser {
 
             const next = events[i + 1];
             if (!next) { continue; }
-            if (TC.lt(event.endTime, next.startTime)) {
+            if (event.endTime < next.startTime) {
                 // 关键帧之间有空隙：补一个保持值的填充段
-                const fillerStart = new EventStartNode<PhiraAnimVarESType>(event.endTime, event.end);
-                const fillerEnd = new EventEndNode<PhiraAnimVarESType>(next.startTime, event.end);
+                const fillerStart = useVectorEvaluator(new EventStartNode<PhiraAnimVarESType>(beatsToTimeT(event.endTime), event.end));
+                const fillerEnd = new EventEndNode<PhiraAnimVarESType>(beatsToTimeT(next.startTime), event.end);
                 EventNode.connect(last, fillerStart);
                 EventNode.connect(fillerStart, fillerEnd);
                 last = fillerEnd;
@@ -1111,17 +1304,22 @@ export class PhiraEffectParser {
             }
         }
         // 收尾：最后一个起始节点的值无限延伸
-        const tail = new EventStartNode<PhiraAnimVarESType>(events[events.length - 1].endTime, events[events.length - 1].end);
+        const lastEvent = events[events.length - 1]!;
+        const tail = new EventStartNode<PhiraAnimVarESType>(beatsToTimeT(lastEvent.endTime), lastEvent.end);
         EventNode.connect(last, tail);
         EventNode.connect(tail, seq.tail);
         seq.listLength += listLength + 1;
     }
 
-    /** 把KPA2的变量序列数据转回Phira动画变量 */
-    private static varSeqToPhiraAnimVar(
-        data: EventNodeSequenceDataKPA2<PhiraAnimVarESType>
-    ): PhiraAnimVar<PhiraAnimVarESType> {
-        const events = (data.events ?? []).map(event => {
+    /**
+     * 把KPA2的变量序列数据转回Phira动画变量
+     *
+     * 只用于读取旧格式（变量序列内联在`effects[].vars`里）的数据。
+     */
+    static varSeqToPhiraAnimVar<T extends PhiraAnimVarESType = PhiraAnimVarESType>(
+        data: EventNodeSequenceDataKPA2<T>
+    ): PhiraAnimVar<T> {
+        const events: PhiraAnimVarEvent<T>[] = (data.events ?? []).map(event => {
             const { easingType, easingLeft, easingRight } = this.evaluatorDataEasing(event.evaluator);
             return {
                 start: event.start,
@@ -1135,7 +1333,7 @@ export class PhiraEffectParser {
         });
         if (!events.length) {
             // 没有事件段：整个序列是一个常量
-            return data.final?.start ?? 0;
+            return (data.final?.start ?? 0) as T;
         }
         return events;
     }

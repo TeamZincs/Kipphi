@@ -1,4 +1,5 @@
 import type { RGB, TimeT } from "./chartTypes";
+import TC from "./time";
 
 /// #declaration:global
 
@@ -90,6 +91,14 @@ const DENO = 324324000;
 export const numberToRatio = (num: number): [number, number] => {
     return [Math.round(num * DENO), DENO]
 }
+
+/**
+ * 将拍数转换为时间三元组
+ *
+ * 动画变量（`duration`之外的局部时间）常常需要现算一个`TimeT`，
+ * 这里统一走分母固定的有理数近似，避免浮点误差扩散。
+ */
+export const beatsToTimeT = (beats: number): TimeT => TC.validateIp([0, ...numberToRatio(beats)]);
 
 
 export const toTimeString = (beaT: TimeT): string =>
