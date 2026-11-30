@@ -640,7 +640,8 @@ for (const effect of active) {
   `0` 底图、`1` 背景视频、`[2, 3)` 判定线（没有 `zIndex` 的线按 `zOrder` 排序后等间距分槽）、
   `3`~`6` 音符层、`7` 打击特效、`8`~`15` 谱面 UI（沿用 PhiZone：8 暂停按钮 / 9 Combo 计数器 /
   10 Combo 下的文字 / 11 分数 / 13 进度条 / 14 曲目标题 / 15 等级与难度，12 是 PhiZone 的
-  Std/Acc，本项目没有）、`16` 只放帧率与时间的覆盖层、`17` 贴图边框与线号等调试信息
+  Std/Acc，本项目没有）、`16` 是 `global` 特效的范围上界、`17` 贴图边框与线号等调试信息；
+  帧率/时间那层 HUD 不占整数层，直接取 float32 上界，任何 `zIndex` 都盖不住它
 
 kipphi 只负责**解析并保存**：`EffectStartNode.targetRange` 是 `PhiraTargetRange | null`，怎么解释交给播放器（多个范围交叠时谁先谁后也由播放器决定）。
 
