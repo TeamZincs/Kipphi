@@ -1,4 +1,4 @@
-import { EventType, InterpreteAs, VideoScale, type TimeT, type VideoEventNodeDataKPA2, type VideoEventNodeSequenceDataKPA2 } from "./chartTypes";
+import { EventType, InterpreteAs, VideoScale, type TimeT, type VideoAttachData, type VideoEventNodeDataKPA2, type VideoEventNodeSequenceDataKPA2 } from "./chartTypes";
 import type { PhiraVideo } from "./extraTypes";
 import { EventEndNode, EventNode, EventNodeLike, EventNodeSequence, EventStartNode } from "./event";
 import { CONST_EVALUATOR } from "./evaluator";
@@ -48,6 +48,10 @@ export class VideoEventStartNode extends EventStartNode<string> {
     alpha: EventNodeSequence<number> | null = null;
     /** 变暗程度序列（局部时间），`null`表示整段恒为0 */
     dim: EventNodeSequence<number> | null = null;
+    /** Z 轴索引（PZP 扩展），`null`表示用默认的背景视频层 */
+    zIndex: number | null = null;
+    /** 附加到判定线上（PZP 扩展），`null`表示整屏铺 */
+    attach: VideoAttachData | null = null;
     override next!: VideoEventEndNode | EventNodeLike<NodeType.TAIL, string>;
     override previous!: VideoEventEndNode | EventNodeLike<NodeType.HEAD, string>;
     /**
@@ -80,6 +84,8 @@ export class VideoEventStartNode extends EventStartNode<string> {
         // 变量序列共享，不复制
         ret.alpha = this.alpha;
         ret.dim = this.dim;
+        ret.zIndex = this.zIndex;
+        ret.attach = this.attach ? { ...this.attach } : null;
         return ret;
     }
 }
@@ -126,6 +132,21 @@ export class VideoEventEndNode extends EventEndNode<string> {
     set dim(dim: EventNodeSequence<number> | null) {
         if (!this.previous) { return; }
         this.previous.dim = dim;
+    }
+    /** 附加参数同样代理到前一个起始节点 */
+    get zIndex(): number | null {
+        return this.previous.zIndex;
+    }
+    set zIndex(zIndex: number | null) {
+        if (!this.previous) { return; }
+        this.previous.zIndex = zIndex;
+    }
+    get attach(): VideoAttachData | null {
+        return this.previous.attach;
+    }
+    set attach(attach: VideoAttachData | null) {
+        if (!this.previous) { return; }
+        this.previous.attach = attach;
     }
     constructor(time: TimeT) {
         super(time, "");
@@ -227,6 +248,8 @@ export class VideoEventNodeSequence extends EventNodeSequence<string> {
             );
             start.alpha = VideoEventNodeSequence.resolveVarSeq(event.alpha, chart, `${pos}.events[${i}].alpha`);
             start.dim = VideoEventNodeSequence.resolveVarSeq(event.dim, chart, `${pos}.events[${i}].dim`);
+            start.zIndex = event.zIndex ?? null;
+            start.attach = event.attach ? { ...event.attach } : null;
             if (previous) {
                 EventNode.connect(previous, start);
             } else {
@@ -271,19 +294,21 @@ export class VideoEventNodeSequence extends EventNodeSequence<string> {
                 scale: fromPhiraScale(video.scale)
             }))
         }, effectiveBeats, pos);
-        if (buildVar) {
-            // 按时刻对应：补出来的空路径节点在`videos`里没有对应项
-            const byBeats = new Map<number, PhiraVideo>();
-            for (const video of videos ?? []) {
-                byBeats.set(TC.toBeats(video.time), video);
-            }
-            for (const { node } of seq.segments()) {
-                const video = byBeats.get(TC.toBeats(node.time));
-                if (!video) { continue; }
-                const vars = buildVar(video);
-                node.alpha = vars.alpha;
-                node.dim = vars.dim;
-            }
+        // 按时刻对应：补出来的空路径节点在`videos`里没有对应项
+        const byBeats = new Map<number, PhiraVideo>();
+        for (const video of videos ?? []) {
+            byBeats.set(TC.toBeats(video.time), video);
+        }
+        for (const { node } of seq.segments()) {
+            const video = byBeats.get(TC.toBeats(node.time));
+            if (!video) { continue; }
+            // PZP 扩展：zIndex 与 attach（与变量序列无关，总是要搬过来）
+            node.zIndex = video.zIndex ?? null;
+            node.attach = video.attach ? { ...video.attach } : null;
+            if (!buildVar) { continue; }
+            const vars = buildVar(video);
+            node.alpha = vars.alpha;
+            node.dim = vars.dim;
         }
         return seq;
     }
@@ -317,7 +342,9 @@ export class VideoEventNodeSequence extends EventNodeSequence<string> {
                 scale: node.scale,
                 // 变量序列本体在根部`eventNodeSequences`，这里只存ID
                 ...(node.alpha ? { alpha: node.alpha.id } : {}),
-                ...(node.dim ? { dim: node.dim.id } : {})
+                ...(node.dim ? { dim: node.dim.id } : {}),
+                ...(node.zIndex !== null ? { zIndex: node.zIndex } : {}),
+                ...(node.attach ? { attach: { ...node.attach } } : {})
             });
             const end = node.next;
             if (end.type === NodeType.TAIL) {

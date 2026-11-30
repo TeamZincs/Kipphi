@@ -961,6 +961,15 @@
           "zIndex": {
             "type": "number",
             "description": "对象Z轴索引。设置后将覆盖zOrder\n\nZ-axis index for the object. Overrides zOrder if set"
+          },
+          "scaleOnNotes": {
+            "type": "number",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "description": "scaleX 事件如何影响本线上的音符（PZP扩展）：0 无 / 1 缩放 / 2 裁剪。缺省 0\n\nHow scaleX events affect notes on this line (PZP extension): 0 none / 1 scale / 2 clip. Defaults to 0"
           }
         },
         "required": [
@@ -1146,6 +1155,61 @@
                   "dim": {
                     "type": "string",
                     "description": "变暗程度序列ID（时间基准同上）\n\nDim sequence id (same time base as above)"
+                  },
+                  "zIndex": {
+                    "type": "number",
+                    "description": "视频的Z轴索引（PZP扩展），缺省 1（背景视频层）\n\nVideo Z-axis index (PZP extension). Defaults to 1 (the background video layer)"
+                  },
+                  "attach": {
+                    "type": "object",
+                    "description": "附加到判定线上（PZP扩展），缺省表示整屏铺\n\nAttach to a judge line (PZP extension); absent means full screen",
+                    "properties": {
+                      "line": {
+                        "type": "number",
+                        "description": "判定线下标\n\nJudge line index"
+                      },
+                      "positionXFactor": {
+                        "type": "number",
+                        "description": "与线的x坐标相乘，缺省 1\n\nMultiplied with the line's x, defaults to 1"
+                      },
+                      "positionYFactor": {
+                        "type": "number",
+                        "description": "与线的y坐标相乘，缺省 1\n\nMultiplied with the line's y, defaults to 1"
+                      },
+                      "rotationFactor": {
+                        "type": "number",
+                        "description": "与线的旋转角度相乘，缺省 1\n\nMultiplied with the line's rotation, defaults to 1"
+                      },
+                      "alphaFactor": {
+                        "type": "number",
+                        "description": "与线的透明度相乘，缺省 1\n\nMultiplied with the line's alpha, defaults to 1"
+                      },
+                      "tintFactor": {
+                        "type": "number",
+                        "description": "与线的色调相乘，缺省 1\n\nMultiplied with the line's tint, defaults to 1"
+                      },
+                      "scaleXMode": {
+                        "type": "number",
+                        "enum": [
+                          0,
+                          1,
+                          2
+                        ],
+                        "description": "线的scaleX事件如何影响视频（取值同scaleOnNotes），缺省 0\n\nHow the line's scaleX affects the video (same values as scaleOnNotes), defaults to 0"
+                      },
+                      "scaleYMode": {
+                        "type": "number",
+                        "enum": [
+                          0,
+                          1,
+                          2
+                        ],
+                        "description": "线的scaleY事件如何影响视频，缺省 0\n\nHow the line's scaleY affects the video, defaults to 0"
+                      }
+                    },
+                    "required": [
+                      "line"
+                    ]
                   }
                 },
                 "required": [

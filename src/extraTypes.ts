@@ -1,4 +1,4 @@
-import { PhiraAnimVarESType, PhiraTargetRange, TimeT } from "./chartTypes";
+import { PhiraAnimVarESType, PhiraTargetRange, TimeT, VideoAttachData } from "./chartTypes";
 
 
 export interface PhiraExtraJson {
@@ -73,6 +73,10 @@ export interface PhiraVideo {
     alpha: PhiraAnimVar<number>;
     /** 变暗程度，可以是常量或动画序列 */
     dim: PhiraAnimVar<number>;
+    /** Z 轴索引（PZP 扩展），缺省 1 —— 即背景视频那一层 */
+    zIndex?: number;
+    /** 附加到判定线上（PZP 扩展），缺省表示整屏铺 */
+    attach?: VideoAttachData;
 }
 
 

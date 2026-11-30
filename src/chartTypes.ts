@@ -353,6 +353,28 @@ export interface VideoEventNodeDataKPA2 {
      * 时间基准同上。
      */
     dim?: string;
+    /** Z 轴索引（PZP 扩展），缺省 1 —— 背景视频那一层 */
+    zIndex?: number;
+    /** 附加到判定线上（PZP 扩展），缺省表示整屏铺 */
+    attach?: VideoAttachData;
+}
+
+/**
+ * 视频附加到判定线的参数（PZP 扩展）
+ *
+ * 每个因子都是「与线的同项相乘」，缺省 1；`scaleXMode` / `scaleYMode`
+ * 的取值与{@linkcode JudgeLineDataRPE.scaleOnNotes}相同
+ *（0 无 / 1 缩放 / 2 裁剪）。`line` 是判定线在谱面里的下标。
+ */
+export interface VideoAttachData {
+    line: number;
+    positionXFactor?: number;
+    positionYFactor?: number;
+    rotationFactor?: number;
+    alphaFactor?: number;
+    tintFactor?: number;
+    scaleXMode?: 0 | 1 | 2;
+    scaleYMode?: 0 | 1 | 2;
 }
 
 /**
@@ -669,6 +691,8 @@ export interface JudgeLineDataKPA2 {
     zOrder?: number;
     /** Sets the Z index for the object. If set, overrides `zOrder`. */
     zIndex?: number;
+    /** Decides how scaleX events affect notes. Defaults to 0. 0: none; 1: scale; 2: clip */
+    scaleOnNotes?: 0 | 1 | 2;
 }
 
 

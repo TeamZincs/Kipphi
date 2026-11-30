@@ -307,6 +307,27 @@ declare module "chartTypes" {
          * 时间基准同上。
          */
         dim?: string;
+        /** Z 轴索引（PZP 扩展），缺省 1 —— 背景视频那一层 */
+        zIndex?: number;
+        /** 附加到判定线上（PZP 扩展），缺省表示整屏铺 */
+        attach?: VideoAttachData;
+    }
+    /**
+     * 视频附加到判定线的参数（PZP 扩展）
+     *
+     * 每个因子都是「与线的同项相乘」，缺省 1；`scaleXMode` / `scaleYMode`
+     * 的取值与{@linkcode JudgeLineDataRPE.scaleOnNotes}相同
+     *（0 无 / 1 缩放 / 2 裁剪）。`line` 是判定线在谱面里的下标。
+     */
+    export interface VideoAttachData {
+        line: number;
+        positionXFactor?: number;
+        positionYFactor?: number;
+        rotationFactor?: number;
+        alphaFactor?: number;
+        tintFactor?: number;
+        scaleXMode?: 0 | 1 | 2;
+        scaleYMode?: 0 | 1 | 2;
     }
     /**
      * 视频事件节点序列数据
@@ -589,6 +610,8 @@ declare module "chartTypes" {
         zOrder?: number;
         /** Sets the Z index for the object. If set, overrides `zOrder`. */
         zIndex?: number;
+        /** Decides how scaleX events affect notes. Defaults to 0. 0: none; 1: scale; 2: clip */
+        scaleOnNotes?: 0 | 1 | 2;
     }
     export interface EventNodeSequenceDataKPA<VT> {
         events: EventDataKPA<VT>[];
@@ -848,7 +871,7 @@ declare module "jumparray" {
     }
 }
 declare module "extraTypes" {
-    import { PhiraAnimVarESType, PhiraTargetRange, TimeT } from "chartTypes";
+    import { PhiraAnimVarESType, PhiraTargetRange, TimeT, VideoAttachData } from "chartTypes";
     export interface PhiraExtraJson {
         bpm: PhiraBpmSegment[];
         effects: PhiraEffect[];
@@ -915,6 +938,10 @@ declare module "extraTypes" {
         alpha: PhiraAnimVar<number>;
         /** 变暗程度，可以是常量或动画序列 */
         dim: PhiraAnimVar<number>;
+        /** Z 轴索引（PZP 扩展），缺省 1 —— 即背景视频那一层 */
+        zIndex?: number;
+        /** 附加到判定线上（PZP 扩展），缺省表示整屏铺 */
+        attach?: VideoAttachData;
     }
 }
 declare module "bpm" {
@@ -1543,6 +1570,16 @@ declare module "judgeline" {
          * `zOrder` 排序。
          */
         zIndex: number | undefined;
+        /**
+         * `scaleX` 事件如何影响这条线上的音符（PZP 扩展）
+         *
+         * - `0`：无影响
+         * - `1`：缩放 —— 音符的横向位置与宽度都跟着 `scaleX` 一起放缩
+         * - `2`：裁剪 —— 音符位置不动，超出线自身（放缩后）宽度的部分被裁掉
+         *
+         * 默认 `0`，与 Phigros 原版一致。
+         */
+        scaleOnNotes: 0 | 1 | 2;
         anchor: [number, number];
         hasAttachUI: boolean;
         /**
@@ -2014,7 +2051,7 @@ declare module "easing" {
     export const rpeEasingArray: NormalEasing[];
 }
 declare module "video" {
-    import { VideoScale, type TimeT, type VideoEventNodeSequenceDataKPA2 } from "chartTypes";
+    import { VideoScale, type TimeT, type VideoAttachData, type VideoEventNodeSequenceDataKPA2 } from "chartTypes";
     import type { PhiraVideo } from "extraTypes";
     import { EventEndNode, EventNodeLike, EventNodeSequence, EventStartNode } from "event";
     import { NodeType } from "util";
@@ -2050,6 +2087,10 @@ declare module "video" {
         alpha: EventNodeSequence<number> | null;
         /** 变暗程度序列（局部时间），`null`表示整段恒为0 */
         dim: EventNodeSequence<number> | null;
+        /** Z 轴索引（PZP 扩展），`null`表示用默认的背景视频层 */
+        zIndex: number | null;
+        /** 附加到判定线上（PZP 扩展），`null`表示整屏铺 */
+        attach: VideoAttachData | null;
         next: VideoEventEndNode | EventNodeLike<NodeType.TAIL, string>;
         previous: VideoEventEndNode | EventNodeLike<NodeType.HEAD, string>;
         /**
@@ -2087,6 +2128,11 @@ declare module "video" {
         set alpha(alpha: EventNodeSequence<number> | null);
         get dim(): EventNodeSequence<number> | null;
         set dim(dim: EventNodeSequence<number> | null);
+        /** 附加参数同样代理到前一个起始节点 */
+        get zIndex(): number | null;
+        set zIndex(zIndex: number | null);
+        get attach(): VideoAttachData | null;
+        set attach(attach: VideoAttachData | null);
         constructor(time: TimeT);
     }
     /** 视频段，即一个视频的播放区间 */

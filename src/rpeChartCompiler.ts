@@ -108,7 +108,8 @@ export class RPEChartCompiler {
             charter: chart.charter,
             composer: chart.composer,
             illustration: chart.illustrator,
-            id: Math.random().toString().slice(2, 18),
+            // 随机数的十进制展开不一定够长（0.497554977838374 只有 15 位），补足 16 位
+            id: Math.random().toString().slice(2, 18).padEnd(16, "0"),
             level: chart.level,
             name: chart.name,
             offset: chart.offset,
@@ -192,7 +193,9 @@ export class RPEChartCompiler {
             rotateWithFather: judgeLine.rotatesWithFather,
             isGif: 0,
             zOrder: judgeLine.zOrder,
-            zIndex: judgeLine.zIndex
+            zIndex: judgeLine.zIndex,
+            // PZP 扩展：0 是缺省值，不写进JSON
+            scaleOnNotes: judgeLine.scaleOnNotes === 0 ? undefined : judgeLine.scaleOnNotes
         };
     }
     

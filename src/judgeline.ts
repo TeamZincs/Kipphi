@@ -64,6 +64,17 @@ export class JudgeLine {
      */
     zIndex: number | undefined = undefined;
 
+    /**
+     * `scaleX` 事件如何影响这条线上的音符（PZP 扩展）
+     *
+     * - `0`：无影响
+     * - `1`：缩放 —— 音符的横向位置与宽度都跟着 `scaleX` 一起放缩
+     * - `2`：裁剪 —— 音符位置不动，超出线自身（放缩后）宽度的部分被裁掉
+     *
+     * 默认 `0`，与 Phigros 原版一致。
+     */
+    scaleOnNotes: 0 | 1 | 2 = 0;
+
     anchor: [number, number] = [0.5, 0.5];
 
     hasAttachUI: boolean = false;
@@ -100,6 +111,7 @@ export class JudgeLine {
         line.texture = data.Texture || "line.png";
         line.zOrder = data.zOrder ?? 0;
         line.zIndex = data.zIndex;
+        line.scaleOnNotes = data.scaleOnNotes ?? 0;
 
         // Process UI
         if (data.attachUI) {
@@ -241,6 +253,7 @@ export class JudgeLine {
         line.cover = data.cover ?? true;
         line.zOrder = data.zOrder ?? 0;
         line.zIndex = data.zIndex;
+        line.scaleOnNotes = (data as JudgeLineDataKPA2).scaleOnNotes ?? 0;
 
 
 
@@ -810,7 +823,8 @@ export class JudgeLine {
             cover: this.cover,
             extended: extended,
             zOrder: this.zOrder === 0 ? undefined : this.zOrder,
-            zIndex: this.zIndex
+            zIndex: this.zIndex,
+            scaleOnNotes: this.scaleOnNotes === 0 ? undefined : this.scaleOnNotes
 
         }
     }

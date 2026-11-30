@@ -6,6 +6,7 @@ import {
     EasingType,
     EvaluatorType,
     EventType,
+    ExtraJsonCompiler,
     InterpreteAs,
     NoteType,
     NumericEasedEvaluator,
@@ -1073,5 +1074,54 @@ describe("RPE谱面读取的兜底（编译产物要能被自己读回来）", (
         const roundTripped = Chart.fromRPEJSON(compiled, 10);
         const seq = roundTripped.judgeLines[0]!.extendedLayer.text!;
         expect(seq.getValueAt(1)).toBe("5");
+    });
+});
+
+describe("PZP 扩展属性", () => {
+    it("scaleOnNotes 写入判定线并带到 KPA", () => {
+        const chart = buildRPE([
+            rpeLine({ moveXEvents: [idleEvent()] }, { scaleOnNotes: 2 }),
+        ]);
+        expect(chart.judgeLines[0]!.scaleOnNotes).toBe(2);
+        expect(compileAll(chart).judgeLineList[0]!.scaleOnNotes).toBe(2);
+        // 缺省就是 0，不写进 JSON
+        const plain = buildRPE([rpeLine({ moveXEvents: [idleEvent()] })]);
+        expect(plain.judgeLines[0]!.scaleOnNotes).toBe(0);
+        expect(compileAll(plain).judgeLineList[0]!.scaleOnNotes).toBeUndefined();
+    });
+
+    it("视频的 zIndex 与 attach 在 RPE / KPA / extra.json 之间往返", () => {
+        const extra = {
+            bpm: [],
+            effects: [],
+            videos: [{
+                path: "a.mp4",
+                time: [0, 0, 1] as TimeT,
+                scale: "fit",
+                alpha: 1,
+                dim: 0,
+                zIndex: 2.5,
+                attach: { line: 0, positionXFactor: 2, scaleXMode: 1 },
+            }],
+        };
+        const chart = Chart.fromRPEJSON(rpeChartData([rpeLine({ moveXEvents: [idleEvent()] })]), 10, extra as any);
+        const segment = [...chart.video.name.segments()][0]!;
+        expect(segment.node.zIndex).toBe(2.5);
+        expect(segment.node.attach!.line).toBe(0);
+        expect(segment.node.attach!.scaleXMode).toBe(1);
+
+        // KPA 往返
+        const dumped = chart.dumpKPA();
+        expect(dumped.video.name.events[0]!.zIndex).toBe(2.5);
+        expect(dumped.video.name.events[0]!.attach!.positionXFactor).toBe(2);
+        const reloaded = Chart.fromKPAJSON(dumped);
+        const node = [...reloaded.video.name.segments()][0]!.node;
+        expect(node.zIndex).toBe(2.5);
+        expect(node.attach!.scaleXMode).toBe(1);
+
+        // 回写 extra.json
+        const videos = new ExtraJsonCompiler(reloaded).dumpVideos();
+        expect(videos[0]!.zIndex).toBe(2.5);
+        expect(videos[0]!.attach!.positionXFactor).toBe(2);
     });
 });

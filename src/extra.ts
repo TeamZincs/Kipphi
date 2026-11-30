@@ -122,7 +122,10 @@ export class ExtraJsonCompiler {
                     : node.evalAlpha(startBeats),
                 dim: node.dim
                     ? this.dumpAnimVar(node.dim, 0, length, startBeats)
-                    : node.evalDim(startBeats)
+                    : node.evalDim(startBeats),
+                // PZP 扩展：zIndex 与 attach 原样带回去
+                ...(node.zIndex !== null ? { zIndex: node.zIndex } : {}),
+                ...(node.attach ? { attach: { ...node.attach } } : {})
             });
         }
         return ret;
