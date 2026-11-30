@@ -876,15 +876,15 @@ describe("RPE编译 / 音符与元数据", () => {
         expect(compileAll(build(1)).judgeLineList[0]!.Group).toBe(1);
     });
 
-    it("chartTime 透传（kpaChartTime 会被读取时清零，是既有行为）", () => {
+    it("chartTime 与 kpaChartTime 都要透传", () => {
         const data = rpeChartData([rpeLine({ moveXEvents: [idleEvent()] })]);
         (data as any).chartTime = 12.5;
         (data as any).kpaChartTime = 30;
         const chart = Chart.fromRPEJSON(data, 10);
-        // Chart.fromRPEJSON 里有一句 `chart.chartingSeconds = 0`，所以 kpaChartTime 恒为 0
+        // 曾经有一句 `chartingSeconds = 0` 把 kpaChartTime 吞掉了
         const compiled = compileAll(chart);
         expect(compiled.chartTime).toBe(12.5);
-        expect(compiled.kpaChartTime).toBe(0);
+        expect(compiled.kpaChartTime).toBe(30);
     });
 });
 

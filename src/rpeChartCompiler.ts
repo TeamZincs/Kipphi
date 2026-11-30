@@ -354,6 +354,12 @@ export class RPEChartCompiler {
             }
             const startBeats = TC.toBeats(node.time);
             const endBeats = TC.toBeats(end.time);
+            /*
+             * 不可达：`getNodeAt(from)` 给出的节点一定覆盖 `from`，而 `from < to`，
+             * 所以第一个节点必然满足 `startBeats < to`；后面的节点都排在它后面、
+             * 又都被上一个节点的 `endBeats >= to` 提前 break 掉了。
+             * 纯兜底，别为它造谱面。
+             */
             if (startBeats >= to) {
                 break;
             }
@@ -377,6 +383,7 @@ export class RPEChartCompiler {
             }
             node = end.next;
         }
+        // 不可达：上面第一个节点必然压入一段（`segTo > segFrom` 恒成立）
         if (!events.length) {
             return seq.getValueAt(from);
         }
@@ -809,7 +816,12 @@ export class RPEChartCompiler {
                      */
                     const newRight = (right - TC.toBeats(rightDividedNodeSrc.time))
                         / (TC.toBeats((rightDividedNodeSrc.next as EventEndNode).time) - TC.toBeats(rightDividedNodeSrc.time))
-                    // 如果切到的这个位置是表达式求值器，这是没办法保留缓动的，只能运用表达式求值器
+                    /*
+                     * 如果切到的这个位置是表达式求值器，这是没办法保留缓动的，只能运用表达式求值器。
+                     *
+                     * 不可达：右刀落的节点要么就是左刀那个（左刀那里已经抛过），要么在中间
+                     * 循环里被扫到了（那里也抛）。留在这里只是让每个分支自身完整。
+                     */
                     if (rightDividedNodeSrc.evaluator instanceof ExpressionEvaluator) {
                         throw err.CANNOT_DIVIDE_EXPRESSION_EVALUATOR(seq.id);
                     } else {
@@ -825,6 +837,7 @@ export class RPEChartCompiler {
 
                     }
                 } else {
+                    // 不可达，理由同上
                     if (rightDividedNodeSrc.evaluator instanceof ExpressionEvaluator) {
                         throw err.CANNOT_DIVIDE_EXPRESSION_EVALUATOR(seq.id);
                     } else {

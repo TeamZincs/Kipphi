@@ -473,3 +473,116 @@ describe("动画变量 / 视频", () => {
         expect(videos[1]!.alpha).toBe(0.5);
     });
 });
+
+describe("动画变量 / 旧格式兼容", () => {
+    const linearEvaluator = { type: 0, easing: { type: 0, identifier: 1 } };
+    const event = (
+        start: number,
+        end: number,
+        startTime: [number, number, number],
+        endTime: [number, number, number]
+    ) => ({
+        start, end, startTime, endTime,
+        evaluator: linearEvaluator,
+        startLinkedMacro: [], endLinkedMacro: [],
+    });
+    const finalNode = (start: number, startTime: [number, number, number]) => ({
+        start, startTime, evaluator: linearEvaluator, linkedMacro: [],
+    });
+
+    /** 最小可用的KPA2骨架 */
+    const baseKPA = () => ({
+        version: 212, $schema: "", duration: 30,
+        bpmList: [{ bpm: 120, startTime: [0, 0, 1] }],
+        templateEasings: [], wrapperEasings: [], macroEvaluators: [],
+        timeMacros: [], valueMacros: [], noteMacros: [],
+        eventNodeSequences: [],
+        info: { level: "1", name: "legacy", charter: "", illustrator: "", composer: "" },
+        ui: {}, offset: 0,
+        video: { name: { id: "@video.name", events: [] } },
+        effects: [],
+        orphanLines: [], judgeLineGroups: ["Default"],
+    });
+
+    it("effects[].vars 里内联的变量序列仍然能读，导出时落成ID引用", () => {
+        const data = baseKPA();
+        (data as any).effects = [{
+            id: "#0.fx", line: 0,
+            events: [{
+                startTime: [2, 0, 1], endTime: [6, 0, 1], shader: "s", global: false,
+                vars: {
+                    power: {
+                        id: "#legacy.power",
+                        type: EventType.effectVarNumber,
+                        events: [event(0, 8, [2, 0, 1], [6, 0, 1])],
+                        final: finalNode(8, [6, 0, 1]),
+                    },
+                },
+            }],
+        }];
+
+        const chart = Chart.fromKPAJSON(data as unknown as ChartDataKPA2);
+        const effect = [...chart.effects[0]!.effects()][0]!;
+        // 内联的绝对时间会被重新编码成"0 = 特效起点"
+        expect(effect.evalVar("power", 2)).toBe(0);
+        expect(effect.evalVar("power", 4)).toBeCloseTo(4);
+        expect(effect.evalVar("power", 6)).toBe(8);
+        expect(beats(effect.vars.get("power")!.head.next!.time)).toBe(0);
+
+        const dumped = chart.dumpKPA();
+        const ref = dumped.effects![0]!.events[0]!.vars!.power;
+        expect(typeof ref).toBe("string");
+        expect(dumped.eventNodeSequences.some(seq => seq.id === ref)).toBe(true);
+    });
+
+    it("谱面级 video.alpha/dim 会按视频段切片迁移", () => {
+        const data = baseKPA();
+        (data as any).video = {
+            name: {
+                id: "@video.name",
+                events: [
+                    { time: [0, 0, 1], value: "a.mp4", scale: 0 },
+                    { time: [2, 0, 1], value: "b.mp4", scale: 0 },
+                ],
+            },
+            // 全谱拉通：alpha 0→1、dim 1→0，都铺在 [0, 4)
+            alpha: {
+                id: "@video.alpha", type: EventType.videoAlpha,
+                events: [event(0, 1, [0, 0, 1], [4, 0, 1])],
+                final: finalNode(1, [4, 0, 1]),
+            },
+            dim: {
+                id: "@video.dim", type: EventType.videoDim,
+                events: [event(1, 0, [0, 0, 1], [4, 0, 1])],
+                final: finalNode(0, [4, 0, 1]),
+            },
+        };
+
+        const chart = Chart.fromKPAJSON(data as unknown as ChartDataKPA2);
+        const [first, second] = [...chart.video.name.segments()];
+        expect(first!.node.evalAlpha(1)).toBeCloseTo(0.25);
+        expect(first!.node.evalDim(1)).toBeCloseTo(0.75);
+        // 第二段从2拍开始，序列重新以0为起点，取值接着原曲线
+        expect(second!.node.evalAlpha(3)).toBeCloseTo(0.75);
+        expect(second!.node.evalDim(3)).toBeCloseTo(0.25);
+
+        // 导出时不再写谱面级序列，而是按段存ID
+        const dumped = chart.dumpKPA();
+        expect((dumped.video as { alpha?: unknown }).alpha).toBeUndefined();
+        expect(dumped.video.name.events[1]!.alpha).toBe(second!.node.alpha!.id);
+        expect(dumped.video.name.events[1]!.dim).toBe(second!.node.dim!.id);
+    });
+
+    it("视频变量序列的ID在KPA往返里保持稳定", () => {
+        const chart = build([], [
+            { path: "a.mp4", time: [0, 0, 1], scale: "fit", alpha: 0.5, dim: 0 },
+            { path: "b.mp4", time: [2, 0, 1], scale: "fit", alpha: 0.5, dim: 0 },
+        ]);
+        const first = chart.dumpKPA();
+        const second = Chart.fromKPAJSON(first).dumpKPA();
+        expect(second.video.name.events.map(each => each.alpha))
+            .toEqual(first.video.name.events.map(each => each.alpha));
+        expect(second.video.name.events.map(each => each.dim))
+            .toEqual(first.video.name.events.map(each => each.dim));
+    });
+});

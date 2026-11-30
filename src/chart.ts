@@ -32,6 +32,9 @@ import {
     PhiraEffectParser,
 } from "./effect";
 import type { EffectStartNode } from "./effect";
+// 只在导出特效变量时用到（见 dumpPhiraEffects），运行时依赖是单向的：
+// rpeChartCompiler 对 Chart 只有 type-only 引用，不会成环。
+import { RPEChartCompiler } from "./rpeChartCompiler";
 
 import TC from "./time";
 
@@ -247,9 +250,14 @@ export class Chart {
         chart.charter = data.META.charter ?? "unknown";
         chart.illustrator = data.META.illustration ?? "unknown";
         chart.duration = duration;
+        /*
+         * 两个"谱面时长"是分开保存的：`chartTime` 是RPE侧的编辑时长，
+         * `kpaChartTime` 是KPA侧的。以前这里在读完 `kpaChartTime` 之后
+         * 又补了一句 `chartingSeconds = 0`，等于把它整个丢掉——RPE 读进来再
+         * 编译回去，`kpaChartTime` 永远是 0。
+         */
         chart.chartingSeconds = data.kpaChartTime ?? 0;
         chart.rpeChartingSeconds = data.chartTime ?? 0;
-        chart.chartingSeconds = 0;
         chart.initCalculator(data.BPMList)
         chart.nnnList = new NNNList(chart.getEffectiveBeats())
         
@@ -448,13 +456,17 @@ export class Chart {
         if (!alphaAnim && !dimAnim) {
             return;
         }
+        // 切片本来就是"把起点之前的裁掉"，不该当成数据损坏告警
+        const quiet = false;
         for (const { node, startBeats, endBeats } of this.video.name.segments()) {
             const to = beatsToTimeT(endBeats === Infinity ? effectiveBeats : endBeats);
             if (alphaAnim) {
-                node.alpha = PhiraEffectParser.animVarToSequence(alphaAnim, node.time, to, `video[${startBeats}].alpha`);
+                node.alpha = PhiraEffectParser.animVarToSequence(
+                    alphaAnim, node.time, to, `video[${startBeats}].alpha`, quiet);
             }
             if (dimAnim) {
-                node.dim = PhiraEffectParser.animVarToSequence(dimAnim, node.time, to, `video[${startBeats}].dim`);
+                node.dim = PhiraEffectParser.animVarToSequence(
+                    dimAnim, node.time, to, `video[${startBeats}].dim`, quiet);
             }
         }
     }
@@ -705,13 +717,24 @@ export class Chart {
     /**
      * 导出特效为Phira的extra.json的`effects`数组
      *
-     * @param dumpVar 变量序列的导出器（默认不做线性化，见
-     * {@linkcode RPEChartCompiler.dumpAnimVarSequence}）
+     * 变量序列默认走{@linkcode RPEChartCompiler.dumpAnimVarSequence}：
+     * 模板缓动会被展开、表达式/贝塞尔被线性化成折线。不传`dumpVar`时内部
+     * 临时建一个编译器；已经有编译器（比如{@linkcode ExtraJsonCompiler}）
+     * 的调用方应当把自己的传进来，好复用它的缓存。
+     *
+     * @param dumpVar 变量序列的导出器
      */
     dumpPhiraEffects(
         dumpVar?: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null
     ): PhiraEffect[] {
-        return EffectNodeSequence.toPhiraEffects(this.effects, dumpVar);
+        if (dumpVar) {
+            return EffectNodeSequence.toPhiraEffects(this.effects, dumpVar);
+        }
+        const compiler = new RPEChartCompiler(this);
+        return EffectNodeSequence.toPhiraEffects(
+            this.effects,
+            (seq, originBeats) => compiler.dumpAnimVarSequence(seq, originBeats)
+        );
     }
 
     /**

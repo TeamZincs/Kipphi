@@ -726,9 +726,18 @@ declare module "chartTypes" {
         color = 10,
         /** 视频路径序列 @since 2.2.0 */
         video = 11,
-        /** 视频不透明度序列，取值0~1 @since 2.2.0 */
+        /**
+         * 视频不透明度序列，取值0~1 @since 2.2.0
+         *
+         * @deprecated 视频的alpha已改为**按视频段**的 `effectVarNumber` 序列，
+         * 由 `video.name.events[].alpha` 按ID引用。这个类型只剩读旧格式时用。
+         */
         videoAlpha = 12,
-        /** 视频变暗程度序列，取值0~1 @since 2.2.0 */
+        /**
+         * 视频变暗程度序列，取值0~1 @since 2.2.0
+         *
+         * @deprecated 同{@linkcode videoAlpha}，改用 `effectVarNumber`。
+         */
         videoDim = 13,
         /** 谱面级特效序列，值为着色器名 @since 2.3.0 */
         effect = 14,
@@ -2492,9 +2501,11 @@ declare module "effect" {
          * @param from 区间起点（特效起始时间，绝对时间）
          * @param to 区间终点（特效结束时间，绝对时间）
          * @param pos 用于报错的位置标识
+         * @param warnOnCrop 起点前的关键帧被裁掉时是否告警。读旧格式（谱面级
+         * 视频序列按段切片）时裁剪是预期行为，传`false`即可
          * @returns 变量序列；`animVar`无效时返回`null`（已warn）
          */
-        static animVarToSequence<T extends PhiraAnimVarESType = PhiraAnimVarESType>(animVar: PhiraAnimVar<T>, from: TimeT, to: TimeT, pos?: string): EventNodeSequence<T> | null;
+        static animVarToSequence<T extends PhiraAnimVarESType = PhiraAnimVarESType>(animVar: PhiraAnimVar<T>, from: TimeT, to: TimeT, pos?: string, warnOnCrop?: boolean): EventNodeSequence<T> | null;
         /**
          * 把uniform变量事件序列导出为Phira的动画变量
          *
@@ -2520,6 +2531,99 @@ declare module "effect" {
         private static varEvaluatorEasingRight;
         /** 合并首尾相接且参数一致的关键帧，减少导出冗余 */
         private static mergeVarEvents;
+    }
+}
+declare module "rpeChartCompiler" {
+    import type { Chart } from "chart";
+    import { type TimeT, type ChartDataRPE, type JudgeLineDataRPE, type EventDataRPELike, type NoteDataRPE, type EventValueESType, type PhiraAnimVarESType } from "chartTypes";
+    import { type EasedEvaluatorOfType } from "evaluator";
+    import { EventEndNode, EventNodeSequence, EventStartNode, SpeedENS } from "event";
+    import type { JudgeLine } from "judgeline";
+    import type { NNList, HNList } from "note";
+    import type { PhiraAnimVar } from "extraTypes";
+    /**
+     * 全生命周期只会编译一次，想多次就再构造一个
+     */
+    export class RPEChartCompiler {
+        chart: Chart;
+        sequenceMap: Map<EventNodeSequence<any>, EventNodeSequence<any>>;
+        interpolationStep: TimeT;
+        deletesEmptyLines: boolean;
+        constructor(chart: Chart);
+        compileChart(): ChartDataRPE;
+        compileJudgeLine(judgeLine: JudgeLine, lines: JudgeLine[]): JudgeLineDataRPE;
+        compileEasedEvent<VT extends EventValueESType>(snode: EventStartNode<VT> & {
+            evaluator: EasedEvaluatorOfType<VT>;
+        }, getValue: (node: EventStartNode<VT> | EventEndNode<VT>) => VT): EventDataRPELike<VT>;
+        dumpEventNodeSequence<VT extends EventValueESType>(sequence: EventNodeSequence<VT>): EventDataRPELike<VT>[];
+        /**
+         * 将数值事件节点序列的某个区间编译为Phira的动画变量
+         *
+         * Phira的动画变量与RPE事件共用同一套缓动编号，但不支持模板缓动
+         * （会先由{@linkcode substitute}展开）、表达式缓动与贝塞尔缓动
+         * （二者会被按{@linkcode interpolationStep}插值成折线）。
+         *
+         * 若区间内恒为同一个值，则返回裸数值而非动画数组。
+         *
+         * @param sequence 数值事件节点序列
+         * @param from 起始拍数（含）
+         * @param to 结束拍数（含）
+         * @param offsetBeats 输出的时间偏移
+         *
+         * 动画变量序列的时间基准是**消费者局部时间**，Phira要的是谱面绝对时间，
+         * 所以导出时需要把消费者的起始拍数作为偏移加上。
+         *
+         * @returns 常量或动画事件数组
+         * @since 2.2.0
+         */
+        dumpAnimVar(sequence: EventNodeSequence<number>, from: number, to: number, offsetBeats?: number): PhiraAnimVar<number>;
+        /**
+         * 把一整条动画变量序列导出为Phira的动画变量
+         *
+         * 动画变量序列是**消费者局部时间**、稠密且尾部无限延伸的，所以不需要
+         * 区间参数：整条序列就是动画本身，只是输出时要把消费者的起始拍数作为
+         * 偏移加上（Phira的关键帧是谱面绝对时间）。
+         *
+         * 表达式缓动、贝塞尔缓动与模板缓动无法用Phira的缓动编号表达：模板缓动会被
+         * {@linkcode substitute}展开，前两者按{@linkcode interpolationStep}插值成折线。
+         *
+         * @param sequence 变量序列（局部时间）
+         * @param originBeats 消费者起始拍数
+         */
+        dumpAnimVarSequence<VT extends PhiraAnimVarESType>(sequence: EventNodeSequence<VT>, originBeats?: number): PhiraAnimVar<VT> | null;
+        /**
+         * 向动画变量数组中压入一个区间。
+         *
+         * 区间可能只是原事件的一部分（当视频的边界截在事件中间时），
+         * 此时需要把缓动窗口按比例重新映射；若原事件本身就带
+         * easingLeft/easingRight，则是在其基础上再截一段。
+         *
+         * 表达式缓动与贝塞尔缓动无法用Phira的缓动编号表达，按步长插值成折线。
+         *
+         * @param startBeats 原事件起始拍数
+         * @param endBeats 原事件结束拍数
+         * @param from 截取后的起始拍数
+         * @param to 截取后的结束拍数
+         */
+        private pushAnimVarSegment;
+        dumpSpeedENS(seq: SpeedENS): EventDataRPELike<number>[];
+        compileNNLists(nnLists: NNList[], hnLists: HNList[]): NoteDataRPE[];
+        /**
+         * 倒序转换为数组
+         * @param nnList
+         * @returns 一个按照时间降序排列的数组
+         */
+        nnListToArray(nnList: NNList): NoteDataRPE[];
+        /**
+         * 将当前序列中所有通过模板缓动引用了其他序列的事件直接展开为被引用的序列内容
+         * transform all events that reference other sequences by template easing
+         * into the content of the referenced sequence
+         *
+         * 有点类似于MediaWiki的`{{subst:templateName}}`
+         * @returns
+         */
+        substitute<VT extends EventValueESType>(seq: EventNodeSequence<VT>): EventNodeSequence<VT>;
+        static replaceFilename(filename: string): string;
     }
 }
 declare module "chart" {
@@ -2764,8 +2868,12 @@ declare module "chart" {
         /**
          * 导出特效为Phira的extra.json的`effects`数组
          *
-         * @param dumpVar 变量序列的导出器（默认不做线性化，见
-         * {@linkcode RPEChartCompiler.dumpAnimVarSequence}）
+         * 变量序列默认走{@linkcode RPEChartCompiler.dumpAnimVarSequence}：
+         * 模板缓动会被展开、表达式/贝塞尔被线性化成折线。不传`dumpVar`时内部
+         * 临时建一个编译器；已经有编译器（比如{@linkcode ExtraJsonCompiler}）
+         * 的调用方应当把自己的传进来，好复用它的缓存。
+         *
+         * @param dumpVar 变量序列的导出器
          */
         dumpPhiraEffects(dumpVar?: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null): PhiraEffect[];
         /**
@@ -5451,99 +5559,6 @@ declare module "operation/index" {
     export * from "operation/macro";
     export * from "operation/effect";
     export * as ez from "operation/easy";
-}
-declare module "rpeChartCompiler" {
-    import type { Chart } from "chart";
-    import { type TimeT, type ChartDataRPE, type JudgeLineDataRPE, type EventDataRPELike, type NoteDataRPE, type EventValueESType, type PhiraAnimVarESType } from "chartTypes";
-    import { type EasedEvaluatorOfType } from "evaluator";
-    import { EventEndNode, EventNodeSequence, EventStartNode, SpeedENS } from "event";
-    import type { JudgeLine } from "judgeline";
-    import type { NNList, HNList } from "note";
-    import type { PhiraAnimVar } from "extraTypes";
-    /**
-     * 全生命周期只会编译一次，想多次就再构造一个
-     */
-    export class RPEChartCompiler {
-        chart: Chart;
-        sequenceMap: Map<EventNodeSequence<any>, EventNodeSequence<any>>;
-        interpolationStep: TimeT;
-        deletesEmptyLines: boolean;
-        constructor(chart: Chart);
-        compileChart(): ChartDataRPE;
-        compileJudgeLine(judgeLine: JudgeLine, lines: JudgeLine[]): JudgeLineDataRPE;
-        compileEasedEvent<VT extends EventValueESType>(snode: EventStartNode<VT> & {
-            evaluator: EasedEvaluatorOfType<VT>;
-        }, getValue: (node: EventStartNode<VT> | EventEndNode<VT>) => VT): EventDataRPELike<VT>;
-        dumpEventNodeSequence<VT extends EventValueESType>(sequence: EventNodeSequence<VT>): EventDataRPELike<VT>[];
-        /**
-         * 将数值事件节点序列的某个区间编译为Phira的动画变量
-         *
-         * Phira的动画变量与RPE事件共用同一套缓动编号，但不支持模板缓动
-         * （会先由{@linkcode substitute}展开）、表达式缓动与贝塞尔缓动
-         * （二者会被按{@linkcode interpolationStep}插值成折线）。
-         *
-         * 若区间内恒为同一个值，则返回裸数值而非动画数组。
-         *
-         * @param sequence 数值事件节点序列
-         * @param from 起始拍数（含）
-         * @param to 结束拍数（含）
-         * @param offsetBeats 输出的时间偏移
-         *
-         * 动画变量序列的时间基准是**消费者局部时间**，Phira要的是谱面绝对时间，
-         * 所以导出时需要把消费者的起始拍数作为偏移加上。
-         *
-         * @returns 常量或动画事件数组
-         * @since 2.2.0
-         */
-        dumpAnimVar(sequence: EventNodeSequence<number>, from: number, to: number, offsetBeats?: number): PhiraAnimVar<number>;
-        /**
-         * 把一整条动画变量序列导出为Phira的动画变量
-         *
-         * 动画变量序列是**消费者局部时间**、稠密且尾部无限延伸的，所以不需要
-         * 区间参数：整条序列就是动画本身，只是输出时要把消费者的起始拍数作为
-         * 偏移加上（Phira的关键帧是谱面绝对时间）。
-         *
-         * 表达式缓动、贝塞尔缓动与模板缓动无法用Phira的缓动编号表达：模板缓动会被
-         * {@linkcode substitute}展开，前两者按{@linkcode interpolationStep}插值成折线。
-         *
-         * @param sequence 变量序列（局部时间）
-         * @param originBeats 消费者起始拍数
-         */
-        dumpAnimVarSequence<VT extends PhiraAnimVarESType>(sequence: EventNodeSequence<VT>, originBeats?: number): PhiraAnimVar<VT> | null;
-        /**
-         * 向动画变量数组中压入一个区间。
-         *
-         * 区间可能只是原事件的一部分（当视频的边界截在事件中间时），
-         * 此时需要把缓动窗口按比例重新映射；若原事件本身就带
-         * easingLeft/easingRight，则是在其基础上再截一段。
-         *
-         * 表达式缓动与贝塞尔缓动无法用Phira的缓动编号表达，按步长插值成折线。
-         *
-         * @param startBeats 原事件起始拍数
-         * @param endBeats 原事件结束拍数
-         * @param from 截取后的起始拍数
-         * @param to 截取后的结束拍数
-         */
-        private pushAnimVarSegment;
-        dumpSpeedENS(seq: SpeedENS): EventDataRPELike<number>[];
-        compileNNLists(nnLists: NNList[], hnLists: HNList[]): NoteDataRPE[];
-        /**
-         * 倒序转换为数组
-         * @param nnList
-         * @returns 一个按照时间降序排列的数组
-         */
-        nnListToArray(nnList: NNList): NoteDataRPE[];
-        /**
-         * 将当前序列中所有通过模板缓动引用了其他序列的事件直接展开为被引用的序列内容
-         * transform all events that reference other sequences by template easing
-         * into the content of the referenced sequence
-         *
-         * 有点类似于MediaWiki的`{{subst:templateName}}`
-         * @returns
-         */
-        substitute<VT extends EventValueESType>(seq: EventNodeSequence<VT>): EventNodeSequence<VT>;
-        static replaceFilename(filename: string): string;
-    }
 }
 declare module "extra" {
     import type { Chart } from "chart";

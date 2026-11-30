@@ -816,9 +816,18 @@ export enum EventType {
     color,
     /** 视频路径序列 @since 2.2.0 */
     video,
-    /** 视频不透明度序列，取值0~1 @since 2.2.0 */
+    /**
+     * 视频不透明度序列，取值0~1 @since 2.2.0
+     *
+     * @deprecated 视频的alpha已改为**按视频段**的 `effectVarNumber` 序列，
+     * 由 `video.name.events[].alpha` 按ID引用。这个类型只剩读旧格式时用。
+     */
     videoAlpha,
-    /** 视频变暗程度序列，取值0~1 @since 2.2.0 */
+    /**
+     * 视频变暗程度序列，取值0~1 @since 2.2.0
+     *
+     * @deprecated 同{@linkcode videoAlpha}，改用 `effectVarNumber`。
+     */
     videoDim,
     /** 谱面级特效序列，值为着色器名 @since 2.3.0 */
     effect,

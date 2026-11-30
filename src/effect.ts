@@ -1119,13 +1119,16 @@ export class PhiraEffectParser {
      * @param from 区间起点（特效起始时间，绝对时间）
      * @param to 区间终点（特效结束时间，绝对时间）
      * @param pos 用于报错的位置标识
+     * @param warnOnCrop 起点前的关键帧被裁掉时是否告警。读旧格式（谱面级
+     * 视频序列按段切片）时裁剪是预期行为，传`false`即可
      * @returns 变量序列；`animVar`无效时返回`null`（已warn）
      */
     static animVarToSequence<T extends PhiraAnimVarESType = PhiraAnimVarESType>(
         animVar: PhiraAnimVar<T>,
         from: TimeT,
         to: TimeT,
-        pos: string = "effect.vars"
+        pos: string = "effect.vars",
+        warnOnCrop: boolean = true
     ): EventNodeSequence<T> | null {
         const origin = TC.toBeats(from);
         const length = Math.max(TC.toBeats(to) - origin, 0);
@@ -1193,7 +1196,7 @@ export class PhiraEffectParser {
                 easingRight: event.easingRight ?? 1
             });
         }
-        if (cropped) {
+        if (cropped && warnOnCrop) {
             err.EFFECT_ANIM_VAR_OUT_OF_RANGE(pos).warn();
         }
         const headValue = valueAtOrigin ?? local[0]?.start;

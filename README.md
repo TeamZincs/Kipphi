@@ -550,26 +550,36 @@ list.undo();       // 一次还原全部（按逆序）
 
 ## 视频通道
 
-2.2.0 起，谱面自带一条视频通道，三条序列彼此独立：
+2.2.0 起，谱面自带一条视频通道，谱面级的只有视频切换序列：
 
 ```ts
 chart.video = {
-    name : VideoEventNodeSequence,     // 视频切换（阶梯型，值在段内恒定）
-    alpha: EventNodeSequence<number>,  // 0~1，全谱拉通
-    dim  : EventNodeSequence<number>,  // 0~1，全谱拉通
+    name: VideoEventNodeSequence,      // 视频切换（阶梯型，值在段内恒定）
 };
 ```
 
 ```
 name  |──── A.mp4 ──────────|──── B.mp4 ─────────────────>
-alpha |─ 1 ────────┐────── 0.5 ───────────────────────────>
-dim   |─ 0 ───────────────────────┐─── 0.3 ───────────────>
 ```
 
-- `name` 的 `value` 是视频路径，**空串**表示该段无视频
+不透明度与变暗程度不再是"全谱拉通"的两条序列，而是**挂在每个视频段上**、
+以该段起点为 0 的局部序列（见下一节「动画变量」）：
+
+```ts
+for (const { node, startBeats } of chart.video.name.segments()) {
+    node.value;              // 视频路径，空串表示该段无视频
+    node.scale;              // VideoScale
+    node.alpha;              // EventNodeSequence<number> | null（null = 恒为 1）
+    node.dim;                // EventNodeSequence<number> | null（null = 恒为 0）
+    node.evalAlpha(beats);   // 传**谱面拍数**，内部减掉段起点
+    node.evalDim(beats);
+}
+```
+
 - 序列强制 `t = [0,0,1]` 有节点，缺则自动补空路径节点
 - `scale` 用 `VideoScale`（`cropCenter` / `inside` / `fit`），与 Phira 一一对应，可用 `toPhiraScale` / `fromPhiraScale` 转换
-- 三条序列不进 `chart.sequenceMap`，`checkErrors()` 与 `updateEffectiveBeats()` 都会单独处理
+- `name` 本身不进 `chart.sequenceMap`；`alpha`/`dim` 会进去，ID 形如 `#video.0.alpha`
+- 旧格式（谱面级 `video.alpha` / `video.dim`）读入时会按段切片迁移，切片本身不算告警
 
 ---
 
@@ -597,7 +607,7 @@ for (const sequence of chart.effects) {
 const active = chart.getActiveEffects(beats);
 for (const effect of active) {
     effect.value;                            // 着色器名
-    const uniforms = effect.evalVars(beats); // { 变量名: 数值 或 长度 2/4 的元组 }
+    const uniforms = effect.evalVars(beats); // { 变量名: 数值 或 长度 2/3/4 的元组 }
 }
 ```
 
@@ -606,7 +616,7 @@ for (const effect of active) {
 - 序列是**稠密**的：没有特效的时段由着色器名为 `EMPTY_EFFECT_SHADER`（空串）的填充节点占据，用 `isEmpty()` 判断
 - 区间是 `[time, next.time)`，尾节点之前的节点无限延伸（此时 `getEndTime()` 为 `null`）
 - `global` 缺省为 `PHIRA_EFFECT_DEFAULT_GLOBAL`（`false`），即只影响谱面、不影响 UI
-- 每个 uniform 的时间区间都被裁剪进特效自身的区间，直接 `getValueAt(beats)` 即可
+- uniform 的序列是**特效局部时间**，求值走 `effect.evalVar(name, beats)`（下一节详述）
 - 特效序列的 id 形如 `#${line}.fx`（`EFFECT_SEQUENCE_ID_PREFIX`），只是为了对齐 RPE 侧「序列归属某条线」的编号习惯，**与判定线无关**
 
 ### 作用范围（PhiZone 的 `targetRange`）
@@ -637,6 +647,44 @@ kipphi 只负责**解析并保存**：`EffectStartNode.targetRange` 是 `PhiraTa
 编辑走 `Operation`，和别的事件一样支持撤销重做：`EffectAddOperation` / `EffectRemoveOperation` / `EffectPropChangeOperation` / `EffectTimeChangeOperation` / `EffectMoveOperation` / `EffectVarChangeOperation` / `EffectVarRemoveOperation`。
 
 Phira `extra.json` 里的 `effects` 由 `ExtraJsonCompiler` 负责导入导出，`Chart.fromRPEJSON(data, duration, extraJson)` 也会一并读取。
+
+### 动画变量（特效 / 视频）
+
+特效的 uniform 与视频的 `alpha` / `dim` 是同一种东西：`EventNodeSequence`，值是数值或
+vec2/vec3/vec4。它们在 KPA 里**不住在特效/视频里**，而是和别的事件序列一样放在根部的
+`eventNodeSequences`，特效与视频段只存 ID：
+
+```json
+{
+  "effects": [
+    { "startTime": [2, 0, 1], "endTime": [4, 0, 1], "shader": "chromatic",
+      "vars": { "power": "#0.fx.power" } }
+  ],
+  "video": {
+    "name": { "events": [ { "time": [0, 0, 1], "value": "a.mp4", "alpha": "#video.0.alpha" } ] }
+  },
+  "eventNodeSequences": [
+    { "type": 15, "id": "#0.fx.power", "events": [ ], "final": { } }
+  ]
+}
+```
+
+几条硬约定：
+
+- **时间基准是消费者局部时间**：序列的 `0` 对应该特效/视频段的起点。求值请走
+  `effect.evalVar(name, 谱面拍数)` / `effect.evalVars(beats)` / `videoNode.evalAlpha(beats)`，
+  它们内部减掉起点。直接 `seq.getValueAt()` 拿到的是**局部**时间。
+- **共享**：多个特效/视频段引用同一个 ID 就是同一个序列对象，改一个全改；想各改各的就复制
+  一份。`EffectStartNode.clone()` 只换引用、不深拷贝。
+- **`effectiveBeats` 跟随消费者**：取「引用它的段里最长的那段」，由
+  `chart.refreshAnimVarEffectiveBeats()` 重算（初始化、插入/删除/改时刻、导出前都会调）。
+- **稠密、尾部无限**：任何时刻都有定义，最后一个节点无限延伸。
+- **起点之前的关键帧**没法表示：跨过起点的按 `easingLeft`/`easingRight` 截到 `0` 处（窗口按
+  比例重映射），整段都在起点之前的只留下它的结束值；两种情况都会 warn。
+- **导出 Phira 时反向做**：加上消费者起点，模板缓动展开、表达式/贝塞尔线性化成折线
+  （`RPEChartCompiler.dumpAnimVarSequence`）。
+- 类型：标量用 `EventType.effectVarNumber`，向量用 `EventType.effectVarVector`（长度 3 的
+  数组默认会被当成颜色，所以靠类型强制走向量求值器）。
 
 ---
 

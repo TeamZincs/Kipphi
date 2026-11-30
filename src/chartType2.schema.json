@@ -1004,6 +1004,100 @@
         ]
       }
     },
+    "effects": {
+      "type": "array",
+      "description": "谱面级特效序列列表，下标即 line\n\nEffect node sequence list; the index is `line`",
+      "items": {
+        "type": "object",
+        "description": "特效事件节点序列，序列内的特效互不重叠\n\nEffect event node sequence; segments inside it never overlap",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "序列标识符\n\nSequence identifier"
+          },
+          "line": {
+            "type": "number",
+            "description": "在 effects 数组中的下标，与判定线无关\n\nIndex in the effects array, unrelated to judge lines"
+          },
+          "events": {
+            "type": "array",
+            "description": "按时间升序、互不重叠的特效段\n\nNon-overlapping effect segments, ascending by time",
+            "items": {
+              "type": "object",
+              "description": "单个特效段\n\nSingle effect segment",
+              "properties": {
+                "startTime": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "开始时间[整数, 分子, 分母]\n\nStart time [integer, numerator, denominator]"
+                },
+                "endTime": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "结束时间[整数, 分子, 分母]\n\nEnd time [integer, numerator, denominator]"
+                },
+                "shader": {
+                  "type": "string",
+                  "description": "着色器名：内置名，或以 / 开头的谱面包内路径\n\nShader name: a built-in one, or a pack path starting with /"
+                },
+                "global": {
+                  "type": "boolean",
+                  "description": "是否影响UI元素（连击、暂停按钮等）\n\nWhether the effect also affects UI elements"
+                },
+                "vars": {
+                  "type": "object",
+                  "description": "uniform变量表：变量名 -> 变量序列ID。序列本体在根部的 eventNodeSequences，时间基准是特效局部时间（0 = 该特效的 startTime）\n\nUniform map: name -> animation variable sequence id. The sequence lives in the root `eventNodeSequences` and its time base is local to this effect (0 = the effect's startTime)",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "targetRange": {
+                  "type": "object",
+                  "description": "作用范围（PhiZone Player 扩展），global 为 true 时无效\n\nTarget range (PhiZone Player extension), ignored when `global` is true",
+                  "properties": {
+                    "minZIndex": {
+                      "type": "number",
+                      "description": "最小Z序号，含\n\nMinimum Z index (inclusive)"
+                    },
+                    "maxZIndex": {
+                      "type": "number",
+                      "description": "最大Z序号，不含\n\nMaximum Z index (exclusive)"
+                    },
+                    "exclusive": {
+                      "type": "boolean",
+                      "description": "与另一个范围相交但互不包含时，是否把交集归本特效\n\nWhether to swallow the intersection when two ranges overlap without containment"
+                    }
+                  },
+                  "required": [
+                    "minZIndex",
+                    "maxZIndex"
+                  ]
+                }
+              },
+              "required": [
+                "startTime",
+                "endTime",
+                "shader",
+                "global"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "line",
+          "events"
+        ]
+      }
+    },
     "video": {
       "type": "object",
       "description": "谱面级视频通道\n\nChart-level video channel",
