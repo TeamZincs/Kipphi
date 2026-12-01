@@ -327,11 +327,40 @@ export enum VideoScale {
 }
 
 /**
+ * 谱面里的一个背景视频（KPA2 形状，3.0.0 起）
+ *
+ * `alpha` / `dim` 只存序列 id，本体在根部的 `eventNodeSequences` 里，
+ * 时间基准是**视频局部时间**（0 对应该视频的 `time`）。
+ *
+ * @since 3.0.0
+ */
+export interface BgVideoDataKPA2 {
+    /** 稳定标识符，`alpha`/`dim` 序列 id 以它命名（`#video.<id>.alpha`） */
+    id: string;
+    /** 视频路径（非空） */
+    path: string;
+    /** 起始时间 */
+    time: TimeT;
+    /** 缩放模式，缺省为{@linkcode VideoScale.cropCenter} */
+    scale?: VideoScale;
+    /** 不透明度序列ID，缺省即常量1 */
+    alpha?: string;
+    /** 变暗程度序列ID，缺省即常量0 */
+    dim?: string;
+    /** Z 轴索引（PZP 扩展），缺省 1 —— 背景视频那一层 */
+    zIndex?: number;
+    /** 附加到判定线上（PZP 扩展），缺省表示整屏铺 */
+    attach?: VideoAttachData;
+}
+
+/**
  * 视频事件节点数据
  *
  * 与{@linkcode EventDataKPA2}不同，视频节点没有缓动、宏和求值器，
  * 其值在节点到下一节点之间保持恒定。
  *
+ * @deprecated 3.0.0 起视频改为列表（{@linkcode BgVideoDataKPA2}），
+ * 这里只为读旧数据保留。
  * @since 2.2.0
  */
 export interface VideoEventNodeDataKPA2 {
@@ -802,17 +831,32 @@ export interface ChartDataKPA2 {
         name?: number;
         level?: number;
     };
-    video: {
+    /**
+     * 谱面里的背景视频列表（3.0.0 起）
+     *
+     * 每一项从自己的 `time` 开始、播到**媒体自身时长**结束，时间窗可以重叠
+     * （即多个视频同时播放）。数据层不存时长，播放器从视频源取。
+     *
+     * @since 3.0.0
+     */
+    videos?: BgVideoDataKPA2[];
+    /**
+     * @deprecated 3.0.0 之前的"视频序列"格式，只为读旧数据保留
+     *
+     * 旧格式把视频当成阶梯序列（每段持续到下一个视频开始），与 Phira/PZP
+     * 的语义不符；读入时会按 `name.events[]` 转成 {@linkcode videos}。
+     */
+    video?: {
         /** 视频路径序列 */
         name: VideoEventNodeSequenceDataKPA2;
         /**
-         * @deprecated 视频的变暗序列已改为**按视频段**的相对序列，
-         * 由`name.events[].dim`引用。这里只是为了读旧数据而保留。
+         * @deprecated 视频的变暗序列已改为**按视频**的相对序列，
+         * 由`videos[].dim`引用。这里只是为了读旧数据而保留。
          */
         dim?: EventNodeSequenceDataKPA2<number>;
         /**
-         * @deprecated 视频的不透明度序列已改为**按视频段**的相对序列，
-         * 由`name.events[].alpha`引用。这里只是为了读旧数据而保留。
+         * @deprecated 视频的不透明度序列已改为**按视频**的相对序列，
+         * 由`videos[].alpha`引用。这里只是为了读旧数据而保留。
          */
         alpha?: EventNodeSequenceDataKPA2<number>;
     }

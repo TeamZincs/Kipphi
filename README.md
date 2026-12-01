@@ -550,36 +550,33 @@ list.undo();       // 一次还原全部（按逆序）
 
 ## 视频通道
 
-2.2.0 起，谱面自带一条视频通道，谱面级的只有视频切换序列：
+3.0.0 起，视频是**列表**而不是序列 —— 与 Phira / PZP 的真实结构一致：每个视频从自己的
+`time` 开始，播到**媒体自身时长**结束，时间窗可以重叠（多个视频能同时播放）。
 
 ```ts
-chart.video = {
-    name: VideoEventNodeSequence,      // 视频切换（阶梯型，值在段内恒定）
-};
-```
+chart.videos;                // BgVideo[]
 
-```
-name  |──── A.mp4 ──────────|──── B.mp4 ─────────────────>
-```
-
-不透明度与变暗程度不再是"全谱拉通"的两条序列，而是**挂在每个视频段上**、
-以该段起点为 0 的局部序列（见下一节「动画变量」）：
-
-```ts
-for (const { node, startBeats } of chart.video.name.segments()) {
-    node.value;              // 视频路径，空串表示该段无视频
-    node.scale;              // VideoScale
-    node.alpha;              // EventNodeSequence<number> | null（null = 恒为 1）
-    node.dim;                // EventNodeSequence<number> | null（null = 恒为 0）
-    node.evalAlpha(beats);   // 传**谱面拍数**，内部减掉段起点
-    node.evalDim(beats);
+for (const video of chart.videos) {
+    video.id;                // 稳定标识符，序列 ID 为 #video.<id>.alpha
+    video.path;              // 视频路径（非空）
+    video.time;              // 起始时间
+    video.scale;             // VideoScale
+    video.zIndex;            // PZP 扩展，null = 背景视频层(1)
+    video.attach;            // PZP 扩展，null = 整屏铺
+    video.alpha;             // EventNodeSequence<number> | null（null = 恒 1）
+    video.dim;               // EventNodeSequence<number> | null（null = 恒 0）
+    video.evalAlpha(beats);  // 传**谱面拍数**，内部减掉起点
+    video.evalDim(beats);
+    video.startedAt(beats);  // 只判断起点，结束要看媒体时长
 }
 ```
 
-- 序列强制 `t = [0,0,1]` 有节点，缺则自动补空路径节点
+- **时长不在数据里**：结束时刻 = 起点 + 媒体时长，由播放器从视频源取
 - `scale` 用 `VideoScale`（`cropCenter` / `inside` / `fit`），与 Phira 一一对应，可用 `toPhiraScale` / `fromPhiraScale` 转换
-- `name` 本身不进 `chart.sequenceMap`；`alpha`/`dim` 会进去，ID 形如 `#video.0.alpha`
-- 旧格式（谱面级 `video.alpha` / `video.dim`）读入时会按段切片迁移，切片本身不算告警
+- `alpha`/`dim` 是**视频局部时间**的序列，会登记进 `chart.sequenceMap`
+- 增删改走 `Op.BgVideo*Operation`，列表操作详见 [BG_VIDEO.md](./BG_VIDEO.md)
+- 旧格式（`video.name.events[]` 阶梯序列、谱面级 `video.alpha`/`video.dim`）读入时自动迁移，
+  空路径条目会告警并丢弃（新模型没有"此刻起没有视频"这种语义）
 
 ---
 

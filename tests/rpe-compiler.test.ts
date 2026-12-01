@@ -1114,17 +1114,17 @@ describe("PZP 扩展属性", () => {
             }],
         };
         const chart = Chart.fromRPEJSON(rpeChartData([rpeLine({ moveXEvents: [idleEvent()] })]), 10, extra as any);
-        const segment = [...chart.video.name.segments()][0]!;
-        expect(segment.node.zIndex).toBe(2.5);
-        expect(segment.node.attach!.line).toBe(0);
-        expect(segment.node.attach!.scaleXMode).toBe(1);
+        const video = chart.videos[0]!;
+        expect(video.zIndex).toBe(2.5);
+        expect(video.attach!.line).toBe(0);
+        expect(video.attach!.scaleXMode).toBe(1);
 
         // KPA 往返
         const dumped = chart.dumpKPA();
-        expect(dumped.video.name.events[0]!.zIndex).toBe(2.5);
-        expect(dumped.video.name.events[0]!.attach!.positionXFactor).toBe(2);
+        expect(dumped.videos![0]!.zIndex).toBe(2.5);
+        expect(dumped.videos![0]!.attach!.positionXFactor).toBe(2);
         const reloaded = Chart.fromKPAJSON(dumped);
-        const node = [...reloaded.video.name.segments()][0]!.node;
+        const node = reloaded.videos[0]!;
         expect(node.zIndex).toBe(2.5);
         expect(node.attach!.scaleXMode).toBe(1);
 

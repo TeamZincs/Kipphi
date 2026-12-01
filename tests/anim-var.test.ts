@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+    BgVideo,
     Chart,
     EasingType,
     EventType,
@@ -429,31 +430,44 @@ describe("动画变量 / 视频", () => {
         },
     ]);
 
-    it("alpha/dim 按视频段相对化", () => {
+    it("alpha/dim 是视频局部时间", () => {
         const chart = twoVideos();
-        const [first, second] = [...chart.video.name.segments()];
+        const [first, second] = BgVideo.sort(chart.videos);
         expect(first!.startBeats).toBe(0);
-        expect(first!.node.alpha!.getValueAt(1)).toBeCloseTo(0.5);
-        expect(first!.node.dim!.getValueAt(3)).toBe(0.25);
-        // 第二段的变量以2拍为0
-        expect(second!.node.time).toEqual([2, 0, 1]);
-        expect(second!.node.dim!.getValueAt(0)).toBe(0);
-        expect(second!.node.dim!.getValueAt(2)).toBeCloseTo(1);
-        expect(second!.node.evalDim(3)).toBeCloseTo(0.5);
+        expect(first!.alpha!.getValueAt(1)).toBeCloseTo(0.5);
+        expect(first!.dim!.getValueAt(3)).toBe(0.25);
+        // 第二个视频的变量以它自己的起点（2 拍）为 0
+        expect(second!.time).toEqual([2, 0, 1]);
+        expect(second!.dim!.getValueAt(0)).toBe(0);
+        expect(second!.dim!.getValueAt(2)).toBeCloseTo(1);
+        expect(second!.evalDim(3)).toBeCloseTo(0.5);
     });
 
-    it("KPA里按段存ID，重新读回等价", () => {
+    it("视频之间不互相截断（结束由媒体时长决定）", () => {
+        const chart = twoVideos();
+        const [first, second] = BgVideo.sort(chart.videos);
+        // 第二个视频开始之后，第一个视频的序列仍然可求值
+        expect(first!.startedAt(3)).toBe(true);
+        expect(first!.evalAlpha(3)).toBe(1);
+        expect(second!.startedAt(1)).toBe(false);
+        expect(second!.startedAt(3)).toBe(true);
+    });
+
+    it("KPA里按视频存ID，重新读回等价", () => {
         const chart = twoVideos();
         const kpa = chart.dumpKPA();
-        const events = kpa.video.name.events;
-        expect(events[0]!.alpha).toBe("#video.0.alpha");
-        expect(events[1]!.dim).toBe("#video.1.dim");
-        expect(kpa.eventNodeSequences.some(seq => seq.id === "#video.1.dim")).toBe(true);
+        const dumped = kpa.videos!;
+        expect(dumped).toHaveLength(2);
+        const [first, second] = BgVideo.sort(chart.videos);
+        expect(dumped[0]!.id).toBe(first!.id);
+        expect(dumped[0]!.alpha).toBe(`#video.${first!.id}.alpha`);
+        expect(dumped[1]!.dim).toBe(`#video.${second!.id}.dim`);
+        expect(kpa.eventNodeSequences.some(seq => seq.id === dumped[1]!.dim)).toBe(true);
 
         const reloaded = Chart.fromKPAJSON(kpa);
-        const [, second] = [...reloaded.video.name.segments()];
-        expect(second!.node.evalDim(3)).toBeCloseTo(0.5);
-        expect(second!.node.evalAlpha(3)).toBe(0.5);
+        const [, secondBack] = BgVideo.sort(reloaded.videos);
+        expect(secondBack!.evalDim(3)).toBeCloseTo(0.5);
+        expect(secondBack!.evalAlpha(3)).toBe(0.5);
     });
 
     it("导出Phira时把段起点加回去", () => {
@@ -535,7 +549,7 @@ describe("动画变量 / 旧格式兼容", () => {
         expect(dumped.eventNodeSequences.some(seq => seq.id === ref)).toBe(true);
     });
 
-    it("谱面级 video.alpha/dim 会按视频段切片迁移", () => {
+    it("旧格式 video.name + 谱面级 alpha/dim 会迁移成视频列表", () => {
         const data = baseKPA();
         (data as any).video = {
             name: {
@@ -545,7 +559,7 @@ describe("动画变量 / 旧格式兼容", () => {
                     { time: [2, 0, 1], value: "b.mp4", scale: 0 },
                 ],
             },
-            // 全谱拉通：alpha 0→1、dim 1→0，都铺在 [0, 4)
+            // 旧旧格式：全谱拉通，alpha 0→1、dim 1→0，都铺在 [0, 4)
             alpha: {
                 id: "@video.alpha", type: EventType.videoAlpha,
                 events: [event(0, 1, [0, 0, 1], [4, 0, 1])],
@@ -559,18 +573,20 @@ describe("动画变量 / 旧格式兼容", () => {
         };
 
         const chart = Chart.fromKPAJSON(data as unknown as ChartDataKPA2);
-        const [first, second] = [...chart.video.name.segments()];
-        expect(first!.node.evalAlpha(1)).toBeCloseTo(0.25);
-        expect(first!.node.evalDim(1)).toBeCloseTo(0.75);
-        // 第二段从2拍开始，序列重新以0为起点，取值接着原曲线
-        expect(second!.node.evalAlpha(3)).toBeCloseTo(0.75);
-        expect(second!.node.evalDim(3)).toBeCloseTo(0.25);
+        expect(chart.videos).toHaveLength(2);
+        const [first, second] = BgVideo.sort(chart.videos);
+        expect(first!.path).toBe("a.mp4");
+        expect(first!.evalAlpha(1)).toBeCloseTo(0.25);
+        expect(first!.evalDim(1)).toBeCloseTo(0.75);
+        // 第二个视频的序列以它自己的起点（2 拍）为 0，取值接着原曲线
+        expect(second!.evalAlpha(3)).toBeCloseTo(0.75);
+        expect(second!.evalDim(3)).toBeCloseTo(0.25);
 
-        // 导出时不再写谱面级序列，而是按段存ID
+        // 导出时不再写旧格式，而是视频列表 + 序列ID
         const dumped = chart.dumpKPA();
-        expect((dumped.video as { alpha?: unknown }).alpha).toBeUndefined();
-        expect(dumped.video.name.events[1]!.alpha).toBe(second!.node.alpha!.id);
-        expect(dumped.video.name.events[1]!.dim).toBe(second!.node.dim!.id);
+        expect((dumped as { video?: unknown }).video).toBeUndefined();
+        expect(dumped.videos![1]!.alpha).toBe(second!.alpha!.id);
+        expect(dumped.videos![1]!.dim).toBe(second!.dim!.id);
     });
 
     it("视频变量序列的ID在KPA往返里保持稳定", () => {
@@ -580,10 +596,30 @@ describe("动画变量 / 旧格式兼容", () => {
         ]);
         const first = chart.dumpKPA();
         const second = Chart.fromKPAJSON(first).dumpKPA();
-        expect(second.video.name.events.map(each => each.alpha))
-            .toEqual(first.video.name.events.map(each => each.alpha));
-        expect(second.video.name.events.map(each => each.dim))
-            .toEqual(first.video.name.events.map(each => each.dim));
+        expect(second.videos!.map(each => each.alpha))
+            .toEqual(first.videos!.map(each => each.alpha));
+        expect(second.videos!.map(each => each.dim))
+            .toEqual(first.videos!.map(each => each.dim));
+        expect(second.videos!.map(each => each.id))
+            .toEqual(first.videos!.map(each => each.id));
+    });
+
+    it("空路径条目被丢弃并告警", () => {
+        const data = baseKPA();
+        (data as any).video = {
+            name: {
+                id: "@video.name",
+                events: [
+                    { time: [0, 0, 1], value: "", scale: 0 },
+                    { time: [2, 0, 1], value: "b.mp4", scale: 0 },
+                ],
+            },
+        };
+        const warnings = captureWarnings(() => Chart.fromKPAJSON(data as unknown as ChartDataKPA2));
+        const chart = Chart.fromKPAJSON(data as unknown as ChartDataKPA2);
+        expect(chart.videos).toHaveLength(1);
+        expect(chart.videos[0]!.path).toBe("b.mp4");
+        expect(warnings.filter(w => /Video path is empty/i.test(w))).not.toHaveLength(0);
     });
 });
 

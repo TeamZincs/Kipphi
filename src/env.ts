@@ -37,6 +37,7 @@ const
     MACRO = 0xD00,
     EFFECT = 0xE00,
     INTERNAL = 0xF00,
+    VIDEO = 0x1000,
 
     OCCPIED = 0x10,
     INVALID_DATA = 0x20, // 一般是指读取谱面时的无效事件类型、缓动号等等
@@ -121,6 +122,9 @@ export enum ERROR_IDS {
     EFFECT_TIME_OVERLAP =                           EFFECT     | INVALID_USAGE | 2,
     /** 特效/视频引用了不存在的动画变量序列ID */
     ANIM_VAR_SEQUENCE_NOT_FOUND =                   EFFECT     | INVALID_USAGE | 3,
+
+    /** 视频路径为空串。Phira/PZP 里没有"空视频"这种语义，空 path 就是脏数据 */
+    VIDEO_PATH_EMPTY =                              VIDEO      | INVALID_DATA  | 0,
 }
 
 export const ERRORS = {
@@ -255,6 +259,8 @@ export const ERRORS = {
         `Effect at ${toTimeString(time)} overlaps another effect in sequence '${id}'`,
     ANIM_VAR_SEQUENCE_NOT_FOUND: (id: string, pos: string) =>
         `Animation variable sequence '${id}' not found (it should be in eventNodeSequences). At ${pos}`,
+    VIDEO_PATH_EMPTY: (pos: string) =>
+        `Video path is empty (dropped). At ${pos}`,
     INVALID_NOTE_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) =>
         `Invalid note data: '${field}' should be ${expected} but seen '${seen}'. At ${pos}`,
     INVALID_EVENT_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) =>

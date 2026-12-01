@@ -3,7 +3,7 @@ import { EventNodeSequence } from "./event";
 import { type EventDataRPELike, type TimeT } from "./chartTypes";
 import { PhiraAnimVar, PhiraEffect, PhiraExtraJson, PhiraVideo } from "./extraTypes";
 import { RPEChartCompiler } from "./rpeChartCompiler";
-import { toPhiraScale } from "./video";
+import { BgVideo, toPhiraScale } from "./video";
 
 /**
  * 将Phira的动画变量转换为RPE风格的事件数据列表
@@ -105,27 +105,24 @@ export class ExtraJsonCompiler {
     dumpVideos(): PhiraVideo[] {
         const chart = this.chart;
         const ret: PhiraVideo[] = [];
-        for (const { node, startBeats, endBeats } of chart.video.name.segments()) {
-            if (!node.value) {
-                continue; // 无视频
-            }
-            // 最后一个视频段一直持续到谱面结束
-            const to = endBeats === Infinity ? chart.getEffectiveBeats() : endBeats;
-            // 变量序列是**段局部时间**，Phira要绝对时间 → 把段起点作为偏移
-            const length = Math.max(to - startBeats, 0);
+        const EB = chart.getEffectiveBeats();
+        for (const video of BgVideo.sort(chart.videos)) {
+            const startBeats = video.startBeats;
+            // 变量序列是**视频局部时间**，Phira要绝对时间 → 把起点作为偏移
+            const length = Math.max(EB - startBeats, 0);
             ret.push({
-                path: node.value,
-                time: node.time,
-                scale: toPhiraScale(node.scale),
-                alpha: node.alpha
-                    ? this.dumpAnimVar(node.alpha, 0, length, startBeats)
-                    : node.evalAlpha(startBeats),
-                dim: node.dim
-                    ? this.dumpAnimVar(node.dim, 0, length, startBeats)
-                    : node.evalDim(startBeats),
+                path: video.path,
+                time: [...video.time] as TimeT,
+                scale: toPhiraScale(video.scale),
+                alpha: video.alpha
+                    ? this.dumpAnimVar(video.alpha, 0, length, startBeats)
+                    : video.evalAlpha(startBeats),
+                dim: video.dim
+                    ? this.dumpAnimVar(video.dim, 0, length, startBeats)
+                    : video.evalDim(startBeats),
                 // PZP 扩展：zIndex 与 attach 原样带回去
-                ...(node.zIndex !== null ? { zIndex: node.zIndex } : {}),
-                ...(node.attach ? { attach: { ...node.attach } } : {})
+                ...(video.zIndex !== null ? { zIndex: video.zIndex } : {}),
+                ...(video.attach ? { attach: { ...video.attach } } : {})
             });
         }
         return ret;

@@ -1,1358 +1,1332 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "type": "object",
-  "title": "ChartDataKPA2",
-  "description": "KPA2 格式谱面数据根对象\n\nRoot object of KPA2 format chart data",
-  "properties": {
-    "$schema": {
-      "type": "string",
-      "description": "JSON Schema版本标识符\n\nJSON Schema version identifier"
-    },
-    "version": {
-      "type": "number",
-      "description": "谱面版本号\n\nChart version number"
-    },
-    "offset": {
-      "type": "number",
-      "description": "谱面偏移（以毫秒计量）\n\nChart offset (in milliseconds)"
-    },
-    "duration": {
-      "type": "number",
-      "description": "音乐时长\n\nMusic duration"
-    },
-    "info": {
-      "type": "object",
-      "description": "谱面元数据信息\n\nChart metadata information",
-      "properties": {
-        "level": {
-          "type": "string",
-          "description": "谱面难度等级\n\nChart difficulty level"
-        },
-        "name": {
-          "type": "string",
-          "description": "谱面名称\n\nChart name"
-        },
-        "charter": {
-          "type": "string",
-          "description": "谱师名称\n\nCharter name"
-        },
-        "illustrator": {
-          "type": "string",
-          "description": "画师名称\n\nIllustrator name"
-        },
-        "composer": {
-          "type": "string",
-          "description": "曲师名称\n\nComposer name"
-        }
-      },
-      "required": [
-        "level",
-        "name",
-        "charter",
-        "illustrator",
-        "composer"
-      ]
-    },
-    "ui": {
-      "type": "object",
-      "description": "UI 组件配置\n\nUI component configuration",
-      "properties": {
-        "pause": {
-          "type": "number",
-          "description": "暂停按钮绑定位置（null 为不绑定）\n\nPause button binding position (null means not bound)"
-        },
-        "combonumber": {
-          "type": "number",
-          "description": "连击数字绑定位置（null 为不绑定）\n\nCombo number binding position (null means not bound)"
-        },
-        "combo": {
-          "type": "number",
-          "description": "连击标识绑定位置（null 为不绑定）\n\nCombo label binding position (null means not bound)"
-        },
-        "score": {
-          "type": "number",
-          "description": "分数显示绑定位置（null 为不绑定）\n\nScore display binding position (null means not bound)"
-        },
-        "bar": {
-          "type": "number",
-          "description": "进度条绑定位置（null 为不绑定）\n\nProgress bar binding position (null means not bound)"
-        },
-        "name": {
-          "type": "number",
-          "description": "曲名显示绑定位置（null 为不绑定）\n\nSong name display binding position (null means not bound)"
-        },
-        "level": {
-          "type": "number",
-          "description": "难度等级显示绑定位置（null 为不绑定）\n\nDifficulty level display binding position (null means not bound)"
-        }
-      }
-    },
-    "templateEasings": {
-      "type": "array",
-      "description": "模板缓动定义列表\n\nTemplate easing definition list",
-      "items": {
-        "type": "object",
-        "description": "模板缓动定义\n\nTemplate easing definition",
-        "properties": {
-          "content": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "title": "ChartDataKPA2",
+    "description": "KPA2 格式谱面数据根对象\n\nRoot object of KPA2 format chart data",
+    "properties": {
+        "$schema": {
             "type": "string",
-            "description": "缓动内容（序列ID）\n\nEasing content (sequence ID)"
-          },
-          "name": {
-            "type": "string",
-            "description": "缓动名称\n\nEasing name"
-          }
+            "description": "JSON Schema版本标识符\n\nJSON Schema version identifier"
         },
-        "required": [
-          "content",
-          "name"
-        ]
-      }
-    },
-    "wrapperEasings": {
-      "type": "array",
-      "description": "包装器缓动定义列表\n\nWrapper easing definition list",
-      "items": {
-        "type": "object",
-        "description": "包装器缓动定义\n\nWrapper easing definition",
-        "properties": {
-          "jsExpr": {
-            "type": "string",
-            "description": "JavaScript表达式\n\nJavaScript expression"
-          },
-          "start": {
+        "version": {
             "type": "number",
-            "description": "起始值\n\nStart value"
-          },
-          "end": {
-            "type": "number",
-            "description": "结束值\n\nEnd value"
-          },
-          "id": {
-            "type": "string",
-            "description": "缓动标识符\n\nEasing identifier"
-          }
+            "description": "谱面版本号\n\nChart version number"
         },
-        "required": [
-          "jsExpr",
-          "start",
-          "end",
-          "id"
-        ]
-      }
-    },
-    "eventNodeSequences": {
-      "type": "array",
-      "description": "事件节点序列列表\n\nEvent node sequence list",
-      "items": {
-        "type": "object",
-        "description": "事件节点序列\n\nEvent node sequence",
-        "properties": {
-          "events": {
+        "offset": {
+            "type": "number",
+            "description": "谱面偏移（以毫秒计量）\n\nChart offset (in milliseconds)"
+        },
+        "duration": {
+            "type": "number",
+            "description": "音乐时长\n\nMusic duration"
+        },
+        "info": {
+            "type": "object",
+            "description": "谱面元数据信息\n\nChart metadata information",
+            "properties": {
+                "level": {
+                    "type": "string",
+                    "description": "谱面难度等级\n\nChart difficulty level"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "谱面名称\n\nChart name"
+                },
+                "charter": {
+                    "type": "string",
+                    "description": "谱师名称\n\nCharter name"
+                },
+                "illustrator": {
+                    "type": "string",
+                    "description": "画师名称\n\nIllustrator name"
+                },
+                "composer": {
+                    "type": "string",
+                    "description": "曲师名称\n\nComposer name"
+                }
+            },
+            "required": [
+                "level",
+                "name",
+                "charter",
+                "illustrator",
+                "composer"
+            ]
+        },
+        "ui": {
+            "type": "object",
+            "description": "UI 组件配置\n\nUI component configuration",
+            "properties": {
+                "pause": {
+                    "type": "number",
+                    "description": "暂停按钮绑定位置（null 为不绑定）\n\nPause button binding position (null means not bound)"
+                },
+                "combonumber": {
+                    "type": "number",
+                    "description": "连击数字绑定位置（null 为不绑定）\n\nCombo number binding position (null means not bound)"
+                },
+                "combo": {
+                    "type": "number",
+                    "description": "连击标识绑定位置（null 为不绑定）\n\nCombo label binding position (null means not bound)"
+                },
+                "score": {
+                    "type": "number",
+                    "description": "分数显示绑定位置（null 为不绑定）\n\nScore display binding position (null means not bound)"
+                },
+                "bar": {
+                    "type": "number",
+                    "description": "进度条绑定位置（null 为不绑定）\n\nProgress bar binding position (null means not bound)"
+                },
+                "name": {
+                    "type": "number",
+                    "description": "曲名显示绑定位置（null 为不绑定）\n\nSong name display binding position (null means not bound)"
+                },
+                "level": {
+                    "type": "number",
+                    "description": "难度等级显示绑定位置（null 为不绑定）\n\nDifficulty level display binding position (null means not bound)"
+                }
+            }
+        },
+        "templateEasings": {
             "type": "array",
-            "description": "事件列表\n\nEvent list",
+            "description": "模板缓动定义列表\n\nTemplate easing definition list",
             "items": {
-              "type": "object",
-              "description": "单个事件数据\n\nSingle event data",
-              "properties": {
-                "startTime": {
-                  "type": "array",
-                  "items": {
-                    "type": "number"
-                  },
-                  "minItems": 3,
-                  "maxItems": 3,
-                  "description": "开始时间[整数, 分子, 分母]\n\nStart time [integer, numerator, denominator]"
-                },
-                "endTime": {
-                  "type": "array",
-                  "items": {
-                    "type": "number"
-                  },
-                  "minItems": 3,
-                  "maxItems": 3,
-                  "description": "结束时间[整数, 分子, 分母]\n\nEnd time [integer, numerator, denominator]"
-                },
-                "start": {
-                  "description": "开始值\n\nStart value"
-                },
-                "end": {
-                  "description": "结束值\n\nEnd value"
-                },
-                "macroStart": {
-                  "oneOf": [
-                    {
-                      "type": "array",
-                      "items": [
-                        {
-                          "type": "string",
-                          "description": "宏 ID\n\nMacro ID"
-                        },
-                        {
-                          "type": "number",
-                          "description": "原型编号\n\nProto number"
-                        }
-                      ],
-                      "minItems": 2,
-                      "maxItems": 2,
-                      "description": "宏开始值（元组形式）\n\nMacro start value (tuple form)"
-                    },
-                    {
-                      "type": "string",
-                      "description": "宏开始值（字符串形式）\n\nMacro start value (string form)"
-                    }
-                  ],
-                  "description": "宏开始值（如果使用宏计算起始值）\n\nMacro start value (if using macro to calculate start value)"
-                },
-                "macroEnd": {
-                  "oneOf": [
-                    {
-                      "type": "array",
-                      "items": [
-                        {
-                          "type": "string",
-                          "description": "宏 ID\n\nMacro ID"
-                        },
-                        {
-                          "type": "number",
-                          "description": "原型编号\n\nProto number"
-                        }
-                      ],
-                      "minItems": 2,
-                      "maxItems": 2,
-                      "description": "宏结束值（元组形式）\n\nMacro end value (tuple form)"
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ],
-                  "description": "宏结束值（如果使用宏计算结束值）\n\nMacro end value (if using macro to calculate end value)"
-                },
-                "macroStartTime": {
-                  "oneOf": [
-                    {
-                      "type": "array",
-                      "items": [
-                        {
-                          "type": "string",
-                          "description": "宏 ID\n\nMacro ID"
-                        },
-                        {
-                          "type": "number",
-                          "description": "原型编号\n\nProto number"
-                        }
-                      ],
-                      "minItems": 2,
-                      "maxItems": 2
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ],
-                  "description": "宏开始时间（如果使用宏计算开始时间）\n\nMacro start time (if using macro to calculate start time)"
-                },
-                "startLinkedMacro": {
-                  "type": "array",
-                  "description": "起始时间关联的宏链接列表\n\nLinked macro list for start time",
-                  "items": {
-                    "type": "array",
-                    "items": [
-                      {
+                "type": "object",
+                "description": "模板缓动定义\n\nTemplate easing definition",
+                "properties": {
+                    "content": {
                         "type": "string",
-                        "pattern": "^(value|time):.+$",
-                        "description": "宏类型和 ID（格式：value:id 或 time:id）\n\nMacro type and ID (format: value:id or time:id)"
-                      },
-                      {
-                        "type": "number",
-                        "description": "节点 ID\n\nNode ID"
-                      }
-                    ],
-                    "minItems": 2,
-                    "maxItems": 2
-                  }
-                },
-                "endLinkedMacro": {
-                  "type": "array",
-                  "description": "结束时间关联的宏链接列表\n\nLinked macro list for end time",
-                  "items": {
-                    "type": "array",
-                    "items": [
-                      {
+                        "description": "缓动内容（序列ID）\n\nEasing content (sequence ID)"
+                    },
+                    "name": {
                         "type": "string",
-                        "pattern": "^(value|time):.+$",
-                        "description": "宏类型和 ID（格式：value:id 或 time:id）\n\nMacro type and ID (format: value:id or time:id)"
-                      },
-                      {
-                        "type": "number",
-                        "description": "节点 ID\n\nNode ID"
-                      }
-                    ],
-                    "minItems": 2,
-                    "maxItems": 2
-                  }
+                        "description": "缓动名称\n\nEasing name"
+                    }
                 },
-                "evaluator": {
-                  "type": "object",
-                  "description": "求值器\n\nEvaluator",
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "type": {
-                          "type": "number",
-                          "enum": [
-                            0
-                          ],
-                          "description": "求值器类型 (eased)\n\nEvaluator type (eased)"
+                "required": [
+                    "content",
+                    "name"
+                ]
+            }
+        },
+        "wrapperEasings": {
+            "type": "array",
+            "description": "包装器缓动定义列表\n\nWrapper easing definition list",
+            "items": {
+                "type": "object",
+                "description": "包装器缓动定义\n\nWrapper easing definition",
+                "properties": {
+                    "jsExpr": {
+                        "type": "string",
+                        "description": "JavaScript表达式\n\nJavaScript expression"
+                    },
+                    "start": {
+                        "type": "number",
+                        "description": "起始值\n\nStart value"
+                    },
+                    "end": {
+                        "type": "number",
+                        "description": "结束值\n\nEnd value"
+                    },
+                    "id": {
+                        "type": "string",
+                        "description": "缓动标识符\n\nEasing identifier"
+                    }
+                },
+                "required": [
+                    "jsExpr",
+                    "start",
+                    "end",
+                    "id"
+                ]
+            }
+        },
+        "eventNodeSequences": {
+            "type": "array",
+            "description": "事件节点序列列表\n\nEvent node sequence list",
+            "items": {
+                "type": "object",
+                "description": "事件节点序列\n\nEvent node sequence",
+                "properties": {
+                    "events": {
+                        "type": "array",
+                        "description": "事件列表\n\nEvent list",
+                        "items": {
+                            "type": "object",
+                            "description": "单个事件数据\n\nSingle event data",
+                            "properties": {
+                                "startTime": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "number"
+                                    },
+                                    "minItems": 3,
+                                    "maxItems": 3,
+                                    "description": "开始时间[整数, 分子, 分母]\n\nStart time [integer, numerator, denominator]"
+                                },
+                                "endTime": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "number"
+                                    },
+                                    "minItems": 3,
+                                    "maxItems": 3,
+                                    "description": "结束时间[整数, 分子, 分母]\n\nEnd time [integer, numerator, denominator]"
+                                },
+                                "start": {
+                                    "description": "开始值\n\nStart value"
+                                },
+                                "end": {
+                                    "description": "结束值\n\nEnd value"
+                                },
+                                "macroStart": {
+                                    "oneOf": [
+                                        {
+                                            "type": "array",
+                                            "items": [
+                                                {
+                                                    "type": "string",
+                                                    "description": "宏 ID\n\nMacro ID"
+                                                },
+                                                {
+                                                    "type": "number",
+                                                    "description": "原型编号\n\nProto number"
+                                                }
+                                            ],
+                                            "minItems": 2,
+                                            "maxItems": 2,
+                                            "description": "宏开始值（元组形式）\n\nMacro start value (tuple form)"
+                                        },
+                                        {
+                                            "type": "string",
+                                            "description": "宏开始值（字符串形式）\n\nMacro start value (string form)"
+                                        }
+                                    ],
+                                    "description": "宏开始值（如果使用宏计算起始值）\n\nMacro start value (if using macro to calculate start value)"
+                                },
+                                "macroEnd": {
+                                    "oneOf": [
+                                        {
+                                            "type": "array",
+                                            "items": [
+                                                {
+                                                    "type": "string",
+                                                    "description": "宏 ID\n\nMacro ID"
+                                                },
+                                                {
+                                                    "type": "number",
+                                                    "description": "原型编号\n\nProto number"
+                                                }
+                                            ],
+                                            "minItems": 2,
+                                            "maxItems": 2,
+                                            "description": "宏结束值（元组形式）\n\nMacro end value (tuple form)"
+                                        },
+                                        {
+                                            "type": "string"
+                                        }
+                                    ],
+                                    "description": "宏结束值（如果使用宏计算结束值）\n\nMacro end value (if using macro to calculate end value)"
+                                },
+                                "macroStartTime": {
+                                    "oneOf": [
+                                        {
+                                            "type": "array",
+                                            "items": [
+                                                {
+                                                    "type": "string",
+                                                    "description": "宏 ID\n\nMacro ID"
+                                                },
+                                                {
+                                                    "type": "number",
+                                                    "description": "原型编号\n\nProto number"
+                                                }
+                                            ],
+                                            "minItems": 2,
+                                            "maxItems": 2
+                                        },
+                                        {
+                                            "type": "string"
+                                        }
+                                    ],
+                                    "description": "宏开始时间（如果使用宏计算开始时间）\n\nMacro start time (if using macro to calculate start time)"
+                                },
+                                "startLinkedMacro": {
+                                    "type": "array",
+                                    "description": "起始时间关联的宏链接列表\n\nLinked macro list for start time",
+                                    "items": {
+                                        "type": "array",
+                                        "items": [
+                                            {
+                                                "type": "string",
+                                                "pattern": "^(value|time):.+$",
+                                                "description": "宏类型和 ID（格式：value:id 或 time:id）\n\nMacro type and ID (format: value:id or time:id)"
+                                            },
+                                            {
+                                                "type": "number",
+                                                "description": "节点 ID\n\nNode ID"
+                                            }
+                                        ],
+                                        "minItems": 2,
+                                        "maxItems": 2
+                                    }
+                                },
+                                "endLinkedMacro": {
+                                    "type": "array",
+                                    "description": "结束时间关联的宏链接列表\n\nLinked macro list for end time",
+                                    "items": {
+                                        "type": "array",
+                                        "items": [
+                                            {
+                                                "type": "string",
+                                                "pattern": "^(value|time):.+$",
+                                                "description": "宏类型和 ID（格式：value:id 或 time:id）\n\nMacro type and ID (format: value:id or time:id)"
+                                            },
+                                            {
+                                                "type": "number",
+                                                "description": "节点 ID\n\nNode ID"
+                                            }
+                                        ],
+                                        "minItems": 2,
+                                        "maxItems": 2
+                                    }
+                                },
+                                "evaluator": {
+                                    "type": "object",
+                                    "description": "求值器\n\nEvaluator",
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "type": {
+                                                    "type": "number",
+                                                    "enum": [
+                                                        0
+                                                    ],
+                                                    "description": "求值器类型 (eased)\n\nEvaluator type (eased)"
+                                                },
+                                                "interpretedAs": {
+                                                    "type": "number",
+                                                    "enum": [
+                                                        0,
+                                                        1,
+                                                        2
+                                                    ],
+                                                    "description": "文本缓动解释方式 (0: str, 1: int, 2: float)，仅用于文本类型事件\n\nText easing interpretation method (0: str, 1: int, 2: float), only used for text type events"
+                                                },
+                                                "easing": {
+                                                    "type": "object",
+                                                    "description": "缓动数据\n\nEasing data",
+                                                    "oneOf": [
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "type": {
+                                                                    "type": "number",
+                                                                    "enum": [
+                                                                        0
+                                                                    ],
+                                                                    "description": "缓动类型 (normal)\n\nEasing type (normal)"
+                                                                },
+                                                                "identifier": {
+                                                                    "type": "number",
+                                                                    "description": "标识符\n\nIdentifier"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "type",
+                                                                "identifier"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "type": {
+                                                                    "type": "number",
+                                                                    "enum": [
+                                                                        1
+                                                                    ],
+                                                                    "description": "缓动类型 (template)\n\nEasing type (template)"
+                                                                },
+                                                                "identifier": {
+                                                                    "type": "string",
+                                                                    "description": "标识符\n\nIdentifier"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "type",
+                                                                "identifier"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "type": {
+                                                                    "type": "number",
+                                                                    "enum": [
+                                                                        4
+                                                                    ],
+                                                                    "description": "缓动类型 (wrapper)\n\nEasing type (wrapper)"
+                                                                },
+                                                                "identifier": {
+                                                                    "type": "string",
+                                                                    "description": "标识符\n\nIdentifier"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "type",
+                                                                "identifier"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "type": {
+                                                                    "type": "number",
+                                                                    "enum": [
+                                                                        2
+                                                                    ],
+                                                                    "description": "缓动类型 (bezier)\n\nEasing type (bezier)"
+                                                                },
+                                                                "bezier": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "number"
+                                                                    },
+                                                                    "minItems": 4,
+                                                                    "maxItems": 4,
+                                                                    "description": "贝塞尔控制点坐标 [x1, y1, x2, y2]\n\nBezier control point coordinates [x1, y1, x2, y2]"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "type",
+                                                                "bezier"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "type": {
+                                                                    "type": "number",
+                                                                    "enum": [
+                                                                        3
+                                                                    ],
+                                                                    "description": "缓动类型 (segmented)\n\nEasing type (segmented)"
+                                                                },
+                                                                "left": {
+                                                                    "type": "number",
+                                                                    "description": "左边界\n\nLeft boundary"
+                                                                },
+                                                                "right": {
+                                                                    "type": "number",
+                                                                    "description": "右边界\n\nRight boundary"
+                                                                },
+                                                                "inner": {
+                                                                    "$ref": "#/properties/eventNodeSequences/items/properties/events/items/properties/evaluator/oneOf/0/properties/easing",
+                                                                    "description": "内部缓动数据\n\nInner easing data"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "type",
+                                                                "left",
+                                                                "right",
+                                                                "inner"
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "type",
+                                                "easing"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "type": {
+                                                    "type": "number",
+                                                    "enum": [
+                                                        1
+                                                    ],
+                                                    "description": "求值器类型(expressionbased)\n\nEvaluator type (expression-based)"
+                                                },
+                                                "jsExpr": {
+                                                    "type": "string",
+                                                    "description": "JavaScript表达式\n\nJavaScript expression"
+                                                }
+                                            },
+                                            "required": [
+                                                "type",
+                                                "jsExpr"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "type": {
+                                                    "type": "number",
+                                                    "enum": [
+                                                        2
+                                                    ],
+                                                    "description": "求值器类型(macro)\n\nEvaluator type (macro)"
+                                                },
+                                                "name": {
+                                                    "type": "string",
+                                                    "description": "宏名称\n\nMacro name"
+                                                },
+                                                "compiled": {
+                                                    "type": "string",
+                                                    "description": "编译后的JavaScript表达式\n\nCompiled JavaScript expression"
+                                                }
+                                            },
+                                            "required": [
+                                                "type",
+                                                "name",
+                                                "compiled"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "startTime",
+                                "endTime",
+                                "start",
+                                "end",
+                                "evaluator"
+                            ]
+                        }
+                    },
+                    "id": {
+                        "type": "string",
+                        "description": "事件节点序列标识符\n\nEvent node sequence identifier"
+                    },
+                    "type": {
+                        "type": "number",
+                        "enum": [
+                            0,
+                            1,
+                            2,
+                            3,
+                            4,
+                            5,
+                            6,
+                            7,
+                            8,
+                            9,
+                            10,
+                            11,
+                            12,
+                            13
+                        ],
+                        "description": "事件类型(moveX, moveY, rotate, alpha, speed, easing, bpm, scaleX, scaleY, text, color, video, videoAlpha, videoDim)\n\nEvent type (moveX, moveY, rotate, alpha, speed, easing, bpm, scaleX, scaleY, text, color, video, videoAlpha, videoDim)"
+                    },
+                    "final": {
+                        "type": "object",
+                        "description": "序列最终起始节点数据\n\nFinal event start node data",
+                        "properties": {
+                            "startTime": {
+                                "type": "array",
+                                "items": {
+                                    "type": "number"
+                                },
+                                "minItems": 3,
+                                "maxItems": 3,
+                                "description": "开始时间 [整数，分子，分母]\n\nStart time [integer, numerator, denominator]"
+                            },
+                            "start": {
+                                "description": "起始值\n\nStart value"
+                            },
+                            "evaluator": {
+                                "$ref": "#/properties/eventNodeSequences/items/properties/events/items/properties/evaluator",
+                                "description": "求值器\n\nEvaluator"
+                            },
+                            "macro": {
+                                "oneOf": [
+                                    {
+                                        "type": "array",
+                                        "items": [
+                                            {
+                                                "type": "string",
+                                                "description": "宏 ID\n\nMacro ID"
+                                            },
+                                            {
+                                                "type": "number",
+                                                "description": "原型编号\n\nProto number"
+                                            }
+                                        ],
+                                        "minItems": 2,
+                                        "maxItems": 2
+                                    },
+                                    {
+                                        "type": "string"
+                                    }
+                                ],
+                                "description": "起始值绑定的宏的 ID\n\nMacro ID for start value"
+                            },
+                            "macroTime": {
+                                "oneOf": [
+                                    {
+                                        "type": "array",
+                                        "items": [
+                                            {
+                                                "type": "string",
+                                                "description": "宏 ID\n\nMacro ID"
+                                            },
+                                            {
+                                                "type": "number",
+                                                "description": "原型编号\n\nProto number"
+                                            }
+                                        ],
+                                        "minItems": 2,
+                                        "maxItems": 2
+                                    },
+                                    {
+                                        "type": "string"
+                                    }
+                                ],
+                                "description": "起始时间绑定的宏的 ID\n\nMacro ID for start time"
+                            },
+                            "linkedMacro": {
+                                "type": "array",
+                                "description": "将该事件的起始节点关联到一个宏的某个参数\n\nLink the start node of this event to a macro parameter",
+                                "items": {
+                                    "type": "array",
+                                    "items": [
+                                        {
+                                            "type": "string",
+                                            "pattern": "^(value|time):.+$"
+                                        },
+                                        {
+                                            "type": "number"
+                                        }
+                                    ],
+                                    "minItems": 2,
+                                    "maxItems": 2
+                                }
+                            }
                         },
-                        "interpretedAs": {
-                          "type": "number",
-                          "enum": [
+                        "required": [
+                            "startTime",
+                            "start",
+                            "evaluator"
+                        ]
+                    }
+                },
+                "required": [
+                    "events",
+                    "id",
+                    "type",
+                    "final"
+                ]
+            }
+        },
+        "orphanLines": {
+            "type": "array",
+            "description": "无父级的、直属谱面的判定线列表\n\nList of parent-less judge lines directly belonging to the chart",
+            "items": {
+                "type": "object",
+                "description": "判定线数据\n\nJudge line data",
+                "properties": {
+                    "cover": {
+                        "type": "boolean",
+                        "description": "是否有遮罩\n\nWhether there is a cover mask"
+                    },
+                    "id": {
+                        "type": "number",
+                        "description": "判定线唯一标识符\n\nJudge line unique identifier"
+                    },
+                    "group": {
+                        "type": "number",
+                        "description": "所属判定线组索引\n\nBelonging judge line group index"
+                    },
+                    "nnLists": {
+                        "type": "object",
+                        "description": "普通音符节点列表集合\n\nNormal note node list collection",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "speed": {
+                                    "type": "number",
+                                    "description": "音符速度\n\nNote speed"
+                                },
+                                "medianYOffset": {
+                                    "type": "number",
+                                    "description": "Y轴偏移中位数\n\nY-axis offset median"
+                                },
+                                "noteNodes": {
+                                    "type": "array",
+                                    "description": "音符节点列表\n\nNote node list",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "notes": {
+                                                "type": "array",
+                                                "description": "音符列表\n\nNote list",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "above": {
+                                                            "type": "number",
+                                                            "enum": [
+                                                                0,
+                                                                1,
+                                                                2
+                                                            ],
+                                                            "description": "音符位置(0:下方, 1:上方, 2:特殊下方)\n\nNote position (0: below, 1: above, 2: special below)"
+                                                        },
+                                                        "alpha": {
+                                                            "type": "number",
+                                                            "description": "音符不透明度\n\nNote opacity"
+                                                        },
+                                                        "endTime": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "number"
+                                                            },
+                                                            "minItems": 3,
+                                                            "maxItems": 3,
+                                                            "description": "结束时间[整数, 分子, 分母]\n\nEnd time [integer, numerator, denominator]"
+                                                        },
+                                                        "isFake": {
+                                                            "type": "number",
+                                                            "enum": [
+                                                                0,
+                                                                1
+                                                            ],
+                                                            "description": "是否为假音符(0:否, 1:是)\n\nWhether it is a fake note (0: no, 1: yes)"
+                                                        },
+                                                        "positionX": {
+                                                            "type": "number",
+                                                            "description": "音符在判定线上的X位置\n\nX position of note on judge line"
+                                                        },
+                                                        "size": {
+                                                            "type": "number",
+                                                            "description": "音符大小\n\nNote size"
+                                                        },
+                                                        "speed": {
+                                                            "type": "number",
+                                                            "description": "音符速度\n\nNote speed"
+                                                        },
+                                                        "startTime": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "number"
+                                                            },
+                                                            "minItems": 3,
+                                                            "maxItems": 3,
+                                                            "description": "开始时间[整数, 分子, 分母]\n\nStart time [integer, numerator, denominator]"
+                                                        },
+                                                        "type": {
+                                                            "type": "number",
+                                                            "enum": [
+                                                                1,
+                                                                2,
+                                                                3,
+                                                                4
+                                                            ],
+                                                            "description": "音符类型(1:Tap, 2:Hold, 3:Flick, 4:Drag)\n\nNote type (1: Tap, 2: Hold, 3: Flick, 4: Drag)"
+                                                        },
+                                                        "visibleTime": {
+                                                            "type": "number",
+                                                            "description": "音符可视时间（打击前多少秒开始显现）\n\nNote visible time (how many seconds before hitting to start showing)"
+                                                        },
+                                                        "yOffset": {
+                                                            "type": "number",
+                                                            "description": "Y值偏移，使音符被打击时的位置偏离判定线\n\nY-value offset, making the note's position when hit offset from the judge line"
+                                                        },
+                                                        "zIndex": {
+                                                            "type": "number",
+                                                            "description": "对象Z轴索引\n\nObject Z-axis index"
+                                                        },
+                                                        "zIndexHitEffects": {
+                                                            "type": "number",
+                                                            "description": "击打效果Z轴索引\n\nHit effect Z-axis index"
+                                                        },
+                                                        "tint": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "number"
+                                                            },
+                                                            "minItems": 3,
+                                                            "maxItems": 3,
+                                                            "description": "击打效果着色RGB值\n\nHit effect tint RGB value"
+                                                        },
+                                                        "tintHitEffects": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "number"
+                                                            },
+                                                            "minItems": 3,
+                                                            "maxItems": 3,
+                                                            "description": "击打效果着色RGB值\n\nHit effect tint RGB value"
+                                                        },
+                                                        "judgeSize": {
+                                                            "type": "number",
+                                                            "description": "判定区域宽度\n\nJudgment area width"
+                                                        },
+                                                        "visibleBeats": {
+                                                            "type": "number",
+                                                            "description": "可见拍数\n\nVisible beats"
+                                                        },
+                                                        "absoluteYOffset": {
+                                                            "type": "number",
+                                                            "description": "绝对Y轴偏移\n\nAbsolute Y-axis offset"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "above",
+                                                        "alpha",
+                                                        "endTime",
+                                                        "isFake",
+                                                        "positionX",
+                                                        "size",
+                                                        "speed",
+                                                        "startTime",
+                                                        "type",
+                                                        "yOffset",
+                                                        "absoluteYOffset"
+                                                    ]
+                                                }
+                                            },
+                                            "startTime": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "number"
+                                                },
+                                                "minItems": 3,
+                                                "maxItems": 3,
+                                                "description": "节点中Note开始时间[整数, 分子, 分母]\n\nNote start time in node [integer, numerator, denominator]"
+                                            }
+                                        },
+                                        "required": [
+                                            "notes",
+                                            "startTime"
+                                        ]
+                                    }
+                                }
+                            },
+                            "required": [
+                                "speed",
+                                "medianYOffset",
+                                "noteNodes"
+                            ]
+                        }
+                    },
+                    "hnLists": {
+                        "type": "object",
+                        "description": "Hold音符节点列表集合\n\nHold note node list collection",
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "speed": {
+                                    "type": "number",
+                                    "description": "音符速度\n\nNote speed"
+                                },
+                                "medianYOffset": {
+                                    "type": "number",
+                                    "description": "Y轴偏移中位数\n\nY-axis offset median"
+                                },
+                                "noteNodes": {
+                                    "type": "array",
+                                    "description": "音符节点列表\n\nNote node list",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "notes": {
+                                                "type": "array",
+                                                "items": {
+                                                    "$ref": "#/properties/orphanLines/items/properties/nnLists/additionalProperties/properties/noteNodes/items/properties/notes/items"
+                                                }
+                                            },
+                                            "startTime": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "number"
+                                                },
+                                                "minItems": 3,
+                                                "maxItems": 3,
+                                                "description": "节点中Hold的开始时间[整数, 分子, 分母]\n\nHold start time in node [integer, numerator, denominator]"
+                                            }
+                                        },
+                                        "required": [
+                                            "notes",
+                                            "startTime"
+                                        ]
+                                    }
+                                }
+                            },
+                            "required": [
+                                "speed",
+                                "medianYOffset",
+                                "noteNodes"
+                            ]
+                        }
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "判定线名称\n\nJudge line name"
+                    },
+                    "texture": {
+                        "type": "string",
+                        "description": "纹理图片路径\n\nTexture image path"
+                    },
+                    "eventLayers": {
+                        "type": "array",
+                        "description": "事件层级列表\n\nEvent layer list",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "moveX": {
+                                    "type": "string",
+                                    "description": "X轴移动事件序列ID\n\nX-axis movement event sequence ID"
+                                },
+                                "moveY": {
+                                    "type": "string",
+                                    "description": "Y轴移动事件序列ID\n\nY-axis movement event sequence ID"
+                                },
+                                "rotate": {
+                                    "type": "string",
+                                    "description": "旋转事件序列ID\n\nRotation event sequence ID"
+                                },
+                                "alpha": {
+                                    "type": "string",
+                                    "description": "透明度事件序列ID\n\nOpacity event sequence ID"
+                                }
+                            },
+                            "required": [
+                                "moveX",
+                                "moveY",
+                                "rotate",
+                                "alpha"
+                            ]
+                        }
+                    },
+                    "speedEventNodeSeq": {
+                        "type": "string",
+                        "description": "速度事件序列ID\n\nSpeed event sequence ID"
+                    },
+                    "children": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/properties/orphanLines/items"
+                        },
+                        "description": "子判定线列表\n\nChild judge line list",
+                        "minItems": 0
+                    },
+                    "rotatesWithFather": {
+                        "type": "boolean",
+                        "description": "是否随父线旋转\n\nWhether to rotate with parent line"
+                    },
+                    "anchor": {
+                        "type": "array",
+                        "items": {
+                            "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "锚点相对于图片的位置[x, y]（实际影响的是图片位置）\n\nAnchor position relative to image [x, y] (actually affects image position)"
+                    },
+                    "extended": {
+                        "type": "object",
+                        "description": "扩展事件\n\nExtended events",
+                        "properties": {
+                            "scaleXEvents": {
+                                "type": "string",
+                                "description": "X轴缩放事件序列ID\n\nX-axis scaling event sequence ID"
+                            },
+                            "scaleYEvents": {
+                                "type": "string",
+                                "description": "Y轴缩放事件序列ID\n\nY-axis scaling event sequence ID"
+                            },
+                            "textEvents": {
+                                "type": "string",
+                                "description": "文本事件序列ID\n\nText event sequence ID"
+                            },
+                            "colorEvents": {
+                                "type": "string",
+                                "description": "颜色事件序列ID\n\nColor event sequence ID"
+                            }
+                        },
+                        "required": [
+                            "scaleXEvents",
+                            "scaleYEvents"
+                        ]
+                    },
+                    "zOrder": {
+                        "type": "number",
+                        "description": "Z轴顺序，决定重叠顺序\n\nZ-axis order, determines overlap order"
+                    },
+                    "zIndex": {
+                        "type": "number",
+                        "description": "对象Z轴索引。设置后将覆盖zOrder\n\nZ-axis index for the object. Overrides zOrder if set"
+                    },
+                    "scaleOnNotes": {
+                        "type": "number",
+                        "enum": [
                             0,
                             1,
                             2
-                          ],
-                          "description": "文本缓动解释方式 (0: str, 1: int, 2: float)，仅用于文本类型事件\n\nText easing interpretation method (0: str, 1: int, 2: float), only used for text type events"
-                        },
-                        "easing": {
-                          "type": "object",
-                          "description": "缓动数据\n\nEasing data",
-                          "oneOf": [
-                            {
-                              "type": "object",
-                              "properties": {
-                                "type": {
-                                  "type": "number",
-                                  "enum": [
-                                    0
-                                  ],
-                                  "description": "缓动类型 (normal)\n\nEasing type (normal)"
-                                },
-                                "identifier": {
-                                  "type": "number",
-                                  "description": "标识符\n\nIdentifier"
-                                }
-                              },
-                              "required": [
-                                "type",
-                                "identifier"
-                              ]
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "type": {
-                                  "type": "number",
-                                  "enum": [
-                                    1
-                                  ],
-                                  "description": "缓动类型 (template)\n\nEasing type (template)"
-                                },
-                                "identifier": {
-                                  "type": "string",
-                                  "description": "标识符\n\nIdentifier"
-                                }
-                              },
-                              "required": [
-                                "type",
-                                "identifier"
-                              ]
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "type": {
-                                  "type": "number",
-                                  "enum": [
-                                    4
-                                  ],
-                                  "description": "缓动类型 (wrapper)\n\nEasing type (wrapper)"
-                                },
-                                "identifier": {
-                                  "type": "string",
-                                  "description": "标识符\n\nIdentifier"
-                                }
-                              },
-                              "required": [
-                                "type",
-                                "identifier"
-                              ]
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "type": {
-                                  "type": "number",
-                                  "enum": [
-                                    2
-                                  ],
-                                  "description": "缓动类型 (bezier)\n\nEasing type (bezier)"
-                                },
-                                "bezier": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "number"
-                                  },
-                                  "minItems": 4,
-                                  "maxItems": 4,
-                                  "description": "贝塞尔控制点坐标 [x1, y1, x2, y2]\n\nBezier control point coordinates [x1, y1, x2, y2]"
-                                }
-                              },
-                              "required": [
-                                "type",
-                                "bezier"
-                              ]
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "type": {
-                                  "type": "number",
-                                  "enum": [
-                                    3
-                                  ],
-                                  "description": "缓动类型 (segmented)\n\nEasing type (segmented)"
-                                },
-                                "left": {
-                                  "type": "number",
-                                  "description": "左边界\n\nLeft boundary"
-                                },
-                                "right": {
-                                  "type": "number",
-                                  "description": "右边界\n\nRight boundary"
-                                },
-                                "inner": {
-                                  "$ref": "#/properties/eventNodeSequences/items/properties/events/items/properties/evaluator/oneOf/0/properties/easing",
-                                  "description": "内部缓动数据\n\nInner easing data"
-                                }
-                              },
-                              "required": [
-                                "type",
-                                "left",
-                                "right",
-                                "inner"
-                              ]
-                            }
-                          ]
-                        }
-                      },
-                      "required": [
-                        "type",
-                        "easing"
-                      ]
+                        ],
+                        "description": "scaleX 事件如何影响本线上的音符（PZP扩展）：0 无 / 1 缩放 / 2 裁剪。缺省 0\n\nHow scaleX events affect notes on this line (PZP extension): 0 none / 1 scale / 2 clip. Defaults to 0"
                     },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "type": {
-                          "type": "number",
-                          "enum": [
-                            1
-                          ],
-                          "description": "求值器类型(expressionbased)\n\nEvaluator type (expression-based)"
-                        },
-                        "jsExpr": {
-                          "type": "string",
-                          "description": "JavaScript表达式\n\nJavaScript expression"
-                        }
-                      },
-                      "required": [
-                        "type",
-                        "jsExpr"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "type": {
-                          "type": "number",
-                          "enum": [
+                    "appearanceOnAttach": {
+                        "type": "number",
+                        "enum": [
+                            0,
+                            1,
                             2
-                          ],
-                          "description": "求值器类型(macro)\n\nEvaluator type (macro)"
-                        },
-                        "name": {
-                          "type": "string",
-                          "description": "宏名称\n\nMacro name"
-                        },
-                        "compiled": {
-                          "type": "string",
-                          "description": "编译后的JavaScript表达式\n\nCompiled JavaScript expression"
-                        }
-                      },
-                      "required": [
-                        "type",
-                        "name",
-                        "compiled"
-                      ]
-                    }
-                  ]
-                }
-              },
-              "required": [
-                "startTime",
-                "endTime",
-                "start",
-                "end",
-                "evaluator"
-              ]
-            }
-          },
-          "id": {
-            "type": "string",
-            "description": "事件节点序列标识符\n\nEvent node sequence identifier"
-          },
-          "type": {
-            "type": "number",
-            "enum": [
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              8,
-              9,
-              10,
-              11,
-              12,
-              13
-            ],
-            "description": "事件类型(moveX, moveY, rotate, alpha, speed, easing, bpm, scaleX, scaleY, text, color, video, videoAlpha, videoDim)\n\nEvent type (moveX, moveY, rotate, alpha, speed, easing, bpm, scaleX, scaleY, text, color, video, videoAlpha, videoDim)"
-          },
-          "final": {
-            "type": "object",
-            "description": "序列最终起始节点数据\n\nFinal event start node data",
-            "properties": {
-              "startTime": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                },
-                "minItems": 3,
-                "maxItems": 3,
-                "description": "开始时间 [整数，分子，分母]\n\nStart time [integer, numerator, denominator]"
-              },
-              "start": {
-                "description": "起始值\n\nStart value"
-              },
-              "evaluator": {
-                "$ref": "#/properties/eventNodeSequences/items/properties/events/items/properties/evaluator",
-                "description": "求值器\n\nEvaluator"
-              },
-              "macro": {
-                "oneOf": [
-                  {
-                    "type": "array",
-                    "items": [
-                      {
-                        "type": "string",
-                        "description": "宏 ID\n\nMacro ID"
-                      },
-                      {
-                        "type": "number",
-                        "description": "原型编号\n\nProto number"
-                      }
-                    ],
-                    "minItems": 2,
-                    "maxItems": 2
-                  },
-                  {
-                    "type": "string"
-                  }
-                ],
-                "description": "起始值绑定的宏的 ID\n\nMacro ID for start value"
-              },
-              "macroTime": {
-                "oneOf": [
-                  {
-                    "type": "array",
-                    "items": [
-                      {
-                        "type": "string",
-                        "description": "宏 ID\n\nMacro ID"
-                      },
-                      {
-                        "type": "number",
-                        "description": "原型编号\n\nProto number"
-                      }
-                    ],
-                    "minItems": 2,
-                    "maxItems": 2
-                  },
-                  {
-                    "type": "string"
-                  }
-                ],
-                "description": "起始时间绑定的宏的 ID\n\nMacro ID for start time"
-              },
-              "linkedMacro": {
-                "type": "array",
-                "description": "将该事件的起始节点关联到一个宏的某个参数\n\nLink the start node of this event to a macro parameter",
-                "items": {
-                  "type": "array",
-                  "items": [
-                    {
-                      "type": "string",
-                      "pattern": "^(value|time):.+$"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "maxItems": 2
-                }
-              }
-            },
-            "required": [
-              "startTime",
-              "start",
-              "evaluator"
-            ]
-          }
-        },
-        "required": [
-          "events",
-          "id",
-          "type",
-          "final"
-        ]
-      }
-    },
-    "orphanLines": {
-      "type": "array",
-      "description": "无父级的、直属谱面的判定线列表\n\nList of parent-less judge lines directly belonging to the chart",
-      "items": {
-        "type": "object",
-        "description": "判定线数据\n\nJudge line data",
-        "properties": {
-          "cover": {
-            "type": "boolean",
-            "description": "是否有遮罩\n\nWhether there is a cover mask"
-          },
-          "id": {
-            "type": "number",
-            "description": "判定线唯一标识符\n\nJudge line unique identifier"
-          },
-          "group": {
-            "type": "number",
-            "description": "所属判定线组索引\n\nBelonging judge line group index"
-          },
-          "nnLists": {
-            "type": "object",
-            "description": "普通音符节点列表集合\n\nNormal note node list collection",
-            "additionalProperties": {
-              "type": "object",
-              "properties": {
-                "speed": {
-                  "type": "number",
-                  "description": "音符速度\n\nNote speed"
-                },
-                "medianYOffset": {
-                  "type": "number",
-                  "description": "Y轴偏移中位数\n\nY-axis offset median"
-                },
-                "noteNodes": {
-                  "type": "array",
-                  "description": "音符节点列表\n\nNote node list",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "notes": {
-                        "type": "array",
-                        "description": "音符列表\n\nNote list",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "above": {
-                              "type": "number",
-                              "enum": [
-                                0,
-                                1,
-                                2
-                              ],
-                              "description": "音符位置(0:下方, 1:上方, 2:特殊下方)\n\nNote position (0: below, 1: above, 2: special below)"
-                            },
-                            "alpha": {
-                              "type": "number",
-                              "description": "音符不透明度\n\nNote opacity"
-                            },
-                            "endTime": {
-                              "type": "array",
-                              "items": {
-                                "type": "number"
-                              },
-                              "minItems": 3,
-                              "maxItems": 3,
-                              "description": "结束时间[整数, 分子, 分母]\n\nEnd time [integer, numerator, denominator]"
-                            },
-                            "isFake": {
-                              "type": "number",
-                              "enum": [
-                                0,
-                                1
-                              ],
-                              "description": "是否为假音符(0:否, 1:是)\n\nWhether it is a fake note (0: no, 1: yes)"
-                            },
-                            "positionX": {
-                              "type": "number",
-                              "description": "音符在判定线上的X位置\n\nX position of note on judge line"
-                            },
-                            "size": {
-                              "type": "number",
-                              "description": "音符大小\n\nNote size"
-                            },
-                            "speed": {
-                              "type": "number",
-                              "description": "音符速度\n\nNote speed"
-                            },
-                            "startTime": {
-                              "type": "array",
-                              "items": {
-                                "type": "number"
-                              },
-                              "minItems": 3,
-                              "maxItems": 3,
-                              "description": "开始时间[整数, 分子, 分母]\n\nStart time [integer, numerator, denominator]"
-                            },
-                            "type": {
-                              "type": "number",
-                              "enum": [
-                                1,
-                                2,
-                                3,
-                                4
-                              ],
-                              "description": "音符类型(1:Tap, 2:Hold, 3:Flick, 4:Drag)\n\nNote type (1: Tap, 2: Hold, 3: Flick, 4: Drag)"
-                            },
-                            "visibleTime": {
-                              "type": "number",
-                              "description": "音符可视时间（打击前多少秒开始显现）\n\nNote visible time (how many seconds before hitting to start showing)"
-                            },
-                            "yOffset": {
-                              "type": "number",
-                              "description": "Y值偏移，使音符被打击时的位置偏离判定线\n\nY-value offset, making the note's position when hit offset from the judge line"
-                            },
-                            "zIndex": {
-                              "type": "number",
-                              "description": "对象Z轴索引\n\nObject Z-axis index"
-                            },
-                            "zIndexHitEffects": {
-                              "type": "number",
-                              "description": "击打效果Z轴索引\n\nHit effect Z-axis index"
-                            },
-                            "tint": {
-                              "type": "array",
-                              "items": {
-                                "type": "number"
-                              },
-                              "minItems": 3,
-                              "maxItems": 3,
-                              "description": "击打效果着色RGB值\n\nHit effect tint RGB value"
-                            },
-                            "tintHitEffects": {
-                              "type": "array",
-                              "items": {
-                                "type": "number"
-                              },
-                              "minItems": 3,
-                              "maxItems": 3,
-                              "description": "击打效果着色RGB值\n\nHit effect tint RGB value"
-                            },
-                            "judgeSize": {
-                              "type": "number",
-                              "description": "判定区域宽度\n\nJudgment area width"
-                            },
-                            "visibleBeats": {
-                              "type": "number",
-                              "description": "可见拍数\n\nVisible beats"
-                            },
-                            "absoluteYOffset": {
-                              "type": "number",
-                              "description": "绝对Y轴偏移\n\nAbsolute Y-axis offset"
-                            }
-                          },
-                          "required": [
-                            "above",
-                            "alpha",
-                            "endTime",
-                            "isFake",
-                            "positionX",
-                            "size",
-                            "speed",
-                            "startTime",
-                            "type",
-                            "yOffset",
-                            "absoluteYOffset"
-                          ]
-                        }
-                      },
-                      "startTime": {
-                        "type": "array",
-                        "items": {
-                          "type": "number"
-                        },
-                        "minItems": 3,
-                        "maxItems": 3,
-                        "description": "节点中Note开始时间[整数, 分子, 分母]\n\nNote start time in node [integer, numerator, denominator]"
-                      }
-                    },
-                    "required": [
-                      "notes",
-                      "startTime"
-                    ]
-                  }
-                }
-              },
-              "required": [
-                "speed",
-                "medianYOffset",
-                "noteNodes"
-              ]
-            }
-          },
-          "hnLists": {
-            "type": "object",
-            "description": "Hold音符节点列表集合\n\nHold note node list collection",
-            "additionalProperties": {
-              "type": "object",
-              "properties": {
-                "speed": {
-                  "type": "number",
-                  "description": "音符速度\n\nNote speed"
-                },
-                "medianYOffset": {
-                  "type": "number",
-                  "description": "Y轴偏移中位数\n\nY-axis offset median"
-                },
-                "noteNodes": {
-                  "type": "array",
-                  "description": "音符节点列表\n\nNote node list",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "notes": {
-                        "type": "array",
-                        "items": {
-                          "$ref": "#/properties/orphanLines/items/properties/nnLists/additionalProperties/properties/noteNodes/items/properties/notes/items"
-                        }
-                      },
-                      "startTime": {
-                        "type": "array",
-                        "items": {
-                          "type": "number"
-                        },
-                        "minItems": 3,
-                        "maxItems": 3,
-                        "description": "节点中Hold的开始时间[整数, 分子, 分母]\n\nHold start time in node [integer, numerator, denominator]"
-                      }
-                    },
-                    "required": [
-                      "notes",
-                      "startTime"
-                    ]
-                  }
-                }
-              },
-              "required": [
-                "speed",
-                "medianYOffset",
-                "noteNodes"
-              ]
-            }
-          },
-          "name": {
-            "type": "string",
-            "description": "判定线名称\n\nJudge line name"
-          },
-          "texture": {
-            "type": "string",
-            "description": "纹理图片路径\n\nTexture image path"
-          },
-          "eventLayers": {
-            "type": "array",
-            "description": "事件层级列表\n\nEvent layer list",
-            "items": {
-              "type": "object",
-              "properties": {
-                "moveX": {
-                  "type": "string",
-                  "description": "X轴移动事件序列ID\n\nX-axis movement event sequence ID"
-                },
-                "moveY": {
-                  "type": "string",
-                  "description": "Y轴移动事件序列ID\n\nY-axis movement event sequence ID"
-                },
-                "rotate": {
-                  "type": "string",
-                  "description": "旋转事件序列ID\n\nRotation event sequence ID"
-                },
-                "alpha": {
-                  "type": "string",
-                  "description": "透明度事件序列ID\n\nOpacity event sequence ID"
-                }
-              },
-              "required": [
-                "moveX",
-                "moveY",
-                "rotate",
-                "alpha"
-              ]
-            }
-          },
-          "speedEventNodeSeq": {
-            "type": "string",
-            "description": "速度事件序列ID\n\nSpeed event sequence ID"
-          },
-          "children": {
-            "type": "array",
-            "items": {
-              "$ref": "#/properties/orphanLines/items"
-            },
-            "description": "子判定线列表\n\nChild judge line list",
-            "minItems": 0
-          },
-          "rotatesWithFather": {
-            "type": "boolean",
-            "description": "是否随父线旋转\n\nWhether to rotate with parent line"
-          },
-          "anchor": {
-            "type": "array",
-            "items": {
-              "type": "number"
-            },
-            "minItems": 2,
-            "maxItems": 2,
-            "description": "锚点相对于图片的位置[x, y]（实际影响的是图片位置）\n\nAnchor position relative to image [x, y] (actually affects image position)"
-          },
-          "extended": {
-            "type": "object",
-            "description": "扩展事件\n\nExtended events",
-            "properties": {
-              "scaleXEvents": {
-                "type": "string",
-                "description": "X轴缩放事件序列ID\n\nX-axis scaling event sequence ID"
-              },
-              "scaleYEvents": {
-                "type": "string",
-                "description": "Y轴缩放事件序列ID\n\nY-axis scaling event sequence ID"
-              },
-              "textEvents": {
-                "type": "string",
-                "description": "文本事件序列ID\n\nText event sequence ID"
-              },
-              "colorEvents": {
-                "type": "string",
-                "description": "颜色事件序列ID\n\nColor event sequence ID"
-              }
-            },
-            "required": [
-              "scaleXEvents",
-              "scaleYEvents"
-            ]
-          },
-          "zOrder": {
-            "type": "number",
-            "description": "Z轴顺序，决定重叠顺序\n\nZ-axis order, determines overlap order"
-          },
-          "zIndex": {
-            "type": "number",
-            "description": "对象Z轴索引。设置后将覆盖zOrder\n\nZ-axis index for the object. Overrides zOrder if set"
-          },
-          "scaleOnNotes": {
-            "type": "number",
-            "enum": [
-              0,
-              1,
-              2
-            ],
-            "description": "scaleX 事件如何影响本线上的音符（PZP扩展）：0 无 / 1 缩放 / 2 裁剪。缺省 0\n\nHow scaleX events affect notes on this line (PZP extension): 0 none / 1 scale / 2 clip. Defaults to 0"
-          },
-          "appearanceOnAttach": {
-            "type": "number",
-            "enum": [
-              0,
-              1,
-              2
-            ],
-            "description": "视频或UI附加到本线时这条线怎么显示（PZP扩展）：0 隐藏 / 1 白色 / 2 FC·AP指示器颜色。颜色事件会覆盖它。缺省 0\n\nHow the line is displayed when a video or UI is attached (PZP extension): 0 hidden / 1 white / 2 FC·AP colored. Color events override it. Defaults to 0"
-          }
-        },
-        "required": [
-          "cover",
-          "id",
-          "group",
-          "nnLists",
-          "hnLists",
-          "name",
-          "texture",
-          "eventLayers",
-          "speedEventNodeSeq",
-          "children",
-          "anchor"
-        ]
-      }
-    },
-    "bpmList": {
-      "type": "array",
-      "description": "BPM分段列表\n\nBPM segment list",
-      "items": {
-        "type": "object",
-        "properties": {
-          "bpm": {
-            "type": "number",
-            "description": "每分钟节拍数\n\nBeats per minute"
-          },
-          "startTime": {
-            "type": "array",
-            "items": {
-              "type": "number"
-            },
-            "minItems": 3,
-            "maxItems": 3,
-            "description": "开始时间[整数, 分子, 分母]\n\nStart time [integer, numerator, denominator]"
-          }
-        },
-        "required": [
-          "bpm",
-          "startTime"
-        ]
-      }
-    },
-    "effects": {
-      "type": "array",
-      "description": "谱面级特效序列列表，下标即 line\n\nEffect node sequence list; the index is `line`",
-      "items": {
-        "type": "object",
-        "description": "特效事件节点序列，序列内的特效互不重叠\n\nEffect event node sequence; segments inside it never overlap",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "序列标识符\n\nSequence identifier"
-          },
-          "line": {
-            "type": "number",
-            "description": "在 effects 数组中的下标，与判定线无关\n\nIndex in the effects array, unrelated to judge lines"
-          },
-          "events": {
-            "type": "array",
-            "description": "按时间升序、互不重叠的特效段\n\nNon-overlapping effect segments, ascending by time",
-            "items": {
-              "type": "object",
-              "description": "单个特效段\n\nSingle effect segment",
-              "properties": {
-                "startTime": {
-                  "type": "array",
-                  "minItems": 3,
-                  "maxItems": 3,
-                  "items": {
-                    "type": "number"
-                  },
-                  "description": "开始时间[整数, 分子, 分母]\n\nStart time [integer, numerator, denominator]"
-                },
-                "endTime": {
-                  "type": "array",
-                  "minItems": 3,
-                  "maxItems": 3,
-                  "items": {
-                    "type": "number"
-                  },
-                  "description": "结束时间[整数, 分子, 分母]\n\nEnd time [integer, numerator, denominator]"
-                },
-                "shader": {
-                  "type": "string",
-                  "description": "着色器名：内置名，或以 / 开头的谱面包内路径\n\nShader name: a built-in one, or a pack path starting with /"
-                },
-                "global": {
-                  "type": "boolean",
-                  "description": "是否影响UI元素（连击、暂停按钮等）\n\nWhether the effect also affects UI elements"
-                },
-                "vars": {
-                  "type": "object",
-                  "description": "uniform变量表：变量名 -> 变量序列ID。序列本体在根部的 eventNodeSequences，时间基准是特效局部时间（0 = 该特效的 startTime）\n\nUniform map: name -> animation variable sequence id. The sequence lives in the root `eventNodeSequences` and its time base is local to this effect (0 = the effect's startTime)",
-                  "additionalProperties": {
-                    "type": "string"
-                  }
-                },
-                "targetRange": {
-                  "type": "object",
-                  "description": "作用范围（PhiZone Player 扩展），global 为 true 时无效\n\nTarget range (PhiZone Player extension), ignored when `global` is true",
-                  "properties": {
-                    "minZIndex": {
-                      "type": "number",
-                      "description": "最小Z序号，含\n\nMinimum Z index (inclusive)"
-                    },
-                    "maxZIndex": {
-                      "type": "number",
-                      "description": "最大Z序号，不含\n\nMaximum Z index (exclusive)"
-                    },
-                    "exclusive": {
-                      "type": "boolean",
-                      "description": "与另一个范围相交但互不包含时，是否把交集归本特效\n\nWhether to swallow the intersection when two ranges overlap without containment"
-                    }
-                  },
-                  "required": [
-                    "minZIndex",
-                    "maxZIndex"
-                  ]
-                }
-              },
-              "required": [
-                "startTime",
-                "endTime",
-                "shader",
-                "global"
-              ]
-            }
-          }
-        },
-        "required": [
-          "id",
-          "line",
-          "events"
-        ]
-      }
-    },
-    "video": {
-      "type": "object",
-      "description": "谱面级视频通道\n\nChart-level video channel",
-      "properties": {
-        "name": {
-          "type": "object",
-          "description": "视频路径序列\n\nVideo path sequence",
-          "properties": {
-            "id": {
-              "type": "string",
-              "description": "序列标识符\n\nSequence identifier"
-            },
-            "events": {
-              "type": "array",
-              "description": "视频节点列表，按时间升序，首节点位于[0, 0, 1]\n\nVideo node list, ascending by time, the first node is at [0, 0, 1]",
-              "items": {
-                "type": "object",
-                "description": "视频事件节点\n\nVideo event node",
-                "properties": {
-                  "time": {
-                    "type": "array",
-                    "minItems": 3,
-                    "maxItems": 3,
-                    "items": {
-                      "type": "number"
-                    },
-                    "description": "节点时间[整数, 分子, 分母]\n\nNode time [integer, numerator, denominator]"
-                  },
-                  "value": {
-                    "type": "string",
-                    "description": "视频路径，空串表示无视频\n\nVideo path, empty string means no video"
-                  },
-                  "scale": {
-                    "type": "number",
-                    "enum": [
-                      0,
-                      1,
-                      2
-                    ],
-                    "description": "视频缩放模式(cropCenter, inside, fit)\n\nVideo scale mode (cropCenter, inside, fit)"
-                  },
-                  "alpha": {
-                    "type": "string",
-                    "description": "不透明度序列ID（序列本体在eventNodeSequences里，时间基准是本视频段局部时间）\n\nAlpha sequence id (the sequence lives in eventNodeSequences, its time base is local to this video segment)"
-                  },
-                  "dim": {
-                    "type": "string",
-                    "description": "变暗程度序列ID（时间基准同上）\n\nDim sequence id (same time base as above)"
-                  },
-                  "zIndex": {
-                    "type": "number",
-                    "description": "视频的Z轴索引（PZP扩展），缺省 1（背景视频层）\n\nVideo Z-axis index (PZP extension). Defaults to 1 (the background video layer)"
-                  },
-                  "attach": {
-                    "type": "object",
-                    "description": "附加到判定线上（PZP扩展），缺省表示整屏铺\n\nAttach to a judge line (PZP extension); absent means full screen",
-                    "properties": {
-                      "line": {
-                        "type": "number",
-                        "description": "判定线下标\n\nJudge line index"
-                      },
-                      "positionXFactor": {
-                        "type": "number",
-                        "description": "与线的x坐标相乘，缺省 1\n\nMultiplied with the line's x, defaults to 1"
-                      },
-                      "positionYFactor": {
-                        "type": "number",
-                        "description": "与线的y坐标相乘，缺省 1\n\nMultiplied with the line's y, defaults to 1"
-                      },
-                      "rotationFactor": {
-                        "type": "number",
-                        "description": "与线的旋转角度相乘，缺省 1\n\nMultiplied with the line's rotation, defaults to 1"
-                      },
-                      "alphaFactor": {
-                        "type": "number",
-                        "description": "与线的透明度相乘，缺省 1\n\nMultiplied with the line's alpha, defaults to 1"
-                      },
-                      "tintFactor": {
-                        "type": "number",
-                        "description": "与线的色调相乘，缺省 1\n\nMultiplied with the line's tint, defaults to 1"
-                      },
-                      "scaleXMode": {
-                        "type": "number",
-                        "enum": [
-                          0,
-                          1,
-                          2,
-                          3
                         ],
-                        "description": "线的scaleX事件如何影响视频：0 不跟随 / 1 缩放 / 2 裁到线宽 / 3 裁到“视频宽度×scaleX”，缺省 0\n\nHow the line's scaleX affects the video: 0 none / 1 scale / 2 clip to the line width / 3 clip to displayWidth*scaleX. Defaults to 0"
-                      },
-                      "scaleYMode": {
-                        "type": "number",
-                        "enum": [
-                          0,
-                          1,
-                          2
-                        ],
-                        "description": "线的scaleY事件如何影响视频，缺省 0\n\nHow the line's scaleY affects the video, defaults to 0"
-                      }
-                    },
-                    "required": [
-                      "line"
-                    ]
-                  }
+                        "description": "视频或UI附加到本线时这条线怎么显示（PZP扩展）：0 隐藏 / 1 白色 / 2 FC·AP指示器颜色。颜色事件会覆盖它。缺省 0\n\nHow the line is displayed when a video or UI is attached (PZP extension): 0 hidden / 1 white / 2 FC·AP colored. Color events override it. Defaults to 0"
+                    }
                 },
                 "required": [
-                  "time",
-                  "value"
+                    "cover",
+                    "id",
+                    "group",
+                    "nnLists",
+                    "hnLists",
+                    "name",
+                    "texture",
+                    "eventLayers",
+                    "speedEventNodeSeq",
+                    "children",
+                    "anchor"
                 ]
-              }
             }
-          },
-          "required": [
-            "events",
-            "id"
-          ]
         },
-        "alpha": {
-          "type": "object",
-          "description": "@deprecated 视频的alpha已改为按视频段的相对序列（见name.events[].alpha）\n\nDeprecated: alpha is now a per-segment relative sequence (see name.events[].alpha)"
+        "bpmList": {
+            "type": "array",
+            "description": "BPM分段列表\n\nBPM segment list",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "bpm": {
+                        "type": "number",
+                        "description": "每分钟节拍数\n\nBeats per minute"
+                    },
+                    "startTime": {
+                        "type": "array",
+                        "items": {
+                            "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "开始时间[整数, 分子, 分母]\n\nStart time [integer, numerator, denominator]"
+                    }
+                },
+                "required": [
+                    "bpm",
+                    "startTime"
+                ]
+            }
         },
-        "dim": {
-          "type": "object",
-          "description": "@deprecated 视频的dim已改为按视频段的相对序列（见name.events[].dim）\n\nDeprecated: dim is now a per-segment relative sequence (see name.events[].dim)"
+        "effects": {
+            "type": "array",
+            "description": "谱面级特效序列列表，下标即 line\n\nEffect node sequence list; the index is `line`",
+            "items": {
+                "type": "object",
+                "description": "特效事件节点序列，序列内的特效互不重叠\n\nEffect event node sequence; segments inside it never overlap",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "序列标识符\n\nSequence identifier"
+                    },
+                    "line": {
+                        "type": "number",
+                        "description": "在 effects 数组中的下标，与判定线无关\n\nIndex in the effects array, unrelated to judge lines"
+                    },
+                    "events": {
+                        "type": "array",
+                        "description": "按时间升序、互不重叠的特效段\n\nNon-overlapping effect segments, ascending by time",
+                        "items": {
+                            "type": "object",
+                            "description": "单个特效段\n\nSingle effect segment",
+                            "properties": {
+                                "startTime": {
+                                    "type": "array",
+                                    "minItems": 3,
+                                    "maxItems": 3,
+                                    "items": {
+                                        "type": "number"
+                                    },
+                                    "description": "开始时间[整数, 分子, 分母]\n\nStart time [integer, numerator, denominator]"
+                                },
+                                "endTime": {
+                                    "type": "array",
+                                    "minItems": 3,
+                                    "maxItems": 3,
+                                    "items": {
+                                        "type": "number"
+                                    },
+                                    "description": "结束时间[整数, 分子, 分母]\n\nEnd time [integer, numerator, denominator]"
+                                },
+                                "shader": {
+                                    "type": "string",
+                                    "description": "着色器名：内置名，或以 / 开头的谱面包内路径\n\nShader name: a built-in one, or a pack path starting with /"
+                                },
+                                "global": {
+                                    "type": "boolean",
+                                    "description": "是否影响UI元素（连击、暂停按钮等）\n\nWhether the effect also affects UI elements"
+                                },
+                                "vars": {
+                                    "type": "object",
+                                    "description": "uniform变量表：变量名 -> 变量序列ID。序列本体在根部的 eventNodeSequences，时间基准是特效局部时间（0 = 该特效的 startTime）\n\nUniform map: name -> animation variable sequence id. The sequence lives in the root `eventNodeSequences` and its time base is local to this effect (0 = the effect's startTime)",
+                                    "additionalProperties": {
+                                        "type": "string"
+                                    }
+                                },
+                                "targetRange": {
+                                    "type": "object",
+                                    "description": "作用范围（PhiZone Player 扩展），global 为 true 时无效\n\nTarget range (PhiZone Player extension), ignored when `global` is true",
+                                    "properties": {
+                                        "minZIndex": {
+                                            "type": "number",
+                                            "description": "最小Z序号，含\n\nMinimum Z index (inclusive)"
+                                        },
+                                        "maxZIndex": {
+                                            "type": "number",
+                                            "description": "最大Z序号，不含\n\nMaximum Z index (exclusive)"
+                                        },
+                                        "exclusive": {
+                                            "type": "boolean",
+                                            "description": "与另一个范围相交但互不包含时，是否把交集归本特效\n\nWhether to swallow the intersection when two ranges overlap without containment"
+                                        }
+                                    },
+                                    "required": [
+                                        "minZIndex",
+                                        "maxZIndex"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "startTime",
+                                "endTime",
+                                "shader",
+                                "global"
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "line",
+                    "events"
+                ]
+            }
+        },
+        "judgeLineGroups": {
+            "type": "array",
+            "description": "判定线组名称列表\n\nJudge line group name list",
+            "items": {
+                "type": "string",
+                "description": "判定线组名称\n\nJudge line group name"
+            }
+        },
+        "chartTime": {
+            "type": "number",
+            "description": "谱面时间\n\nChart time"
+        },
+        "rpeChartTime": {
+            "type": "number",
+            "description": "RPE格式谱面时间\n\nRPE format chart time"
+        },
+        "macroEvaluators": {
+            "type": "array",
+            "description": "宏评估器列表\n\nMacro evaluator list",
+            "items": {
+                "type": "object",
+                "description": "宏评估器\n\nMacro evaluator",
+                "properties": {
+                    "macro": {
+                        "type": "string",
+                        "description": "宏名称\n\nMacro name"
+                    },
+                    "id": {
+                        "type": "string",
+                        "description": "缓动标识符\n\nEasing identifier"
+                    }
+                },
+                "required": [
+                    "macro",
+                    "id"
+                ]
+            }
+        },
+        "timeMacros": {
+            "type": "array",
+            "description": "时间宏列表\n\nTime macro list",
+            "items": {
+                "type": "object",
+                "description": "时间宏\n\nTime macro",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "宏唯一标识符\n\nMacro unique identifier"
+                    },
+                    "macro": {
+                        "type": "string",
+                        "description": "宏名称\n\nMacro name"
+                    },
+                    "parametric": {
+                        "type": "boolean",
+                        "description": "是否使用参数方程\n\nWhether to use parametric equation"
+                    }
+                },
+                "required": [
+                    "id",
+                    "macro"
+                ]
+            }
+        },
+        "valueMacros": {
+            "type": "array",
+            "description": "值宏列表\n\nValue macro list",
+            "items": {
+                "type": "object",
+                "description": "值宏\n\nValue macro",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "宏唯一标识符\n\nMacro unique identifier"
+                    },
+                    "macro": {
+                        "type": "string",
+                        "description": "宏名称\n\nMacro name"
+                    },
+                    "parametric": {
+                        "type": "boolean",
+                        "description": "是否使用参数方程\n\nWhether to use parametric equation"
+                    }
+                },
+                "required": [
+                    "id",
+                    "macro"
+                ]
+            }
+        },
+        "videos": {
+            "type": "object",
+            "description": "谱面里的背景视频列表（3.0.0 起）。每一项从自己的 time 开始、播到媒体自身时长结束，时间窗可以重叠\n\nBackground video list (since 3.0.0). Each entry starts at its own `time` and plays until its media duration ends; time windows may overlap",
+            "items": {
+                "type": "object",
+                "description": "一个背景视频\n\nA background video",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "稳定标识符，alpha/dim 序列ID以它命名（#video.<id>.alpha）\n\nStable identifier; alpha/dim sequence ids are derived from it"
+                    },
+                    "path": {
+                        "type": "string",
+                        "description": "视频路径（不允许为空）\n\nVideo path (must not be empty)"
+                    },
+                    "time": {
+                        "type": "array",
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "items": {
+                            "type": "number"
+                        },
+                        "description": "起始时间[整数, 分子, 分母]\n\nStart time [integer, numerator, denominator]"
+                    },
+                    "scale": {
+                        "type": "number",
+                        "enum": [
+                            0,
+                            1,
+                            2
+                        ],
+                        "description": "缩放模式：0 裁剪并居中 / 1 完整置于内部 / 2 拉伸适配，缺省 0\n\nScale mode: 0 crop-center / 1 inside / 2 fit. Defaults to 0"
+                    },
+                    "alpha": {
+                        "type": "string",
+                        "description": "不透明度序列ID（视频局部时间），缺省即常量1\n\nAlpha sequence id (video-local time). Absent means constant 1"
+                    },
+                    "dim": {
+                        "type": "string",
+                        "description": "变暗程度序列ID（视频局部时间），缺省即常量0\n\nDim sequence id (video-local time). Absent means constant 0"
+                    },
+                    "zIndex": {
+                        "type": "number",
+                        "description": "视频的Z轴索引（PZP扩展），缺省 1（背景视频层）\n\nVideo Z-axis index (PZP extension). Defaults to 1"
+                    },
+                    "attach": {
+                        "type": "object",
+                        "description": "附加到判定线上（PZP扩展），缺省表示整屏铺\n\nAttach to a judge line (PZP extension); absent means full screen",
+                        "properties": {
+                            "line": {
+                                "type": "number",
+                                "description": "判定线下标\n\nJudge line index"
+                            },
+                            "positionXFactor": {
+                                "type": "number",
+                                "description": "与线的x坐标相乘，缺省 1\n\nMultiplied with the line's x, defaults to 1"
+                            },
+                            "positionYFactor": {
+                                "type": "number",
+                                "description": "与线的y坐标相乘，缺省 1\n\nMultiplied with the line's y, defaults to 1"
+                            },
+                            "rotationFactor": {
+                                "type": "number",
+                                "description": "与线的旋转角度相乘，缺省 1\n\nMultiplied with the line's rotation, defaults to 1"
+                            },
+                            "alphaFactor": {
+                                "type": "number",
+                                "description": "与线的透明度相乘，缺省 1（PZP 里会被视频自身 alpha 覆盖，实际不生效）\n\nMultiplied with the line's alpha, defaults to 1"
+                            },
+                            "tintFactor": {
+                                "type": "number",
+                                "description": "与线的色调相乘，缺省 1\n\nMultiplied with the line's tint, defaults to 1"
+                            },
+                            "scaleXMode": {
+                                "type": "number",
+                                "enum": [
+                                    0,
+                                    1,
+                                    2,
+                                    3
+                                ],
+                                "description": "线的scaleX事件如何影响视频：0 不跟随 / 1 缩放 / 2 裁到线宽 / 3 裁到“视频宽度×scaleX”，缺省 0"
+                            },
+                            "scaleYMode": {
+                                "type": "number",
+                                "enum": [
+                                    0,
+                                    1,
+                                    2
+                                ],
+                                "description": "线的scaleY事件如何影响视频：0 不跟随 / 1 缩放 / 2 裁剪，缺省 0"
+                            }
+                        },
+                        "required": [
+                            "line"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "path",
+                    "time"
+                ]
+            }
         }
-      },
-      "required": [
-        "name"
-      ]
     },
-    "judgeLineGroups": {
-      "type": "array",
-      "description": "判定线组名称列表\n\nJudge line group name list",
-      "items": {
-        "type": "string",
-        "description": "判定线组名称\n\nJudge line group name"
-      }
-    },
-    "chartTime": {
-      "type": "number",
-      "description": "谱面时间\n\nChart time"
-    },
-    "rpeChartTime": {
-      "type": "number",
-      "description": "RPE格式谱面时间\n\nRPE format chart time"
-    },
-    "macroEvaluators": {
-      "type": "array",
-      "description": "宏评估器列表\n\nMacro evaluator list",
-      "items": {
-        "type": "object",
-        "description": "宏评估器\n\nMacro evaluator",
-        "properties": {
-          "macro": {
-            "type": "string",
-            "description": "宏名称\n\nMacro name"
-          },
-          "id": {
-            "type": "string",
-            "description": "缓动标识符\n\nEasing identifier"
-          }
-        },
-        "required": [
-          "macro",
-          "id"
-        ]
-      }
-    },
-    "timeMacros": {
-      "type": "array",
-      "description": "时间宏列表\n\nTime macro list",
-      "items": {
-        "type": "object",
-        "description": "时间宏\n\nTime macro",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "宏唯一标识符\n\nMacro unique identifier"
-          },
-          "macro": {
-            "type": "string",
-            "description": "宏名称\n\nMacro name"
-          },
-          "parametric": {
-            "type": "boolean",
-            "description": "是否使用参数方程\n\nWhether to use parametric equation"
-          }
-        },
-        "required": [
-          "id",
-          "macro"
-        ]
-      }
-    },
-    "valueMacros": {
-      "type": "array",
-      "description": "值宏列表\n\nValue macro list",
-      "items": {
-        "type": "object",
-        "description": "值宏\n\nValue macro",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "宏唯一标识符\n\nMacro unique identifier"
-          },
-          "macro": {
-            "type": "string",
-            "description": "宏名称\n\nMacro name"
-          },
-          "parametric": {
-            "type": "boolean",
-            "description": "是否使用参数方程\n\nWhether to use parametric equation"
-          }
-        },
-        "required": [
-          "id",
-          "macro"
-        ]
-      }
-    }
-  },
-  "required": [
-    "version",
-    "$schema",
-    "offset",
-    "duration",
-    "info",
-    "templateEasings",
-    "wrapperEasings",
-    "macroEvaluators",
-    "timeMacros",
-    "valueMacros",
-    "eventNodeSequences",
-    "video",
-    "orphanLines",
-    "bpmList",
-    "judgeLineGroups"
-  ]
+    "required": [
+        "version",
+        "$schema",
+        "offset",
+        "duration",
+        "info",
+        "templateEasings",
+        "wrapperEasings",
+        "macroEvaluators",
+        "timeMacros",
+        "valueMacros",
+        "eventNodeSequences",
+        "video",
+        "orphanLines",
+        "bpmList",
+        "judgeLineGroups"
+    ]
 }

@@ -281,11 +281,39 @@ declare module "chartTypes" {
         fit = 2
     }
     /**
+     * 谱面里的一个背景视频（KPA2 形状，3.0.0 起）
+     *
+     * `alpha` / `dim` 只存序列 id，本体在根部的 `eventNodeSequences` 里，
+     * 时间基准是**视频局部时间**（0 对应该视频的 `time`）。
+     *
+     * @since 3.0.0
+     */
+    export interface BgVideoDataKPA2 {
+        /** 稳定标识符，`alpha`/`dim` 序列 id 以它命名（`#video.<id>.alpha`） */
+        id: string;
+        /** 视频路径（非空） */
+        path: string;
+        /** 起始时间 */
+        time: TimeT;
+        /** 缩放模式，缺省为{@linkcode VideoScale.cropCenter} */
+        scale?: VideoScale;
+        /** 不透明度序列ID，缺省即常量1 */
+        alpha?: string;
+        /** 变暗程度序列ID，缺省即常量0 */
+        dim?: string;
+        /** Z 轴索引（PZP 扩展），缺省 1 —— 背景视频那一层 */
+        zIndex?: number;
+        /** 附加到判定线上（PZP 扩展），缺省表示整屏铺 */
+        attach?: VideoAttachData;
+    }
+    /**
      * 视频事件节点数据
      *
      * 与{@linkcode EventDataKPA2}不同，视频节点没有缓动、宏和求值器，
      * 其值在节点到下一节点之间保持恒定。
      *
+     * @deprecated 3.0.0 起视频改为列表（{@linkcode BgVideoDataKPA2}），
+     * 这里只为读旧数据保留。
      * @since 2.2.0
      */
     export interface VideoEventNodeDataKPA2 {
@@ -712,17 +740,32 @@ declare module "chartTypes" {
             name?: number;
             level?: number;
         };
-        video: {
+        /**
+         * 谱面里的背景视频列表（3.0.0 起）
+         *
+         * 每一项从自己的 `time` 开始、播到**媒体自身时长**结束，时间窗可以重叠
+         * （即多个视频同时播放）。数据层不存时长，播放器从视频源取。
+         *
+         * @since 3.0.0
+         */
+        videos?: BgVideoDataKPA2[];
+        /**
+         * @deprecated 3.0.0 之前的"视频序列"格式，只为读旧数据保留
+         *
+         * 旧格式把视频当成阶梯序列（每段持续到下一个视频开始），与 Phira/PZP
+         * 的语义不符；读入时会按 `name.events[]` 转成 {@linkcode videos}。
+         */
+        video?: {
             /** 视频路径序列 */
             name: VideoEventNodeSequenceDataKPA2;
             /**
-             * @deprecated 视频的变暗序列已改为**按视频段**的相对序列，
-             * 由`name.events[].dim`引用。这里只是为了读旧数据而保留。
+             * @deprecated 视频的变暗序列已改为**按视频**的相对序列，
+             * 由`videos[].dim`引用。这里只是为了读旧数据而保留。
              */
             dim?: EventNodeSequenceDataKPA2<number>;
             /**
-             * @deprecated 视频的不透明度序列已改为**按视频段**的相对序列，
-             * 由`name.events[].alpha`引用。这里只是为了读旧数据而保留。
+             * @deprecated 视频的不透明度序列已改为**按视频**的相对序列，
+             * 由`videos[].alpha`引用。这里只是为了读旧数据而保留。
              */
             alpha?: EventNodeSequenceDataKPA2<number>;
         };
@@ -2074,10 +2117,9 @@ declare module "easing" {
     export const rpeEasingArray: NormalEasing[];
 }
 declare module "video" {
-    import { VideoScale, type TimeT, type VideoAttachData, type VideoEventNodeSequenceDataKPA2 } from "chartTypes";
+    import { VideoScale, type BgVideoDataKPA2, type TimeT, type VideoAttachData } from "chartTypes";
     import type { PhiraVideo } from "extraTypes";
-    import { EventEndNode, EventNodeLike, EventNodeSequence, EventStartNode } from "event";
-    import { NodeType } from "util";
+    import type { EventNodeSequence } from "event";
     import type { Chart } from "chart";
     /**
      * 与{@linkcode VideoScale}一一对应的Phira缩放模式字符串
@@ -2091,147 +2133,104 @@ declare module "video" {
      * 将Phira的缩放模式字符串转换为{@linkcode VideoScale}
      */
     export const fromPhiraScale: (scale: string) => VideoScale;
-    /**
-     * 视频事件起始节点
-     *
-     * 与{@linkcode EventStartNode}的区别：多了一个{@linkcode scale}字段，
-     * 且节点到下一节点之间视频恒定（没有缓动的意义）。
-     *
-     * @since 2.2.0
-     */
-    export class VideoEventStartNode extends EventStartNode<string> {
-        /** 视频缩放模式 */
-        scale: VideoScale;
-        /**
-         * 不透明度序列（**视频段局部时间**，0对应该视频的`time`）
-         *
-         * `null`表示整段恒为1。序列是谱面级共享的，登记在`chart.sequenceMap`里。
-         */
-        alpha: EventNodeSequence<number> | null;
-        /** 变暗程度序列（局部时间），`null`表示整段恒为0 */
-        dim: EventNodeSequence<number> | null;
-        /** Z 轴索引（PZP 扩展），`null`表示用默认的背景视频层 */
-        zIndex: number | null;
+    /** {@linkcode BgVideo}的构造参数 */
+    export interface BgVideoInit {
+        /** 稳定标识符，缺省按路径自动生成 */
+        id?: string;
+        /** 视频路径，**不允许为空串** */
+        path: string;
+        /** 起始时间 */
+        time: TimeT;
+        /** 缩放模式 @default VideoScale.cropCenter */
+        scale?: VideoScale;
+        /** Z 轴索引（PZP 扩展），`null`表示背景视频层 */
+        zIndex?: number | null;
         /** 附加到判定线上（PZP 扩展），`null`表示整屏铺 */
+        attach?: VideoAttachData | null;
+        /** 不透明度序列（视频局部时间），`null`表示恒为1 */
+        alpha?: EventNodeSequence<number> | null;
+        /** 变暗程度序列（视频局部时间），`null`表示恒为0 */
+        dim?: EventNodeSequence<number> | null;
+    }
+    /**
+     * 谱面里的一个背景视频
+     *
+     * 这是 Phira / PZP 的真实结构：`extra.json` 的 `videos` 是一个**列表**，
+     * 每一项从自己的 `time` 开始，**播到媒体自身的时长为止**；时间窗重叠就同时播放。
+     * 这里只描述“谱面要求什么”，时长属于媒体，由播放器从视频源里取
+     * （`VideoRenderingSource.duration`），数据层不存。
+     *
+     * 与特效的 uniform 一样，`alpha` / `dim` 是**视频局部时间**的序列
+     *（0 对应该视频的 `time`），本体住在根部的 `eventNodeSequences` 里，
+     * id 形如 `#video.<id>.alpha`；多个视频可以引用同一份（共享）。
+     *
+     * 注意 `attach` 是 PZP 扩展：Phira 里视频就是背景，`attach` 让它挂到判定线上。
+     *
+     * @since 3.0.0
+     */
+    export class BgVideo {
+        /** 稳定标识符；`alpha`/`dim` 序列 id 以它命名 */
+        id: string;
+        /** 视频路径（非空） */
+        path: string;
+        /** 起始时间 */
+        time: TimeT;
+        /** 缩放模式 */
+        scale: VideoScale;
+        /** Z 轴索引（PZP 扩展） */
+        zIndex: number | null;
+        /** 附加到判定线上（PZP 扩展） */
         attach: VideoAttachData | null;
-        next: VideoEventEndNode | EventNodeLike<NodeType.TAIL, string>;
-        previous: VideoEventEndNode | EventNodeLike<NodeType.HEAD, string>;
-        /**
-         * @param time 节点时间
-         * @param value 视频路径，空串表示无视频
-         * @param scale 缩放模式
-         */
-        constructor(time: TimeT, value: string, scale?: VideoScale);
-        /** 视频段局部拍数：变量序列的时间基准是视频起点 */
-        get localBeats(): number;
-        /** 求指定（谱面）拍数处的不透明度 */
-        evalAlpha(beats: number): number;
-        /** 求指定（谱面）拍数处的变暗程度 */
-        evalDim(beats: number): number;
-        clone(offset?: TimeT): VideoEventStartNode;
-    }
-    /**
-     * 视频事件结束节点
-     *
-     * 与{@linkcode EventEndNode}的区别：值和缩放模式都代理到前一个起始节点，
-     * 因为视频在段内是恒定的。（与{@linkcode BPMEndNode}的做法一致）
-     *
-     * @since 2.2.0
-     */
-    export class VideoEventEndNode extends EventEndNode<string> {
-        previous: VideoEventStartNode;
-        next: VideoEventStartNode;
-        get value(): string;
-        set value(value: string);
-        /** 缩放模式同样代理到前一个起始节点 */
-        get scale(): VideoScale;
-        set scale(scale: VideoScale);
-        /** 变量序列同样代理到前一个起始节点 */
-        get alpha(): EventNodeSequence<number> | null;
-        set alpha(alpha: EventNodeSequence<number> | null);
-        get dim(): EventNodeSequence<number> | null;
-        set dim(dim: EventNodeSequence<number> | null);
-        /** 附加参数同样代理到前一个起始节点 */
-        get zIndex(): number | null;
-        set zIndex(zIndex: number | null);
-        get attach(): VideoAttachData | null;
-        set attach(attach: VideoAttachData | null);
-        constructor(time: TimeT);
-    }
-    /** 视频段，即一个视频的播放区间 */
-    export interface VideoSegment {
-        /** 该视频段的起始节点 */
-        node: VideoEventStartNode;
+        /** 不透明度序列（视频局部时间） */
+        alpha: EventNodeSequence<number> | null;
+        /** 变暗程度序列（视频局部时间） */
+        dim: EventNodeSequence<number> | null;
+        constructor(init: BgVideoInit);
+        /** 按路径生成一个缺省 id */
+        static makeId(path: string): string;
         /** 起始拍数 */
-        startBeats: number;
-        /** 结束拍数。最后一个视频段为Infinity */
-        endBeats: number;
+        get startBeats(): number;
+        /** 谱面拍数 → 视频局部拍数（变量序列的时间基准） */
+        toLocalBeats(beats: number): number;
+        /**
+         * 求指定**谱面拍数**处的不透明度
+         *
+         * 序列是局部时间，这里负责换算；`null` 时恒为 1。
+         */
+        evalAlpha(beats: number): number;
+        /** 求指定**谱面拍数**处的变暗程度（`null` 时恒为 0） */
+        evalDim(beats: number): number;
+        /**
+         * 是否从给定拍数开始播放
+         *
+         * 只是“起点判断”：结束时刻取决于媒体时长，数据层不知道，
+         * 由播放器用 `startBeats + duration` 自己算。
+         */
+        startedAt(beats: number): boolean;
+        /** 复制一份（`attach` 深拷贝，变量序列共享） */
+        clone(): BgVideo;
+        /** 导出为 KPA2 数据（变量序列只存 id） */
+        dumpKPA(): BgVideoDataKPA2;
+        /**
+         * 从 KPA2 数据创建
+         *
+         * 路径为空视为脏数据：告警并返回 `null`（调用方负责筛掉）。
+         */
+        static fromKPA2JSON(data: BgVideoDataKPA2, chart?: Chart, pos?: string): BgVideo | null;
+        /** 解析一个变量序列 id 引用 */
+        static resolveSeq(id: string | undefined, chart: Chart | undefined, pos: string): EventNodeSequence<number> | null;
+        /** 按起始时间稳定排序（不打乱同一时刻的声明顺序） */
+        static sort(videos: BgVideo[]): BgVideo[];
     }
     /**
-     * 视频事件节点序列
+     * 从 Phira `extra.json` 的条目创建
      *
-     * 结构与{@linkcode EventNodeSequence}完全一致（背靠背的Start/End对），
-     * 但序列的语义是阶梯型的：节点处切换视频，节点之间视频恒定。
-     *
-     * 序列中的第一个节点必定位于[0, 0, 1]，缺失时会自动补一个空路径节点。
-     *
-     * ```
-     * HEAD -> VS0(t=0) -> VE0(t1) -> VS1(t1) -> VE1(t2) -> ... -> VSn -> TAIL
-     * ```
-     *
-     * 与事件序列不同，本序列使用独立的{@linkcode VideoEventNodeSequenceDataKPA2}格式，
-     * 不导出求值器、宏和final节点。
-     *
-     * @since 2.2.0
+     * `alpha` / `dim` 由调用方提供（它们要先从动画变量转成序列）。
      */
-    export class VideoEventNodeSequence extends EventNodeSequence<string> {
-        constructor(effectiveBeats: number);
-        /**
-         * 取指定拍数处的视频起始节点
-         *
-         * 收窄返回值类型，这样 `chart.video.name.getNodeAt(beats).scale` 不用再自己断言。
-         * @since 2.2.1
-         */
-        getNodeAt(beats: number, usePrev?: boolean): VideoEventStartNode;
-        /**
-         * 创建一个仅含一个空路径节点的视频序列
-         */
-        static newVideoSeq(effectiveBeats: number): VideoEventNodeSequence;
-        /**
-         * 从KPA2数据创建视频事件节点序列
-         * @param data
-         * @param effectiveBeats 谱面有效拍数
-         * @param pos 用于报错的位置标识
-         */
-        static fromKPA2JSON(data: VideoEventNodeSequenceDataKPA2 | null | undefined, effectiveBeats: number, pos?: string, chart?: Chart): VideoEventNodeSequence;
-        /**
-         * 从Phira的extra.json视频列表创建视频事件节点序列
-         *
-         * 视频的alpha与dim不在这里处理，它们是全谱拉通的独立序列。
-         *
-         * @param videos Phira视频列表
-         * @param effectiveBeats 谱面有效拍数
-         * @since 2.2.0
-         */
-        static fromPhiraVideos(videos: PhiraVideo[] | null | undefined, effectiveBeats: number, pos?: string, buildVar?: (video: PhiraVideo) => {
-            alpha: EventNodeSequence<number> | null;
-            dim: EventNodeSequence<number> | null;
-        }): VideoEventNodeSequence;
-        /** 解析一个变量序列ID引用 */
-        private static resolveVarSeq;
-        /**
-         * 导出为KPA2数据
-         */
-        dumpVideo(): VideoEventNodeSequenceDataKPA2;
-        /**
-         * 依次遍历所有视频段
-         */
-        segments(): Generator<VideoSegment>;
-        /**
-         * 获取指定拍数处的缩放模式
-         */
-        getScaleAt(beats: number): VideoScale;
-    }
+    export function bgVideoFromPhira(video: PhiraVideo, vars: {
+        alpha: EventNodeSequence<number> | null;
+        dim: EventNodeSequence<number> | null;
+    }, pos?: string): BgVideo | null;
 }
 declare module "effect" {
     import { EventEndNode, EventNodeLike, EventNodeSequence, EventStartNode } from "event";
@@ -2699,7 +2698,7 @@ declare module "chart" {
     import { TimeCalculator } from "bpm";
     import { Easing, SegmentedEasing, TemplateEasing, TemplateEasingLib } from "easing";
     import { EventNodeSequence, EventStartNode, EventEndNode, EventNode } from "event";
-    import { VideoEventNodeSequence } from "video";
+    import { BgVideo } from "video";
     import { EffectNodeSequence } from "effect";
     import type { EffectStartNode } from "effect";
     import { JudgeLine } from "judgeline";
@@ -2711,19 +2710,6 @@ declare module "chart" {
     /** 事件层上可以编辑的事件类型（速度不在事件层上，单独存在speedSequence） */
     export type BasicEventName = "moveX" | "moveY" | "rotate" | "alpha";
     export type UIName = "combo" | "combonumber" | "score" | "pause" | "bar" | "name" | "level";
-    /**
-     * 谱面级视频通道
-     *
-     * 只有`name`是谱面级的阶梯序列；不透明度`alpha`与变暗程度`dim`
-     * **不是**全谱拉通的序列，而是挂在每个视频段上、以该段起点为0的
-     * 局部序列（见{@linkcode VideoEventStartNode.alpha}）。
-     *
-     * @since 2.2.0
-     */
-    export interface VideoChannel {
-        /** 视频路径序列 */
-        name: VideoEventNodeSequence;
-    }
     /**
      * 表示一张谱面的核心数据结构
      *
@@ -2765,13 +2751,17 @@ declare module "chart" {
         /** 谱面持续时间（秒） */
         duration: number;
         /**
-         * 谱面级视频通道
+         * 谱面里的背景视频列表
          *
-         * `name`不进入{@linkcode sequenceMap}；视频段上的`alpha`/`dim`变量序列
-         * 会以`#video.${下标}.alpha`之类的ID登记进去（与特效的变量序列同一套规则）。
-         * @since 2.2.0
+         * 每个视频从自己的 `time` 开始、播到**媒体自身时长**结束，时间窗可以重叠
+         * （多个视频同时播放）。数据层不存时长，播放器从视频源取。
+         *
+         * 视频上的 `alpha` / `dim` 序列会以 `#video.<id>.alpha` 之类的 ID 登记进
+         * {@linkcode sequenceMap}（与特效的变量序列同一套规则）。
+         *
+         * @since 3.0.0
          */
-        video: VideoChannel;
+        videos: BgVideo[];
         /**
          * 谱面级特效序列数组
          *
@@ -2847,14 +2837,11 @@ declare module "chart" {
          */
         initVideo(data: ChartDataKPA2, effectiveBeats: number): void;
         /**
-         * 把旧格式（全谱拉通的`video.alpha` / `video.dim`）切片成每段的局部序列
+         * 把视频上的变量序列登记进`sequenceMap`（ID 形如 `#video.<id>.alpha`）
          *
-         * @param videoData KPA2的视频数据
-         * @param effectiveBeats 谱面有效拍数
+         * 视频变了（增删、换序列）之后要重新调一次；操作类里也是这么用的。
          */
-        private migrateLegacyVideoVars;
-        /** 把视频段上的变量序列登记进`sequenceMap`（ID形如`#video.0.alpha`） */
-        private registerVideoVarSequences;
+        registerVideoVarSequences(): void;
         /**
          * 从Phira的extra.json初始化视频通道
          *
@@ -2954,7 +2941,7 @@ declare module "chart" {
          * 导出为KPA格式数据
          * @returns KPA格式的谱面数据对象
          */
-        dumpKPA(): Required<ChartDataKPA2>;
+        dumpKPA(): Required<Omit<ChartDataKPA2, "video">>;
         /**
          * 创建一个新的二级音符节点
          * @param time 节点时间
@@ -3527,7 +3514,9 @@ declare module "env" {
         EFFECT_VAR_NOT_FOUND = 3633,
         EFFECT_TIME_OVERLAP = 3634,
         /** 特效/视频引用了不存在的动画变量序列ID */
-        ANIM_VAR_SEQUENCE_NOT_FOUND = 3635
+        ANIM_VAR_SEQUENCE_NOT_FOUND = 3635,
+        /** 视频路径为空串。Phira/PZP 里没有"空视频"这种语义，空 path 就是脏数据 */
+        VIDEO_PATH_EMPTY = 4128
     }
     export const ERRORS: {
         UI_OCCUPIED: (name: string) => string;
@@ -3587,6 +3576,7 @@ declare module "env" {
         EFFECT_VAR_NOT_FOUND: (name: string, pos: string) => string;
         EFFECT_TIME_OVERLAP: (id: string, time: TimeT) => string;
         ANIM_VAR_SEQUENCE_NOT_FOUND: (id: string, pos: string) => string;
+        VIDEO_PATH_EMPTY: (pos: string) => string;
         INVALID_NOTE_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => string;
         INVALID_EVENT_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => string;
     };
@@ -3684,6 +3674,7 @@ declare module "env" {
             EFFECT_VAR_NOT_FOUND: (name: string, pos: string) => KPAError<ERROR_IDS.EFFECT_VAR_NOT_FOUND>;
             EFFECT_TIME_OVERLAP: (id: string, time: TimeT) => KPAError<ERROR_IDS.EFFECT_TIME_OVERLAP>;
             ANIM_VAR_SEQUENCE_NOT_FOUND: (id: string, pos: string) => KPAError<ERROR_IDS.ANIM_VAR_SEQUENCE_NOT_FOUND>;
+            VIDEO_PATH_EMPTY: (pos: string) => KPAError<ERROR_IDS.VIDEO_PATH_EMPTY>;
             INVALID_NOTE_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => KPAError<ERROR_IDS.INVALID_NOTE_DATA_SHAPE>;
             INVALID_EVENT_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => KPAError<ERROR_IDS.INVALID_EVENT_DATA_SHAPE>;
         };
@@ -4014,12 +4005,11 @@ declare module "operation/basic" {
 }
 declare module "operation/event" {
     import type { Chart } from "chart";
-    import { VideoScale, type EventValueESType, type TimeT } from "chartTypes";
+    import { type EventValueESType, type TimeT } from "chartTypes";
     import { TemplateEasing, TemplateEasingLib } from "easing";
     import { Evaluator } from "evaluator";
     import { EventEndNode, EventStartNode, EventNodeSequence, EventNode, SpeedENS, NonLastStartNode, EventNodeLike } from "event";
     import { NodeType } from "util";
-    import { VideoEventStartNode } from "video";
     import { ComplexOperation, LazyOperation, Operation, UnionOperation } from "operation/basic";
     /**
      * 移除一对节点（背靠背）
@@ -4405,15 +4395,6 @@ declare module "operation/event" {
         constructor(ens: EventNodeSequence<any>, pos: TimeT, length: TimeT);
         do(chart: Chart): void;
         undo(chart: Chart): void;
-    }
-    export class VideoEventScaleChangeOperation extends Operation {
-        node: VideoEventStartNode;
-        scale: VideoScale;
-        updatesEditor: boolean;
-        originalScale: VideoScale;
-        constructor(node: VideoEventStartNode, scale: VideoScale);
-        do(): void;
-        undo(): void;
     }
 }
 declare module "operation/note" {
@@ -5408,6 +5389,130 @@ declare module "operation/effect" {
         undo(): void;
     }
 }
+declare module "operation/video" {
+    import type { Chart } from "chart";
+    import type { TimeT, VideoAttachData } from "chartTypes";
+    import { VideoScale } from "chartTypes";
+    import type { EventNodeSequence } from "event";
+    import { BgVideo } from "video";
+    import { Operation } from "operation/basic";
+    /**
+     * 往谱面里添加一个背景视频
+     *
+     * 视频是一个独立条目：从自己的 `time` 开始播，结束由媒体时长决定
+     * （数据层不知道），所以**允许时间窗重叠**，也允许同一时刻有多个视频。
+     *
+     * ```ts
+     * operations.do(new BgVideoAddOperation(chart, {
+     *     path: "bga.mp4",
+     *     time: [16, 0, 1],
+     *     scale: VideoScale.cropCenter,
+     * }));
+     * ```
+     *
+     * @since 3.0.0
+     */
+    export class BgVideoAddOperation extends Operation {
+        chart: Chart;
+        init: ConstructorParameters<typeof BgVideo>[0];
+        /** 插入位置；缺省追加到末尾 */
+        index: number;
+        updatesEditor: boolean;
+        /** 真正插入的对象，`do`时确定（便于撤销/重放） */
+        video: BgVideo;
+        constructor(chart: Chart, init: ConstructorParameters<typeof BgVideo>[0], 
+        /** 插入位置；缺省追加到末尾 */
+        index?: number);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+    /** 删除一个背景视频 @since 3.0.0 */
+    export class BgVideoRemoveOperation extends Operation {
+        chart: Chart;
+        video: BgVideo;
+        updatesEditor: boolean;
+        /** 被删掉时所在的位置，`do`时记下 */
+        removedIndex: number;
+        constructor(chart: Chart, video: BgVideo);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+    /**
+     * 修改视频的起始时间
+     *
+     * 变量序列是**视频局部时间**，所以改起点不会改变动画的形状，
+     * 只是整条动画跟着平移。
+     * @since 3.0.0
+     */
+    export class BgVideoTimeChangeOperation extends Operation {
+        chart: Chart;
+        video: BgVideo;
+        time: TimeT;
+        updatesEditor: boolean;
+        originalTime: TimeT;
+        constructor(chart: Chart, video: BgVideo, time: TimeT);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+    /** 修改视频路径（不允许改成空串） @since 3.0.0 */
+    export class BgVideoPathChangeOperation extends Operation {
+        video: BgVideo;
+        path: string;
+        updatesEditor: boolean;
+        originalPath: string;
+        constructor(video: BgVideo, path: string);
+        do(): void;
+        undo(): void;
+    }
+    /** 修改视频的缩放模式 @since 3.0.0 */
+    export class BgVideoScaleChangeOperation extends Operation {
+        video: BgVideo;
+        scale: VideoScale;
+        updatesEditor: boolean;
+        originalScale: VideoScale;
+        constructor(video: BgVideo, scale: VideoScale);
+        do(): void;
+        undo(): void;
+    }
+    /** 修改视频的 Z 轴索引（`null` = 背景视频层） @since 3.0.0 */
+    export class BgVideoZIndexChangeOperation extends Operation {
+        video: BgVideo;
+        zIndex: number | null;
+        updatesEditor: boolean;
+        originalZIndex: number | null;
+        constructor(video: BgVideo, zIndex: number | null);
+        do(): void;
+        undo(): void;
+    }
+    /** 修改视频的附加参数（`null` = 取消附加、整屏铺） @since 3.0.0 */
+    export class BgVideoAttachChangeOperation extends Operation {
+        video: BgVideo;
+        attach: VideoAttachData | null;
+        updatesEditor: boolean;
+        originalAttach: VideoAttachData | null;
+        constructor(video: BgVideo, attach: VideoAttachData | null);
+        do(): void;
+        undo(): void;
+    }
+    /**
+     * 替换视频的 alpha / dim 序列（`null` = 恒为 1 / 恒为 0）
+     *
+     * 序列本体住在根部的 `eventNodeSequences` 里，id 由视频 id 决定
+     *（`#video.<id>.alpha`），所以换序列之后要重新登记一次。
+     * @since 3.0.0
+     */
+    export class BgVideoVarChangeOperation extends Operation {
+        chart: Chart;
+        video: BgVideo;
+        channel: "alpha" | "dim";
+        sequence: EventNodeSequence<number> | null;
+        updatesEditor: boolean;
+        original: EventNodeSequence<number> | null;
+        constructor(chart: Chart, video: BgVideo, channel: "alpha" | "dim", sequence: EventNodeSequence<number> | null);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+    }
+}
 declare module "operation/easy" {
     import { Chart, type JudgeLineGroup, type UIName } from "chart";
     import { EventType, EventValueESType, ExtendedEventTypeName, InterpreteAs, NoteDataKPA, NoteType, RGB, TimeT } from "chartTypes";
@@ -5627,6 +5732,7 @@ declare module "operation/index" {
     export * from "operation/chart";
     export * from "operation/macro";
     export * from "operation/effect";
+    export * from "operation/video";
     export * as ez from "operation/easy";
 }
 declare module "extra" {
