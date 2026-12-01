@@ -1193,9 +1193,10 @@
                         "enum": [
                           0,
                           1,
-                          2
+                          2,
+                          3
                         ],
-                        "description": "线的scaleX事件如何影响视频（取值同scaleOnNotes），缺省 0\n\nHow the line's scaleX affects the video (same values as scaleOnNotes), defaults to 0"
+                        "description": "线的scaleX事件如何影响视频：0 不跟随 / 1 缩放 / 2 裁到线宽 / 3 裁到“视频宽度×scaleX”，缺省 0\n\nHow the line's scaleX affects the video: 0 none / 1 scale / 2 clip to the line width / 3 clip to displayWidth*scaleX. Defaults to 0"
                       },
                       "scaleYMode": {
                         "type": "number",

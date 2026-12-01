@@ -315,18 +315,29 @@ declare module "chartTypes" {
     /**
      * 视频附加到判定线的参数（PZP 扩展）
      *
-     * 每个因子都是「与线的同项相乘」，缺省 1；`scaleXMode` / `scaleYMode`
-     * 的取值与{@linkcode JudgeLineDataRPE.scaleOnNotes}相同
-     *（0 无 / 1 缩放 / 2 裁剪）。`line` 是判定线在谱面里的下标。
+     * 每个因子都是「与线的同项相乘」，缺省 1，**0 就是 0**（表示不跟随）：
+     * `positionX/YFactor` 乘线的世界坐标、`rotationFactor` 乘旋转、
+     * `tintFactor` 是从白色往线颜色插值的权重、`alphaFactor` 见下。
+     *
+     * `scaleXMode` / `scaleYMode` 决定线的缩放事件怎么影响视频
+     *（参照 PZP `Video.updateAttach`）：
+     *
+     * - `0` 不跟随
+     * - `1` 缩放：视频按线的 scaleX/scaleY 一起缩放
+     * - `2` 裁剪：视频横向/纵向裁到线自身的显示宽度（后者乘 scaleY）
+     * - `3`（仅 scaleXMode）裁剪：裁到「视频宽度 × 线 scaleX」
+     *
+     * `line` 是判定线在谱面里的下标。
      */
     export interface VideoAttachData {
         line: number;
         positionXFactor?: number;
         positionYFactor?: number;
         rotationFactor?: number;
+        /** @deprecated PZP 里 `Video.update` 会用视频自己的 alpha 覆盖它，实际不生效 */
         alphaFactor?: number;
         tintFactor?: number;
-        scaleXMode?: 0 | 1 | 2;
+        scaleXMode?: 0 | 1 | 2 | 3;
         scaleYMode?: 0 | 1 | 2;
     }
     /**
