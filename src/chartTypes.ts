@@ -704,6 +704,8 @@ export interface JudgeLineDataKPA2 {
     zIndex?: number;
     /** Decides how scaleX events affect notes. Defaults to 0. 0: none; 1: scale; 2: clip */
     scaleOnNotes?: 0 | 1 | 2;
+    /** Decides how the line is displayed when a UI or video is attached. Defaults to 0. 0: hidden; 1: white; 2: FC/AP colored */
+    appearanceOnAttach?: 0 | 1 | 2;
 }
 
 

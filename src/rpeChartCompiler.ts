@@ -195,7 +195,8 @@ export class RPEChartCompiler {
             zOrder: judgeLine.zOrder,
             zIndex: judgeLine.zIndex,
             // PZP 扩展：0 是缺省值，不写进JSON
-            scaleOnNotes: judgeLine.scaleOnNotes === 0 ? undefined : judgeLine.scaleOnNotes
+            scaleOnNotes: judgeLine.scaleOnNotes === 0 ? undefined : judgeLine.scaleOnNotes,
+            appearanceOnAttach: judgeLine.appearanceOnAttach === 0 ? undefined : judgeLine.appearanceOnAttach
         };
     }
     

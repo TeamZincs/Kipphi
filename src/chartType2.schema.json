@@ -970,6 +970,15 @@
               2
             ],
             "description": "scaleX 事件如何影响本线上的音符（PZP扩展）：0 无 / 1 缩放 / 2 裁剪。缺省 0\n\nHow scaleX events affect notes on this line (PZP extension): 0 none / 1 scale / 2 clip. Defaults to 0"
+          },
+          "appearanceOnAttach": {
+            "type": "number",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "description": "视频或UI附加到本线时这条线怎么显示（PZP扩展）：0 隐藏 / 1 白色 / 2 FC·AP指示器颜色。颜色事件会覆盖它。缺省 0\n\nHow the line is displayed when a video or UI is attached (PZP extension): 0 hidden / 1 white / 2 FC·AP colored. Color events override it. Defaults to 0"
           }
         },
         "required": [

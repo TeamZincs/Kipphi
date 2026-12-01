@@ -623,6 +623,8 @@ declare module "chartTypes" {
         zIndex?: number;
         /** Decides how scaleX events affect notes. Defaults to 0. 0: none; 1: scale; 2: clip */
         scaleOnNotes?: 0 | 1 | 2;
+        /** Decides how the line is displayed when a UI or video is attached. Defaults to 0. 0: hidden; 1: white; 2: FC/AP colored */
+        appearanceOnAttach?: 0 | 1 | 2;
     }
     export interface EventNodeSequenceDataKPA<VT> {
         events: EventDataKPA<VT>[];
@@ -1591,6 +1593,16 @@ declare module "judgeline" {
          * 默认 `0`，与 Phigros 原版一致。
          */
         scaleOnNotes: 0 | 1 | 2;
+        /**
+         * 视频 / UI 附加到这条线上时，线自身怎么显示（PZP 扩展）
+         *
+         * - `0`：隐藏
+         * - `1`：白色
+         * - `2`：FC/AP 指示器颜色（播放器里画成默认的金黄色）
+         *
+         * 颜色事件会覆盖这里定义的颜色。默认 `0`。
+         */
+        appearanceOnAttach: 0 | 1 | 2;
         anchor: [number, number];
         hasAttachUI: boolean;
         /**

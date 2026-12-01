@@ -1078,16 +1078,25 @@ describe("RPE谱面读取的兜底（编译产物要能被自己读回来）", (
 });
 
 describe("PZP 扩展属性", () => {
-    it("scaleOnNotes 写入判定线并带到 KPA", () => {
+    it("scaleOnNotes / appearanceOnAttach 写入判定线并带到 KPA", () => {
         const chart = buildRPE([
-            rpeLine({ moveXEvents: [idleEvent()] }, { scaleOnNotes: 2 }),
+            rpeLine({ moveXEvents: [idleEvent()] }, { scaleOnNotes: 2, appearanceOnAttach: 2 }),
         ]);
         expect(chart.judgeLines[0]!.scaleOnNotes).toBe(2);
-        expect(compileAll(chart).judgeLineList[0]!.scaleOnNotes).toBe(2);
+        expect(chart.judgeLines[0]!.appearanceOnAttach).toBe(2);
+        const compiled = compileAll(chart);
+        expect(compiled.judgeLineList[0]!.scaleOnNotes).toBe(2);
+        expect(compiled.judgeLineList[0]!.appearanceOnAttach).toBe(2);
+        // KPA 往返（KPA 里判定线挂在 orphanLines / children 树上）
+        const dumped = chart.dumpKPA();
+        expect(dumped.orphanLines[0]!.appearanceOnAttach).toBe(2);
+        expect(Chart.fromKPAJSON(dumped).judgeLines[0]!.appearanceOnAttach).toBe(2);
         // 缺省就是 0，不写进 JSON
         const plain = buildRPE([rpeLine({ moveXEvents: [idleEvent()] })]);
         expect(plain.judgeLines[0]!.scaleOnNotes).toBe(0);
+        expect(plain.judgeLines[0]!.appearanceOnAttach).toBe(0);
         expect(compileAll(plain).judgeLineList[0]!.scaleOnNotes).toBeUndefined();
+        expect(compileAll(plain).judgeLineList[0]!.appearanceOnAttach).toBeUndefined();
     });
 
     it("视频的 zIndex 与 attach 在 RPE / KPA / extra.json 之间往返", () => {

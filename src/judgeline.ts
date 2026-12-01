@@ -75,6 +75,17 @@ export class JudgeLine {
      */
     scaleOnNotes: 0 | 1 | 2 = 0;
 
+    /**
+     * 视频 / UI 附加到这条线上时，线自身怎么显示（PZP 扩展）
+     *
+     * - `0`：隐藏
+     * - `1`：白色
+     * - `2`：FC/AP 指示器颜色（播放器里画成默认的金黄色）
+     *
+     * 颜色事件会覆盖这里定义的颜色。默认 `0`。
+     */
+    appearanceOnAttach: 0 | 1 | 2 = 0;
+
     anchor: [number, number] = [0.5, 0.5];
 
     hasAttachUI: boolean = false;
@@ -112,6 +123,7 @@ export class JudgeLine {
         line.zOrder = data.zOrder ?? 0;
         line.zIndex = data.zIndex;
         line.scaleOnNotes = data.scaleOnNotes ?? 0;
+        line.appearanceOnAttach = data.appearanceOnAttach ?? 0;
 
         // Process UI
         if (data.attachUI) {
@@ -254,6 +266,7 @@ export class JudgeLine {
         line.zOrder = data.zOrder ?? 0;
         line.zIndex = data.zIndex;
         line.scaleOnNotes = (data as JudgeLineDataKPA2).scaleOnNotes ?? 0;
+        line.appearanceOnAttach = (data as JudgeLineDataKPA2).appearanceOnAttach ?? 0;
 
 
 
@@ -824,7 +837,8 @@ export class JudgeLine {
             extended: extended,
             zOrder: this.zOrder === 0 ? undefined : this.zOrder,
             zIndex: this.zIndex,
-            scaleOnNotes: this.scaleOnNotes === 0 ? undefined : this.scaleOnNotes
+            scaleOnNotes: this.scaleOnNotes === 0 ? undefined : this.scaleOnNotes,
+            appearanceOnAttach: this.appearanceOnAttach === 0 ? undefined : this.appearanceOnAttach
 
         }
     }
