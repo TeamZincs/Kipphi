@@ -586,3 +586,61 @@ describe("动画变量 / 旧格式兼容", () => {
             .toEqual(first.video.name.events.map(each => each.dim));
     });
 });
+
+describe("动画变量 / 零长度关键帧（值标记）", () => {
+    it("首帧为零长度时它就是初始值，一直保持到下个关键帧", () => {
+        const chart = build([singleEffect([0, 0, 1], [8, 0, 1], {
+            power: [
+                keyframe([0, 0, 1], [0, 0, 1], 0, 0),
+                keyframe([4, 0, 1], [6, 0, 1], 0.2, 0),
+            ],
+        })]);
+        const effect = firstEffect(chart);
+        expect(effect.evalVar("power", 0)).toBe(0);
+        expect(effect.evalVar("power", 3.9)).toBe(0);
+        expect(effect.evalVar("power", 4)).toBeCloseTo(0.2);
+        expect(effect.evalVar("power", 5)).toBeCloseTo(0.1);
+        expect(effect.evalVar("power", 6)).toBe(0);
+    });
+
+    it("中间的零长度帧保持到下个事件的开始", () => {
+        const chart = build([singleEffect([0, 0, 1], [8, 0, 1], {
+            power: [
+                keyframe([0, 0, 1], [2, 0, 1], 0, 1),
+                keyframe([2, 0, 1], [2, 0, 1], 5, 5),
+                keyframe([4, 0, 1], [6, 0, 1], 5, 0),
+            ],
+        })]);
+        const effect = firstEffect(chart);
+        expect(effect.evalVar("power", 2)).toBeCloseTo(5);
+        expect(effect.evalVar("power", 3)).toBeCloseTo(5);
+        expect(effect.evalVar("power", 4)).toBeCloseTo(5);
+        expect(effect.evalVar("power", 5)).toBeCloseTo(2.5);
+    });
+
+    it("只有零长度帧时整个变量是常量", () => {
+        const chart = build([singleEffect([0, 0, 1], [8, 0, 1], {
+            power: [keyframe([3, 0, 1], [3, 0, 1], 7, 7)],
+        })]);
+        const effect = firstEffect(chart);
+        expect(effect.evalVar("power", 0)).toBe(7);
+        expect(effect.evalVar("power", 100)).toBe(7);
+    });
+
+    it("落在起始时刻的零长度帧不再报越界", () => {
+        const warnings = captureWarnings(() => build([singleEffect([2, 0, 1], [6, 0, 1], {
+            power: [
+                keyframe([2, 0, 1], [2, 0, 1], 0, 0),
+                keyframe([4, 0, 1], [6, 0, 1], 0, 1),
+            ],
+        })]));
+        expect(warnings.filter(warning => /out of range/i.test(warning))).toHaveLength(0);
+    });
+
+    it("倒挂的关键帧仍然被丢弃", () => {
+        const chart = build([singleEffect([0, 0, 1], [8, 0, 1], {
+            power: [keyframe([4, 0, 1], [2, 0, 1], 0, 1)],
+        })]);
+        expect(firstEffect(chart).vars.has("power")).toBe(false);
+    });
+});

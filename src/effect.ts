@@ -1020,7 +1020,14 @@ export class PhiraEffectParser {
          */
         const start = startTime;
         const end = endTime;
-        if (!TC.gt(end, start)) {
+        /*
+         * 零长度关键帧（`startTime == endTime`）是**合法**的：谱面用它写"初始值"
+         * 或者"从这一刻起就是这个值"的标记，展开规则见
+         * {@linkcode PhiraEffectParser.animVarToSequence}
+         * —— 开始节点落在它自己的时刻，结束节点取下个事件的开始时刻、值沿用它的值。
+         * 只有倒挂（end < start）才是坏数据。
+         */
+        if (TC.lt(end, start)) {
             err.INVALID_EFFECT_ANIM_VAR(pos, raw).warn();
             return undefined;
         }
@@ -1161,10 +1168,13 @@ export class PhiraEffectParser {
         for (const event of events) {
             const startBeats = TC.toBeats(event.startTime);
             const endBeats = TC.toBeats(event.endTime);
+            /** 零长度帧：谱师写它只是为了表达"这一刻的值"，不是一段动画 */
+            const marker = endBeats === startBeats;
             if (endBeats <= origin) {
                 // 整段都在起点之前：只保留"起点处的值"，这一段动画本身丢了
                 valueAtOrigin = cloneAnimVarValue(event.end);
-                cropped = true;
+                // 零长度帧本来就只是个值标记，落在起点上不算被裁掉
+                if (!marker) cropped = true;
                 continue;
             }
             if (startBeats < origin) {
@@ -1195,6 +1205,24 @@ export class PhiraEffectParser {
                 easingLeft: event.easingLeft ?? 0,
                 easingRight: event.easingRight ?? 1
             });
+        }
+        /*
+         * 展开零长度关键帧（“值标记”）：
+         *
+         * 开始节点落在它自己的时刻，结束节点的时刻取**下一个事件的开始**，
+         * 结束值沿用它的值 —— 也就是“从这一刻起就是这个值，一直保持到下个事件”。
+         * 最后一个零长度帧没有下一段可接，保持到序列尾部（只有一个开始节点，
+         * 见 appendVarEvents 里的零长度分支）。
+         */
+        for (let i = 0; i < local.length; i++) {
+            const current = local[i]!;
+            if (current.endTime > current.startTime) continue;
+            current.end = cloneAnimVarValue(current.start);
+            current.endTime = local[i + 1]?.startTime ?? current.startTime;
+            // 保持段没有缓动，两端值相同
+            current.easingType = DEFAULT_EASING_TYPE;
+            current.easingLeft = 0;
+            current.easingRight = 1;
         }
         if (cropped && warnOnCrop) {
             err.EFFECT_ANIM_VAR_OUT_OF_RANGE(pos).warn();
@@ -1281,6 +1309,19 @@ export class PhiraEffectParser {
         let listLength = 0;
         for (let i = 0; i < events.length; i++) {
             const event = events[i]!;
+            if (!(event.endTime > event.startTime)) {
+                /*
+                 * 尾部零长度（值标记）没有下一段可接：只留一个开始节点，
+                 * 值一直延伸到序列尾。零时长段不能建 End，否则求值时会出现 0/0。
+                 */
+                const only = useVectorEvaluator(
+                    new EventStartNode<PhiraAnimVarESType>(beatsToTimeT(event.startTime), event.start)
+                );
+                EventNode.connect(last, only);
+                last = only;
+                listLength += 1;
+                continue;
+            }
             const start = new EventStartNode<PhiraAnimVarESType>(beatsToTimeT(event.startTime), event.start);
             start.evaluator = this.createVarEvaluator(
                 event.easingType,
@@ -1306,12 +1347,18 @@ export class PhiraEffectParser {
                 listLength += 2;
             }
         }
-        // 收尾：最后一个起始节点的值无限延伸
         const lastEvent = events[events.length - 1]!;
-        const tail = new EventStartNode<PhiraAnimVarESType>(beatsToTimeT(lastEvent.endTime), lastEvent.end);
-        EventNode.connect(last, tail);
-        EventNode.connect(tail, seq.tail);
-        seq.listLength += listLength + 1;
+        if (lastEvent.endTime > lastEvent.startTime) {
+            // 收尾：最后一个起始节点的值无限延伸
+            const tail = new EventStartNode<PhiraAnimVarESType>(beatsToTimeT(lastEvent.endTime), lastEvent.end);
+            EventNode.connect(last, tail);
+            EventNode.connect(tail, seq.tail);
+            seq.listLength += listLength + 1;
+        } else {
+            // 最后一个是零长度标记，它自己就是尾节点
+            EventNode.connect(last, seq.tail);
+            seq.listLength += listLength;
+        }
     }
 
     /**
