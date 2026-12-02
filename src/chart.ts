@@ -446,6 +446,8 @@ export class Chart {
         }
         this.timeCalculator.bpmList = list;
         this.timeCalculator.duration = this.duration;
+        // 负数秒（0 拍之前）用第一个真正的 BPM，而不是补出来的 1e10 段
+        this.timeCalculator.leadingBpm = (this.syntheticLeadingBpm ? list[1]?.bpm : list[0]?.bpm) ?? 120;
         this.timeCalculator.initSequence()
     }
 

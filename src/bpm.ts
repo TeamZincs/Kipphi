@@ -354,11 +354,29 @@ export class TimeCalculator {
     }
     
     /**
+     * 负数秒（0 拍之前）换算用的 BPM
+     *
+     * {@linkcode Chart.initCalculator} 可能补过一段 1e10 BPM 的段，那是为了让
+     * 0→1 拍不花时间用的；拿它算负时间会把拍数放大到十万八千里。所以负数秒
+     * 一律按**第一个真正的 BPM** 换算，由调用方在这里填好。
+     *
+     * @since 3.0.0
+     */
+    leadingBpm: number = 120;
+
+    /**
      * 将秒数转换为拍数
      * @param seconds 秒数
      * @returns 对应的拍数
      */
     secondsToBeats(seconds: number) {
+        /*
+         * 负数秒 = 0 拍之前。走合成段（1e10 BPM）会把拍数算到天文数字，
+         * 编辑器一往回拖就飞到十万八千里外，所以这里单独按 {@linkcode leadingBpm} 算。
+         */
+        if (seconds < 0) {
+            return seconds * this.leadingBpm / 60;
+        }
         const node = this.bpmSequence.getNodeBySeconds(seconds);
         const beats = (seconds - node.cachedStartIntegral!) * node.value / 60;
         return TC.toBeats(node.time) + beats

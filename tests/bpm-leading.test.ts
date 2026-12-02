@@ -38,11 +38,19 @@ describe("BPM 列表必须以 0 拍开始", () => {
         expect(reloaded.timeCalculator.toSeconds(5)).toBeCloseTo(2, 6);
     });
 
+    it("负数秒按第一个真正的 BPM 换算，不会用到 1e10", () => {
+        const chart = Chart.fromRPEJSON(rpe([{ bpm: 120, startTime: [1, 0, 1] }]), 10);
+        // -2 秒 @120BPM = -4 拍；若走 1e10 段会变成 -3.3e8 拍
+        expect(chart.timeCalculator.secondsToBeats(-2)).toBeCloseTo(-4, 6);
+    });
+
     it("本来就从 0 拍开始的谱面不受影响", () => {
         const chart = Chart.fromRPEJSON(rpe([{ bpm: 120, startTime: [0, 0, 1] }]), 10);
         expect(chart.syntheticLeadingBpm).toBe(false);
         expect(chart.timeCalculator.bpmList).toHaveLength(1);
         expect(chart.dumpBpmList()).toHaveLength(1);
         expect(chart.timeCalculator.toSeconds(4)).toBeCloseTo(2, 6);
+        // 负数秒同样按这个 BPM
+        expect(chart.timeCalculator.secondsToBeats(-2)).toBeCloseTo(-4, 6);
     });
 });

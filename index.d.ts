@@ -1183,6 +1183,16 @@ declare module "bpm" {
          */
         segmentToSeconds(beats1: number, beats2: number): number;
         /**
+         * 负数秒（0 拍之前）换算用的 BPM
+         *
+         * {@linkcode Chart.initCalculator} 可能补过一段 1e10 BPM 的段，那是为了让
+         * 0→1 拍不花时间用的；拿它算负时间会把拍数放大到十万八千里。所以负数秒
+         * 一律按**第一个真正的 BPM** 换算，由调用方在这里填好。
+         *
+         * @since 3.0.0
+         */
+        leadingBpm: number;
+        /**
          * 将秒数转换为拍数
          * @param seconds 秒数
          * @returns 对应的拍数
