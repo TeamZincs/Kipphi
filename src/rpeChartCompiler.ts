@@ -101,7 +101,7 @@ export class RPEChartCompiler {
             .filter(filter);
         const judgeLineDataList = judgeLineList
             .map(line => this.compileJudgeLine(line, judgeLineList));
-        const BPMList = chart.timeCalculator.dump();
+        const BPMList = chart.dumpBpmList();
         const META: MetaData = {
             RPEVersion: 170,
             background: 'illustration.png',

@@ -352,7 +352,7 @@ declare module "chartTypes" {
      *
      * - `0` 不跟随
      * - `1` 缩放：视频按线的 scaleX/scaleY 一起缩放
-     * - `2` 裁剪：视频横向/纵向裁到线自身的显示宽度（后者乘 scaleY）
+     * - `2` 裁剪：横向裁到线自身的显示宽度 / 纵向裁到「高度 × 线 scaleY」
      * - `3`（仅 scaleXMode）裁剪：裁到「视频宽度 × 线 scaleX」
      *
      * `line` 是判定线在谱面里的下标。
@@ -2711,6 +2711,15 @@ declare module "chart" {
     export type BasicEventName = "moveX" | "moveY" | "rotate" | "alpha";
     export type UIName = "combo" | "combonumber" | "score" | "pause" | "bar" | "name" | "level";
     /**
+     * 补在 BPM 列表最前面那一段的 BPM
+     *
+     * 用这么大的值是为了让「第 0 拍到第一段真正的 BPM」几乎不花时间
+     *（1 拍 ≈ 6e-9 秒），从而不影响谱面真实内容的时间轴。
+     *
+     * @since 3.0.0
+     */
+    export const SYNTHETIC_LEADING_BPM = 10000000000;
+    /**
      * 表示一张谱面的核心数据结构
      *
      * 包含了谱面的所有元素：判定线、音符、事件序列等信息
@@ -2750,6 +2759,13 @@ declare module "chart" {
         judgeLineGroups: JudgeLineGroup[];
         /** 谱面持续时间（秒） */
         duration: number;
+        /**
+         * BPM 列表开头那段是 {@linkcode initCalculator} 补出来的（原谱从非 0 拍开始）
+         *
+         * 导出时要去掉，免得往返一次就多一段 1e10 BPM。
+         * @since 3.0.0
+         */
+        syntheticLeadingBpm: boolean;
         /**
          * 谱面里的背景视频列表
          *
@@ -2826,6 +2842,13 @@ declare module "chart" {
          * @param bpmList BPM变化列表
          */
         initCalculator(bpmList: BPMSegmentData[]): void;
+        /**
+         * 导出 BPM 列表
+         *
+         * 与 {@linkcode timeCalculator.dump} 的区别：把 {@linkcode initCalculator}
+         * 补出来的那一段（1e10 BPM @ 0 拍）去掉，保持往返干净。
+         */
+        dumpBpmList(): BPMSegmentData[];
         /**
          * 初始化视频通道
          *

@@ -400,7 +400,7 @@ export interface VideoEventNodeDataKPA2 {
  *
  * - `0` 不跟随
  * - `1` 缩放：视频按线的 scaleX/scaleY 一起缩放
- * - `2` 裁剪：视频横向/纵向裁到线自身的显示宽度（后者乘 scaleY）
+ * - `2` 裁剪：横向裁到线自身的显示宽度 / 纵向裁到「高度 × 线 scaleY」
  * - `3`（仅 scaleXMode）裁剪：裁到「视频宽度 × 线 scaleX」
  *
  * `line` 是判定线在谱面里的下标。
