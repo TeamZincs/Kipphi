@@ -1210,14 +1210,25 @@ export class PhiraEffectParser {
          * 展开零长度关键帧（“值标记”）：
          *
          * 开始节点落在它自己的时刻，结束节点的时刻取**下一个事件的开始**，
-         * 结束值沿用它的值 —— 也就是“从这一刻起就是这个值，一直保持到下个事件”。
+         * 两端都取这个零长度帧的 **`end`** 值 —— 也就是“从这一刻起就是结束值，
+         * 一直保持到下个事件”。
+         *
+         * 取 `end` 而不是 `start` 是照 PZP 的 `getEventValue`：
+         * 零长度段的 `x = (t - start) / 0` 是 ±Infinity（或恰好等于起点时 NaN），
+         * clamp 之后 t 晚于标记一律得 1 → 取 `end`；只有 t 恰好在标记上才得 0 →
+         * 取 `start`。实测 `camera.glsl` 的 `scaleX: 0.8 -> 1 @332`（零长度）
+         * 在 PZP 里表示“332 拍起缩放为 1”，而我们按 `start` 取成了 0.8，
+         * 于是 332~361 拍整层内容被缩到 80%、四周留出一圈边。
+         *
          * 最后一个零长度帧没有下一段可接，保持到序列尾部（只有一个开始节点，
          * 见 appendVarEvents 里的零长度分支）。
          */
         for (let i = 0; i < local.length; i++) {
             const current = local[i]!;
             if (current.endTime > current.startTime) continue;
-            current.end = cloneAnimVarValue(current.start);
+            const held = cloneAnimVarValue(current.end);
+            current.start = cloneAnimVarValue(held);
+            current.end = held;
             current.endTime = local[i + 1]?.startTime ?? current.startTime;
             // 保持段没有缓动，两端值相同
             current.easingType = DEFAULT_EASING_TYPE;

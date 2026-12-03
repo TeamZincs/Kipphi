@@ -673,6 +673,20 @@ describe("动画变量 / 零长度关键帧（值标记）", () => {
         expect(warnings.filter(warning => /out of range/i.test(warning))).toHaveLength(0);
     });
 
+    it("零长度帧保持的是它的 end 值（PZP getEventValue 语义）", () => {
+        const chart = build([singleEffect([0, 0, 1], [8, 0, 1], {
+            power: [
+                keyframe([2, 0, 1], [2, 0, 1], 0.8, 1),
+                keyframe([6, 0, 1], [7, 0, 1], 1, 0.5),
+            ],
+        })]);
+        const effect = firstEffect(chart);
+        // 标记 0.8 -> 1：PZP 里「2 拍起值为 1」，不是 0.8
+        expect(effect.evalVar("power", 3)).toBeCloseTo(1);
+        expect(effect.evalVar("power", 6)).toBeCloseTo(1);
+        expect(effect.evalVar("power", 6.5)).toBeCloseTo(0.75);
+    });
+
     it("倒挂的关键帧仍然被丢弃", () => {
         const chart = build([singleEffect([0, 0, 1], [8, 0, 1], {
             power: [keyframe([4, 0, 1], [2, 0, 1], 0, 1)],
