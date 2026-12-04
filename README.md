@@ -574,7 +574,7 @@ for (const video of chart.videos) {
 - **时长不在数据里**：结束时刻 = 起点 + 媒体时长，由播放器从视频源取
 - `scale` 用 `VideoScale`（`cropCenter` / `inside` / `fit`），与 Phira 一一对应，可用 `toPhiraScale` / `fromPhiraScale` 转换
 - `alpha`/`dim` 是**视频局部时间**的序列，会登记进 `chart.sequenceMap`
-- 增删改走 `Op.BgVideo*Operation`，列表操作详见 [BG_VIDEO.md](./BG_VIDEO.md)
+- 增删改走 `Op.BgVideo*Operation`，列表操作详见 [.codebuddy/BG_VIDEO.md](./.codebuddy/BG_VIDEO.md)
 - 旧格式（`video.name.events[]` 阶梯序列、谱面级 `video.alpha`/`video.dim`）读入时自动迁移，
   空路径条目会告警并丢弃（新模型没有"此刻起没有视频"这种语义）
 
