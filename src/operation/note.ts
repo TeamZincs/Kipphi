@@ -12,6 +12,20 @@ type NotePropNamePhiZone = "judgeSize" | "tint" | "tintHitEffects" | "zIndex" | 
 
 export type NotePropName = "speed" | "type" | "positionX" | "startTime" | "endTime" | "alpha" | "size" | "visibleBeats" | "yOffset" | "above" | "isFake" | NotePropNamePhiZone;
 
+/** `MultiNoteTimeMoveOperation` 里单个音符的目标时间 */
+export interface NoteTimeMove {
+    note: Note;
+    /** 目标开始时间 */
+    startTime: TimeT;
+    /**
+     * 目标结束时间（仅 hold 使用）。
+     *
+     * 不传时保持原 endTime（用于单独拖 hold 头：尾不动）；
+     * 批量拖动时头尾传同一个偏移后的时间，保证最终状态合法。
+     */
+    endTime?: TimeT;
+}
+
 /**
  * 修改 Note 的任意属性值
  * @example
@@ -472,6 +486,146 @@ extends ComplexOperation<[
         this.note = note;
         this.value = value;
         this.updatesEditor = true;
+    }
+}
+
+/**
+ * 原子地移动一组音符的时间（头 / 尾一起改）。
+ *
+ * 为什么不用组合 {@linkcode NoteTimeChangeOperation} + {@linkcode HoldEndTimeChangeOperation}：
+ * 那些操作各有“改完后必须合法”的检查；分开执行时中间态可能非法
+ * （例如批量拖动时 delta 超过 hold 长度，先把头移过去就变成 end < start），
+ * 于是某一步会被判成 ineffective，导致头尾只动了一半。
+ *
+ * 这里先在构造时校验**最终状态**，再一次性把音符从旧节点摘下、
+ * 写入新时间、挂到目标节点，最后统一刷新所有涉及列表的跳数组。
+ */
+export class MultiNoteTimeMoveOperation extends Operation {
+    updatesEditor = true;
+
+    private moves: {
+        note: Note;
+        list: NNList;
+        originalStart: TimeT;
+        originalEnd: TimeT;
+        targetStart: TimeT;
+        targetEnd: TimeT;
+    }[] = [];
+
+    constructor(moves: readonly NoteTimeMove[]) {
+        super();
+
+        if (moves.length === 0) {
+            this.ineffective = true;
+            return;
+        }
+
+        const seen = new Set<Note>();
+
+        for (const move of moves) {
+            const note = move.note;
+
+            if (seen.has(note)) continue;
+            seen.add(note);
+
+            if (!note.parentNode?.parentSeq) {
+                this.ineffective = true;
+                this.moves = [];
+                return;
+            }
+
+            const targetStart = TC.validateIp([...move.startTime]);
+            const isHold = note.type === NoteType.hold;
+            const targetEnd = isHold
+                ? TC.validateIp([...(move.endTime ?? note.endTime)])
+                : targetStart;
+
+            // 最终状态不合法就整批不执行，避免半截生效
+            if (isHold && !TC.gt(targetEnd, targetStart)) {
+                this.ineffective = true;
+                this.moves = [];
+                return;
+            }
+
+            this.moves.push({
+                note,
+                list: note.parentNode.parentSeq,
+                originalStart: [...note.startTime] as TimeT,
+                originalEnd: [...note.endTime] as TimeT,
+                targetStart,
+                targetEnd,
+            });
+        }
+
+        if (
+            this.moves.every(
+                (move) =>
+                    TC.eq(move.originalStart, move.targetStart) &&
+                    TC.eq(move.originalEnd, move.targetEnd),
+            )
+        ) {
+            this.ineffective = true;
+        }
+    }
+
+    private apply(
+        entries: {
+            note: Note;
+            list: NNList;
+            start: TimeT;
+            end: TimeT;
+        }[],
+    ): void {
+        // 先确保目标节点存在：getNodeOf 会创建节点并更新该列表的 jump
+        const targetNodes = entries.map((entry) =>
+            entry.list.getNodeOf(entry.start),
+        );
+
+        // 全部先从旧节点摘下，避免同节点内互相干扰
+        for (const entry of entries) {
+            entry.note.parentNode?.remove(entry.note);
+        }
+
+        // 再统一写入时间并挂到目标节点
+        for (let i = 0; i < entries.length; i++) {
+            const entry = entries[i]!;
+            entry.note.startTime = entry.start;
+            entry.note.endTime = entry.end;
+            targetNodes[i]!.add(entry.note);
+        }
+
+        // 头尾位置 / 尾判索引统一刷新
+        const lists = new Set(entries.map((entry) => entry.list));
+
+        for (const list of lists) {
+            list.jump.updateRange(list.head, list.tail);
+
+            if (list instanceof HNList) {
+                list.holdTailJump.updateRange(list.head, list.tail);
+            }
+        }
+    }
+
+    do() {
+        this.apply(
+            this.moves.map((move) => ({
+                note: move.note,
+                list: move.list,
+                start: move.targetStart,
+                end: move.targetEnd,
+            })),
+        );
+    }
+
+    undo() {
+        this.apply(
+            this.moves.map((move) => ({
+                note: move.note,
+                list: move.list,
+                start: move.originalStart,
+                end: move.originalEnd,
+            })),
+        );
     }
 }
 
