@@ -47,15 +47,15 @@ import { Chart, RPEChartCompiler, ExtraJsonCompiler } from "kipphi";
 // RPE → Kipphi。duration 是音乐时长（秒），extraJson 可选，用于同时导入视频
 const chart = Chart.fromRPEJSON(rpeData, 120, phiraExtraJson);
 
-// KPA / KPA2 → Kipphi
+// KPA / KPA2 / KPA3 → Kipphi
 const chart2 = Chart.fromKPAJSON(kpaData);
 ```
 
 ### 导出谱面
 
 ```ts
-// → KPA2（KPA 原生格式）
-const kpa2 = chart.dumpKPA();
+// → KPA3（KPA 原生格式，version = 300000）
+const kpa3 = chart.dumpKPA();
 
 // → RPE
 const rpe = new RPEChartCompiler(chart).compileChart();
@@ -155,10 +155,10 @@ TC.validateIp(t)              // 原地规范化（约分、进位），失败�
 class Chart {
     // 构造 / 解析
     static fromRPEJSON(data: ChartDataRPE, duration: number, extraJson?: PhiraExtraJson): Chart;
-    static fromKPAJSON(data: ChartDataKPA | ChartDataKPA2): Chart;
+    static fromKPAJSON(data: ChartDataKPA | ChartDataKPA2 | ChartDataKPA3): Chart;
 
     // 导出
-    dumpKPA(): Required<ChartDataKPA2>;
+    dumpKPA(): Required<ChartDataKPA3>;
     countMaxCombo(): void;      // 重算 chart.maxCombo
     checkErrors(): void;        // 全谱自检，错误进入 KPAError.buffer
 
@@ -284,13 +284,46 @@ class EventNodeSequence<VT extends EventValueESType = number> {
 
     initJump(): void;               // 重建跳数组
     updateJump(from, to): void;     // 局部更新
-    dump(): EventNodeSequenceDataKPA2<VT>;
+    dump(): EventNodeSequenceDataKPA3<VT>;
     checkErrors(): void;
 
     static getDefaultValueFromEventType(type: EventType): EventValueESType;
     static mergeSequences(sequences: EventNodeSequence[]): EventNodeSequence;
 }
 ```
+
+### KPAJSON 里怎么存（KPA3）
+
+3.0.0 起（`VERSION = 300000`）事件序列在 JSON 里是「首节点 + 节点对」：
+
+```jsonc
+{
+    "id": "#0.0.moveX",
+    "type": 0,
+    "head": {
+        "value": 0,
+        "evaluator": { "type": 0, "easing": { "type": 0, "identifier": 1 } },
+        "macro": "…", "macroTime": "…", "linkedMacro": []
+    },
+    "pairs": [
+        {
+            "time": [1, 0, 1],
+            "end": 0,        // 结束节点的值（前一段的终值）
+            "start": 270,    // 开始节点的值（后一段的起始值）
+            "evaluator": { "type": 0, "easing": { "type": 0, "identifier": 1 } },
+            "macroEnd": "…", "endLinkedMacro": [],
+            "macroStart": "…", "macroStartTime": "…", "startLinkedMacro": []
+        }
+    ]
+}
+```
+
+- `head` 是**首节点**，固定位于 `[0, 0, 1]`，所以不存时间；
+- `pairs` 里每个元素是一对**背靠背节点**：同一时刻的结束节点（`end`）与开始节点（`start`），`evaluator` 是**开始节点**的求值器；
+- 最后一对的开始节点就是过去的 final 节点，值向后无限延伸；
+- 每对节点共用一个 `time`，整条序列**天然稠密** —— 不可能再出现 `EVENT_NODE_NOT_DENSE` 那种段间空隙。
+
+读旧谱：`version >= 300000` 按上面的新结构解析；`200 <= version < 300000` 仍按 KPA2 的 `events`（`startTime`/`endTime`）+ `final` 解析，保留原来的容错与告警。两套解析的结果在内存里是同一套节点链。
 
 ### 事件不直接拥有缓动
 
@@ -695,8 +728,8 @@ vec2/vec3/vec4。它们在 KPA 里**不住在特效/视频里**，而是和别�
 | 目标 | 入口 | 说明 |
 |---|---|---|
 | RPE → Kipphi | `Chart.fromRPEJSON(data, duration, extraJson?)` | 第三参数可同时导入 Phira 的视频通道 |
-| KPA/KPA2 → Kipphi | `Chart.fromKPAJSON(data)` | 自动识别版本 |
-| Kipphi → KPA2 | `chart.dumpKPA()` | KPA 原生格式 |
+| KPA/KPA2/KPA3 → Kipphi | `Chart.fromKPAJSON(data)` | 按 `version` 自动识别（见下） |
+| Kipphi → KPA3 | `chart.dumpKPA()` | KPA 原生格式（`version = 300000`） |
 | Kipphi → RPE | `new RPEChartCompiler(chart).compileChart()` | 模板缓动会被展开成折线 |
 | Kipphi → Phira extra.json | `new ExtraJsonCompiler(chart).compile()` | 输出 BPM 列表 + 视频（含 alpha/dim 动画变量） |
 
@@ -704,7 +737,29 @@ vec2/vec3/vec4。它们在 KPA 里**不住在特效/视频里**，而是和别�
 
 - 导出 Phira 时，**贝塞尔缓动与表达式缓动无法用缓动编号表达**，会按 `interpolationStep`（默认 1/16 拍）插值成一串 `easingType: 1` 的线性段
 - Phira 的 `alpha` / `dim` 是**动画变量**（常量或事件数组），不是标量；视频区间与动画区间不重合时会自动截断并保留缓动窗口
-- `chartType2.schema.json` 是 KPA2 的 JSON Schema，`VERSION`（当前 220）标记格式版本
+- `chartType3.schema.json` 是 KPA3 的 JSON Schema，`VERSION`（当前 `300000`）标记格式版本
+
+### KPAJSON 版本号
+
+3.0.0 起 `version` 是**六位数**：`3 * 100000 + minor * 1000 + patch * 10 + test`
+
+| 位 | 含义 |
+|---|---|
+| 十万位 | kipphi 大版本（固定为 `3`） |
+| 万位、千位 | kipphi 的 **minor**（两位数） |
+| 百位、十位 | kipphi 的 **patch**（两位数） |
+| 个位 | 同一小版本下的**测试版本**改动（0~9） |
+
+例：`300000` = 3.0.0，`312345` = 3.12.34 的第 5 个测试版。
+kipphi 2 及以前是**三位数**（如 `220`、`203`），按旧含义解读。
+
+解析时用 `version` 选择方法：
+
+| 范围 | 解析方式 |
+|---|---|
+| `version >= 300000` | KPA3 新事件序列结构（`head` + `pairs`） |
+| `200 <= version < 300000` | KPA2（`events` + `final`） |
+| `version < 200` | KPA1 旧结构 |
 
 ---
 
@@ -796,7 +851,7 @@ bunx eslint src    # 静态检查
 - 因此仓库里不需要 `dist/`、`build/`，两者都在 `.gitignore` 里
 - 类型检查配置在 `src/tsconfig.json`（已开启 `strict` 与 `strictNullChecks`）
 - 生成的 API 文档在 `docs/`，**不入库**：push 到主分支后由 `.github/workflows/docs.yml` 构建并部署到 GitHub Pages
-- JSON Schema：`src/chartType.schema.json`（KPA1）、`src/chartType2.schema.json`（KPA2）
+- JSON Schema：`src/chartType.schema.json`（KPA1）、`src/chartType2.schema.json`（KPA2）、`src/chartType3.schema.json`（KPA3）
 
 ### 目录结构
 

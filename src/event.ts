@@ -1,5 +1,5 @@
 import type { Chart } from "./chart";
-import { EventType, type TimeT, type EventDataKPA, type RGB, type EventDataRPELike, InterpreteAs, type ValueTypeOfEventType, type EventNodeSequenceDataKPA, type EventDataKPA2, type EventNodeSequenceDataKPA2, type EventValueESType, EventValueType, EventValueTypeOfType, FinalEventStartNodeDataKPA2, EvaluatorType, EasingType } from "./chartTypes";
+import { EventType, type TimeT, type EventDataKPA, type RGB, type EventDataRPELike, InterpreteAs, type ValueTypeOfEventType, type EventNodeSequenceDataKPA, type EventDataKPA2, type EventNodeSequenceDataKPA2, type EventNodeSequenceDataKPA3, type EventNodeHeadDataKPA3, type EventNodePairDataKPA3, type EventValueESType, EventValueType, EventValueTypeOfType, FinalEventStartNodeDataKPA2, EvaluatorType, EasingType } from "./chartTypes";
 import { TemplateEasingLib, BezierEasing, Easing, rpeEasingArray, SegmentedEasing, linearEasing, fixedEasing, TemplateEasing, NormalEasing } from "./easing";
 import { ColorEasedEvaluator, EasedEvaluator, ExpressionEvaluator, NumericEasedEvaluator, TextEasedEvaluator, VectorEasedEvaluator, type Evaluator } from "./evaluator";
 import { JumpArray } from "./jumparray";
@@ -9,7 +9,7 @@ import { type TimeCalculator } from "./bpm";
 import { NodeType } from "./util";
 
 import { err, ERROR_IDS, KPAError } from "./env";
-import { checkEventDataShape } from "./dataCheck";
+import { checkEventDataShape, checkEventHeadDataShape, checkEventPairDataShape } from "./dataCheck";
 import { JudgeLine } from "./judgeline";
 import { EventMacro, EventMacroTime, EventMacroValue, Macroable } from "./macro";
 
@@ -365,6 +365,16 @@ export class EventStartNode<VT extends EventValueESType = number> extends EventN
         return {
             start: this.value,
             startTime: this.time,
+            evaluator: this.evaluator.dumpFor(this)!,
+            macro: this.macro?.dumpForNode(this),
+            macroTime: this.macroTime?.dumpForNode(this),
+            linkedMacro: [...this.linkedMacros].map(macro => macro.dumpLinkForNode(this)),
+        }
+    }
+    /** 导出为KPA3的首节点（时间固定为`[0,0,1]`，不写时间） */
+    dumpAsHead(): EventNodeHeadDataKPA3<VT> {
+        return {
+            value: this.value,
             evaluator: this.evaluator.dumpFor(this)!,
             macro: this.macro?.dumpForNode(this),
             macroTime: this.macroTime?.dumpForNode(this),
@@ -761,6 +771,119 @@ export class EventNodeSequence<VT extends EventValueESType = number> { // 泛型
         return seq;
     }
     /**
+     * 从KPA3的事件序列数据创建事件序列（3.0.0起）
+     *
+     * 新结构是「首节点 + 一串节点对」：每对里的结束节点与开始节点**共用同一时间**，
+     * 所以整条链**天然稠密**，不可能再出现`EVENT_NODE_NOT_DENSE`那种段间空隙。
+     * 节点对之间时间倒挂仍然会warn。
+     *
+     * @param type 事件类型（不是数值类型，也不是数值ECMAScript类型）
+     * @param data 序列数据（首节点 + 节点对）
+     * @param chart
+     * @param pos 当前事件序列应当具有什么ID（用于报错和警告）
+     * @returns
+     */
+    static fromKPA3JSON<T extends EventType, VT extends EventValueESType = number>(
+        type: T,
+        data: EventNodeSequenceDataKPA3<VT>,
+        chart: Chart,
+        pos: string
+    ): EventNodeSequence<VT> {
+        const pairs = data.pairs ?? [];
+        const seq = new EventNodeSequence<VT>(
+            type,
+            type === EventType.easing && pairs.length > 0
+                ? TC.toBeats(pairs[pairs.length - 1]!.time)
+                : chart.effectiveBeats
+        );
+        const valueType = (type === EventType.color ? EventValueType.color
+                        : type === EventType.text  ? EventValueType.text
+                        // 长度3的数组默认会被当成颜色，特效变量必须强制按向量处理
+                        : type === EventType.effectVarVector ? EventValueType.vector
+                        : EventValueType.numeric) as EventValueTypeOfType<VT>;
+
+        /** 模板缓动的截段要记下来，和旧格式的解析保持一致 */
+        const collectSegmentedTemplate = (node: EventStartNode<VT>) => {
+            const evaluator = node.evaluator;
+            if (evaluator instanceof EasedEvaluator
+                && evaluator.easing instanceof SegmentedEasing
+                && evaluator.easing.easing instanceof TemplateEasing) {
+                chart.segmentedTemplates.set(evaluator.easing as any, [pos, node.time]);
+            }
+        };
+
+        // 首节点：时间固定为 [0,0,1]
+        const headData = data.head;
+        const head = new EventStartNode<VT>(
+            [0, 0, 1],
+            (headData?.value ?? EventNodeSequence.getDefaultValueFromEventType(type)) as VT
+        );
+        head.parentSeq = seq;
+        if (headData) {
+            // 形状检查放在构造之前：坏字段只记警告，不拦着加载
+            checkEventHeadDataShape(headData, `${pos}.head`);
+            chart.bindEvaluator(head, headData.evaluator, valueType, `${pos}.head`);
+            if (headData.macro) {
+                chart.bindValueMacro(head, headData.macro, `${pos}.head`);
+            }
+            if (headData.macroTime) {
+                chart.bindTimeMacro(head, headData.macroTime, `${pos}.head`);
+            }
+            for (const macroLink of headData.linkedMacro ?? []) {
+                chart.linkMacro(head, macroLink, `${pos}.head`);
+            }
+            collectSegmentedTemplate(head);
+        }
+        EventNode.connect(seq.head, head);
+
+        let last: EventStartNode<VT> = head;
+        let lastTime: TimeT = [0, 0, 1];
+        for (let index = 0; index < pairs.length; index++) {
+            const pair = pairs[index]!;
+            const at = `${pos}.pairs[${index}]`;
+            checkEventPairDataShape(pair, at);
+
+            const end = new EventEndNode<VT>(pair.time, pair.end);
+            const start = new EventStartNode<VT>(pair.time, pair.start);
+            end.parentSeq = seq;
+            start.parentSeq = seq;
+            chart.bindEvaluator(start, pair.evaluator, valueType, at);
+            if (pair.macroEnd) {
+                chart.bindValueMacro(end, pair.macroEnd, at);
+            }
+            for (const macroLink of pair.endLinkedMacro ?? []) {
+                chart.linkMacro(end, macroLink, at);
+            }
+            if (pair.macroStart) {
+                chart.bindValueMacro(start, pair.macroStart, at);
+            }
+            if (pair.macroStartTime) {
+                chart.bindTimeMacro(start, pair.macroStartTime, at);
+            }
+            for (const macroLink of pair.startLinkedMacro ?? []) {
+                chart.linkMacro(start, macroLink, at);
+            }
+            collectSegmentedTemplate(start);
+
+            if (!TC.gt(pair.time, lastTime)) {
+                err.EVENT_NODE_TIME_NOT_INCREMENTAL(`${at} and the previous`).warn(start);
+            }
+
+            EventNode.connect(last, end);
+            EventNode.connect(end, start);
+            last = start;
+            lastTime = pair.time;
+        }
+        EventNode.connect(last, seq.tail);
+        seq.listLength = pairs.length;
+        seq.initJump();
+        if (type === EventType.speed) {
+            const speedSeq = seq as unknown as SpeedENS;
+            speedSeq.updateFloorPositionAfter(speedSeq.head.next!, chart.timeCalculator);
+        }
+        return seq;
+    }
+    /**
      * 生成一个新的事件节点序列，仅拥有一个节点。
      * 需要分配ID！！！！！！
      * @param type 
@@ -899,21 +1022,42 @@ export class EventNodeSequence<VT extends EventValueESType = number> { // 泛型
             node.floorPosition = currentFP
         }
     }
-    dump(): EventNodeSequenceDataKPA2<VT> {
-        const nodes: EventDataKPA2<VT>[] = [];
-        let currentNode: EventStartNode<VT> = this.head.next!;
+    /**
+     * 导出为KPA3的事件序列数据
+     *
+     * 首节点单独存一份（时间固定`[0,0,1]`），剩下的节点**每两个一组**：
+     * 同一时刻的结束节点接下一个开始节点。结构上强制稠密。
+     */
+    dump(): EventNodeSequenceDataKPA3<VT> {
+        const first: EventStartNode<VT> = this.head.next!;
+        const pairs: EventNodePairDataKPA3<VT>[] = [];
+        let node: EventStartNode<VT> = first;
 
-        while (currentNode && !(currentNode.next.type === NodeType.TAIL)) {
-            const eventData = currentNode.dump();
-            nodes.push(eventData);
-            currentNode = currentNode.next.next;
+        while (true) {
+            const end = node.next;
+            if (end.type === NodeType.TAIL) {
+                break;
+            }
+            const start = end.next as EventStartNode<VT>;
+            pairs.push({
+                time: end.time,
+                end: end.value,
+                start: start.value,
+                evaluator: start.evaluator.dumpFor(start)!,
+                macroEnd: end.macro?.dumpForNode(end),
+                endLinkedMacro: [...end.linkedMacros].map(macro => macro.dumpLinkForNode(end)),
+                macroStart: start.macro?.dumpForNode(start),
+                macroStartTime: start.macroTime?.dumpForNode(start),
+                startLinkedMacro: [...start.linkedMacros].map(macro => macro.dumpLinkForNode(start)),
+            });
+            node = start;
         }
 
         return {
             type: this.type,
-            events: nodes,
             id: this.id,
-            final: currentNode.dumpAsFinal()
+            head: first.dumpAsHead(),
+            pairs,
         };
     }
 

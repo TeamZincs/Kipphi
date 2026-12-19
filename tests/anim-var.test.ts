@@ -157,13 +157,16 @@ describe("动画变量 / 起点之前的关键帧", () => {
         // 起点处的值 = 线性插值到一半
         expect(effect.evalVar("power", 2)).toBeCloseTo(5);
         expect(effect.evalVar("power", 3)).toBeCloseTo(10);
-        // 窗口被截成 [0.5, 1]，所以0处取的就是中点
-        const dumped = seq.dump().events[0]!;
-        expect(beats(dumped.startTime)).toBeCloseTo(0);
-        const easing = (dumped.evaluator as any).easing;
+        // 窗口被截成 [0.5, 1]，所以首节点（固定 0 拍）的值取的就是中点
+        const dumped = seq.dump();
+        expect(dumped.head.value).toBeCloseTo(5);
+        const easing = (dumped.head.evaluator as any).easing;
         expect(easing.type).toBe(EasingType.segmented);
         expect(easing.left).toBeCloseTo(0.5);
         expect(easing.right).toBeCloseTo(1);
+        // 节点对从 1 拍开始：原来是 [1,3] 的关键帧被挪到了局部时间 [0,2]
+        expect(beats(dumped.pairs[0]!.time)).toBeCloseTo(1);
+        expect(dumped.pairs[0]!.end).toBeCloseTo(10);
     });
 
     it("整段都在起点之前时只留下结束值，并且warn", () => {
@@ -204,9 +207,11 @@ describe("动画变量 / KPA读写与共享", () => {
         expect(typeof ref).toBe("string");
         expect(ref).toBe("#0.fx.power");
         expect(kpa.eventNodeSequences.some(seq => seq.id === ref)).toBe(true);
-        // 序列本身写的是局部时间
+        // 序列本身写的是局部时间：首节点固定 0 拍，节点对在 2 拍
         const dumped = kpa.eventNodeSequences.find(seq => seq.id === ref)!;
-        expect(beats(dumped.events[0]!.startTime)).toBeCloseTo(0);
+        expect(dumped.head.value).toBeCloseTo(0);
+        expect(beats(dumped.pairs[0]!.time)).toBeCloseTo(2);
+        expect(dumped.pairs[0]!.end).toBeCloseTo(1);
     });
 
     it("KPA往返后取值一致", () => {

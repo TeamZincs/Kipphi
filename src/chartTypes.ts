@@ -752,6 +752,76 @@ export interface EventNodeSequenceDataKPA2<VT> {
     final: FinalEventStartNodeDataKPA2<VT>;
 }
 
+/**
+ * KPA3事件序列的首节点数据
+ *
+ * 首节点固定位于 `[0, 0, 1]`，因此**不存时间**。
+ *
+ * @since 3.0.0
+ */
+export interface EventNodeHeadDataKPA3<VT = number> {
+    /** 节点的值 */
+    value: VT;
+    /** 求值器 */
+    evaluator: EvaluatorDataKPA2<VT>;
+    /** 值宏 */
+    macro?: MacroData;
+    /** 时间宏 */
+    macroTime?: MacroData;
+    /** 关联到宏参数的链接 */
+    linkedMacro?: MacroLink[];
+}
+
+/**
+ * KPA3的一对背靠背节点
+ *
+ * 同一时刻的「结束节点 + 开始节点」：`end` 是前一段的终值，`start` 是后一段的起始值，
+ * `evaluator` 是**开始节点**的求值器（决定后一段如何插值）。
+ *
+ * 两个节点共用一个 `time`，所以整条序列**天然稠密** —— 段与段之间不可能再出现空隙。
+ *
+ * @since 3.0.0
+ */
+export interface EventNodePairDataKPA3<VT = number> {
+    /** 这一对节点共用的时间 */
+    time: TimeT;
+    /** 结束节点的值（前一段的终值） */
+    end: VT;
+    /** 开始节点的值（后一段的起始值） */
+    start: VT;
+    /** 开始节点的求值器 */
+    evaluator: EvaluatorDataKPA2<VT>;
+    /** 结束节点的值宏 */
+    macroEnd?: MacroData;
+    /** 结束节点关联的宏 */
+    endLinkedMacro?: MacroLink[];
+    /** 开始节点的值宏 */
+    macroStart?: MacroData;
+    /** 开始节点的时间宏 */
+    macroStartTime?: MacroData;
+    /** 开始节点关联的宏 */
+    startLinkedMacro?: MacroLink[];
+}
+
+/**
+ * KPA3的事件节点序列
+ *
+ * 结构：首节点（固定 `[0, 0, 1]`）+ 一串「结束接开始」的节点对。
+ * 最后一对的开始节点就是过去所谓的 final 节点（它的值向后无限延伸）。
+ *
+ * @since 3.0.0
+ */
+export interface EventNodeSequenceDataKPA3<VT> {
+    /** 序列ID */
+    id: string;
+    /** 事件类型 */
+    type: EventType;
+    /** 首节点（时间固定 `[0, 0, 1]`） */
+    head: EventNodeHeadDataKPA3<VT>;
+    /** 后续节点对 */
+    pairs: EventNodePairDataKPA3<VT>[];
+}
+
 export interface WrapperEasingBodyData {
     jsExpr: string;
     start: number;
@@ -881,6 +951,19 @@ export interface ChartDataKPA2 {
     judgeLineGroups: string[];
     chartTime?: number;
     rpeChartTime?: number;
+}
+
+/**
+ * KPA3格式的谱面数据
+ *
+ * 相比{@linkcode ChartDataKPA2}：
+ * - `eventNodeSequences`改用新的稠密节点对结构{@linkcode EventNodeSequenceDataKPA3}；
+ * - 不再有已废弃的`video`字段（视频一律是`videos[]`）。
+ *
+ * @since 3.0.0
+ */
+export interface ChartDataKPA3 extends Omit<ChartDataKPA2, "eventNodeSequences" | "video"> {
+    eventNodeSequences: EventNodeSequenceDataKPA3<unknown>[];
 }
 
 export enum EventType {

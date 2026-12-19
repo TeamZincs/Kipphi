@@ -666,6 +666,73 @@ declare module "chartTypes" {
         type: EventType;
         final: FinalEventStartNodeDataKPA2<VT>;
     }
+    /**
+     * KPA3事件序列的首节点数据
+     *
+     * 首节点固定位于 `[0, 0, 1]`，因此**不存时间**。
+     *
+     * @since 3.0.0
+     */
+    export interface EventNodeHeadDataKPA3<VT = number> {
+        /** 节点的值 */
+        value: VT;
+        /** 求值器 */
+        evaluator: EvaluatorDataKPA2<VT>;
+        /** 值宏 */
+        macro?: MacroData;
+        /** 时间宏 */
+        macroTime?: MacroData;
+        /** 关联到宏参数的链接 */
+        linkedMacro?: MacroLink[];
+    }
+    /**
+     * KPA3的一对背靠背节点
+     *
+     * 同一时刻的「结束节点 + 开始节点」：`end` 是前一段的终值，`start` 是后一段的起始值，
+     * `evaluator` 是**开始节点**的求值器（决定后一段如何插值）。
+     *
+     * 两个节点共用一个 `time`，所以整条序列**天然稠密** —— 段与段之间不可能再出现空隙。
+     *
+     * @since 3.0.0
+     */
+    export interface EventNodePairDataKPA3<VT = number> {
+        /** 这一对节点共用的时间 */
+        time: TimeT;
+        /** 结束节点的值（前一段的终值） */
+        end: VT;
+        /** 开始节点的值（后一段的起始值） */
+        start: VT;
+        /** 开始节点的求值器 */
+        evaluator: EvaluatorDataKPA2<VT>;
+        /** 结束节点的值宏 */
+        macroEnd?: MacroData;
+        /** 结束节点关联的宏 */
+        endLinkedMacro?: MacroLink[];
+        /** 开始节点的值宏 */
+        macroStart?: MacroData;
+        /** 开始节点的时间宏 */
+        macroStartTime?: MacroData;
+        /** 开始节点关联的宏 */
+        startLinkedMacro?: MacroLink[];
+    }
+    /**
+     * KPA3的事件节点序列
+     *
+     * 结构：首节点（固定 `[0, 0, 1]`）+ 一串「结束接开始」的节点对。
+     * 最后一对的开始节点就是过去所谓的 final 节点（它的值向后无限延伸）。
+     *
+     * @since 3.0.0
+     */
+    export interface EventNodeSequenceDataKPA3<VT> {
+        /** 序列ID */
+        id: string;
+        /** 事件类型 */
+        type: EventType;
+        /** 首节点（时间固定 `[0, 0, 1]`） */
+        head: EventNodeHeadDataKPA3<VT>;
+        /** 后续节点对 */
+        pairs: EventNodePairDataKPA3<VT>[];
+    }
     export interface WrapperEasingBodyData {
         jsExpr: string;
         start: number;
@@ -791,6 +858,18 @@ declare module "chartTypes" {
         chartTime?: number;
         rpeChartTime?: number;
     }
+    /**
+     * KPA3格式的谱面数据
+     *
+     * 相比{@linkcode ChartDataKPA2}：
+     * - `eventNodeSequences`改用新的稠密节点对结构{@linkcode EventNodeSequenceDataKPA3}；
+     * - 不再有已废弃的`video`字段（视频一律是`videos[]`）。
+     *
+     * @since 3.0.0
+     */
+    export interface ChartDataKPA3 extends Omit<ChartDataKPA2, "eventNodeSequences" | "video"> {
+        eventNodeSequences: EventNodeSequenceDataKPA3<unknown>[];
+    }
     export enum EventType {
         moveX = 0,
         moveY = 1,
@@ -844,8 +923,25 @@ declare module "chartTypes" {
     export type ExtendedEventTypeName = "scaleX" | "scaleY" | "text" | "color";
 }
 declare module "version" {
-    export const VERSION = 220;
-    export const SCHEMA = "https://cdn.jsdelivr.net/npm/kipphi@2.1.0/chartType2.schema.json";
+    /**
+     * KPAJSON格式版本号
+     *
+     * 3.0.0起为**六位数**，各位含义（仅对kipphi 3有效）：
+     * - 十万位：kipphi的大版本（固定为`3`）
+     * - 万位、千位：kipphi的**minor**（两位数）
+     * - 百位、十位：kipphi的**patch**（两位数）
+     * - 个位：同一小版本下的**测试版本**改动（0~9）
+     *
+     * 也就是 `version = 3 * 100000 + minor * 1000 + patch * 10 + test`。
+     * 例：`300000` = 3.0.0；`312345` = 3.12.34 的第 5 个测试版。
+     *
+     * kipphi 2及以前是**三位数**（如`220`、`203`），按旧含义解读。
+     * 解析谱面时用`version >= 300000`判断是否为新结构（KPA3）。
+     *
+     * @since 3.0.0
+     */
+    export const VERSION = 300000;
+    export const SCHEMA = "https://cdn.jsdelivr.net/npm/kipphi@3.0.0/chartType3.schema.json";
 }
 declare module "util" {
     import type { RGB, TimeT } from "chartTypes";
@@ -1219,7 +1315,7 @@ declare module "dataCheck" {
      * 挂载点放在**父级容器**的解析循环里、构造节点之前 —— 这样不侵入
      * `Note` / `EventStartNode` 的构造器（它们现在没有、也不该有校验）。
      */
-    import type { EventDataKPA2, NoteDataKPA } from "chartTypes";
+    import type { EventDataKPA2, EventNodeHeadDataKPA3, EventNodePairDataKPA3, NoteDataKPA } from "chartTypes";
     /**
      * 检查一个音符的原始数据。
      *
@@ -1227,16 +1323,26 @@ declare module "dataCheck" {
      * @param pos 位置描述，形如 `#0.notes[3]`，会进错误信息
      */
     export function checkNoteDataShape(data: NoteDataKPA, pos: string): void;
-    /**
-     * 检查一个事件（一对 start / end）的原始数据。
-     *
-     * 值和求值器的**类型**依序列而定（数值 / 文本 / 颜色），这里只查所有序列
-     * 共有的部分：时间元组、求值器是个带数字 `type` 的对象、宏链接是数组。
-     *
-     * @param data 原始 JSON（还没进 `createEventFromData`）
-     * @param pos 位置描述，形如 `#0.moveX.events[2]`
-     */
     export function checkEventDataShape(data: EventDataKPA2<any>, pos: string): void;
+    /**
+     * 检查KPA3的一对背靠背节点的原始数据。
+     *
+     * 和{@linkcode checkEventDataShape}同一套口径，只是时间字段从
+     * `startTime`/`endTime`换成了共用的`time`。
+     *
+     * @param data 原始 JSON（还没进`fromKPA3JSON`）
+     * @param pos 位置描述，形如 `#0.moveX.pairs[1]`
+     * @since 3.0.0
+     */
+    export function checkEventPairDataShape(data: EventNodePairDataKPA3<any>, pos: string): void;
+    /**
+     * 检查KPA3首节点的原始数据。
+     *
+     * @param data 原始 JSON（还没进`fromKPA3JSON`）
+     * @param pos 位置描述，形如 `#0.moveX.head`
+     * @since 3.0.0
+     */
+    export function checkEventHeadDataShape(data: EventNodeHeadDataKPA3<any>, pos: string): void;
 }
 declare module "macro" {
     import type { Chart } from "chart";
@@ -2713,7 +2819,7 @@ declare module "chart" {
     import type { EffectStartNode } from "effect";
     import { JudgeLine } from "judgeline";
     import { NNNList, NNNode, Note } from "note";
-    import { type TimeT, type ValueTypeOfEventType, type BPMSegmentData, type ChartDataRPE, type ChartDataKPA, type EffectNodeSequenceDataKPA2, type EasingDataKPA2, type EvaluatorDataKPA2, type EasedEvaluatorDataOfType, EventType, type EventValueTypeOfType, type EventValueESType, type PhiraAnimVarESType, type ExpressionEvaluatorDataKPA2, type ChartDataKPA2, type EventDataKPA2, InterpreteAs, MacroEvaluatorDataKPA2, FinalEventStartNodeDataKPA2, MacroData, MacroLink, NoteMacroLink } from "chartTypes";
+    import { type TimeT, type ValueTypeOfEventType, type BPMSegmentData, type ChartDataRPE, type ChartDataKPA, type EffectNodeSequenceDataKPA2, type EasingDataKPA2, type EvaluatorDataKPA2, type EasedEvaluatorDataOfType, EventType, type EventValueTypeOfType, type EventValueESType, type PhiraAnimVarESType, type ExpressionEvaluatorDataKPA2, type ChartDataKPA2, type ChartDataKPA3, type EventDataKPA2, InterpreteAs, MacroEvaluatorDataKPA2, FinalEventStartNodeDataKPA2, MacroData, MacroLink, NoteMacroLink } from "chartTypes";
     import { ExpressionEvaluator, type EasedEvaluatorOfType } from "evaluator";
     import { MacroLib } from "macro";
     import type { PhiraAnimVar, PhiraEffect, PhiraExtraJson } from "extraTypes";
@@ -2846,7 +2952,7 @@ declare module "chart" {
          * @param data KPA格式的谱面数据
          * @returns 创建的Chart对象
          */
-        static fromKPAJSON(data: ChartDataKPA | ChartDataKPA2): Chart;
+        static fromKPAJSON(data: ChartDataKPA | ChartDataKPA2 | ChartDataKPA3): Chart;
         /**
          * 初始化时间计算器
          * @param bpmList BPM变化列表
@@ -2974,7 +3080,7 @@ declare module "chart" {
          * 导出为KPA格式数据
          * @returns KPA格式的谱面数据对象
          */
-        dumpKPA(): Required<Omit<ChartDataKPA2, "video">>;
+        dumpKPA(): Required<ChartDataKPA3>;
         /**
          * 创建一个新的二级音符节点
          * @param time 节点时间
@@ -3177,7 +3283,7 @@ declare module "chart" {
 }
 declare module "event" {
     import type { Chart } from "chart";
-    import { EventType, type TimeT, type EventDataKPA, type RGB, type EventDataRPELike, InterpreteAs, type ValueTypeOfEventType, type EventDataKPA2, type EventNodeSequenceDataKPA2, type EventValueESType, FinalEventStartNodeDataKPA2 } from "chartTypes";
+    import { EventType, type TimeT, type EventDataKPA, type RGB, type EventDataRPELike, InterpreteAs, type ValueTypeOfEventType, type EventDataKPA2, type EventNodeSequenceDataKPA3, type EventNodeHeadDataKPA3, type EventValueESType, FinalEventStartNodeDataKPA2 } from "chartTypes";
     import { TemplateEasingLib, Easing } from "easing";
     import { type Evaluator } from "evaluator";
     import { JumpArray } from "jumparray";
@@ -3317,6 +3423,8 @@ declare module "event" {
          */
         dump(): EventDataKPA2<VT>;
         dumpAsFinal(): FinalEventStartNodeDataKPA2<VT>;
+        /** 导出为KPA3的首节点（时间固定为`[0,0,1]`，不写时间） */
+        dumpAsHead(): EventNodeHeadDataKPA3<VT>;
         getValueAt(seconds: number, timeCalculator: TimeCalculator): VT;
         getValueAt(beats: number): VT;
         getSpeedValueAt(this: EventStartNode<number>, beats: number): number;
@@ -3438,6 +3546,20 @@ declare module "event" {
          */
         static fromKPA2JSON<T extends EventType, VT extends EventValueESType = number>(type: T, data: EventDataKPA2<VT>[], chart: Chart, pos: string, finalNodeData: FinalEventStartNodeDataKPA2<VT>): EventNodeSequence<VT>;
         /**
+         * 从KPA3的事件序列数据创建事件序列（3.0.0起）
+         *
+         * 新结构是「首节点 + 一串节点对」：每对里的结束节点与开始节点**共用同一时间**，
+         * 所以整条链**天然稠密**，不可能再出现`EVENT_NODE_NOT_DENSE`那种段间空隙。
+         * 节点对之间时间倒挂仍然会warn。
+         *
+         * @param type 事件类型（不是数值类型，也不是数值ECMAScript类型）
+         * @param data 序列数据（首节点 + 节点对）
+         * @param chart
+         * @param pos 当前事件序列应当具有什么ID（用于报错和警告）
+         * @returns
+         */
+        static fromKPA3JSON<T extends EventType, VT extends EventValueESType = number>(type: T, data: EventNodeSequenceDataKPA3<VT>, chart: Chart, pos: string): EventNodeSequence<VT>;
+        /**
          * 生成一个新的事件节点序列，仅拥有一个节点。
          * 需要分配ID！！！！！！
          * @param type
@@ -3464,7 +3586,13 @@ declare module "event" {
          * (node.parentSequence as SpeedENS).updateFloorPositionAfter(node, tc);
          */
         updateFloorPositionAfter(this: SpeedENS, node: EventStartNode, tc: TimeCalculator): void;
-        dump(): EventNodeSequenceDataKPA2<VT>;
+        /**
+         * 导出为KPA3的事件序列数据
+         *
+         * 首节点单独存一份（时间固定`[0,0,1]`），剩下的节点**每两个一组**：
+         * 同一时刻的结束节点接下一个开始节点。结构上强制稠密。
+         */
+        dump(): EventNodeSequenceDataKPA3<VT>;
         getNodesFromOneAndRangeRight(node: EventStartNode<VT>, rangeRight: TimeT): EventStartNode<VT>[];
         getNodesAfterOne(node: EventStartNode<VT>): EventStartNode<VT>[];
         /**
@@ -4437,6 +4565,19 @@ declare module "operation/note" {
     import { Note, NoteNode, NNList } from "note";
     type NotePropNamePhiZone = "judgeSize" | "tint" | "tintHitEffects" | "zIndex" | "zIndexHitEffects";
     export type NotePropName = "speed" | "type" | "positionX" | "startTime" | "endTime" | "alpha" | "size" | "visibleBeats" | "yOffset" | "above" | "isFake" | NotePropNamePhiZone;
+    /** `MultiNoteTimeMoveOperation` 里单个音符的目标时间 */
+    export interface NoteTimeMove {
+        note: Note;
+        /** 目标开始时间 */
+        startTime: TimeT;
+        /**
+         * 目标结束时间（仅 hold 使用）。
+         *
+         * 不传时保持原 endTime（用于单独拖 hold 头：尾不动）；
+         * 批量拖动时头尾传同一个偏移后的时间，保证最终状态合法。
+         */
+        endTime?: TimeT;
+    }
     /**
      * 修改 Note 的任意属性值
      * @example
@@ -4618,6 +4759,25 @@ declare module "operation/note" {
         note: Note;
         value: number;
         constructor(note: Note, value: number);
+    }
+    /**
+     * 原子地移动一组音符的时间（头 / 尾一起改）。
+     *
+     * 为什么不用组合 {@linkcode NoteTimeChangeOperation} + {@linkcode HoldEndTimeChangeOperation}：
+     * 那些操作各有“改完后必须合法”的检查；分开执行时中间态可能非法
+     * （例如批量拖动时 delta 超过 hold 长度，先把头移过去就变成 end < start），
+     * 于是某一步会被判成 ineffective，导致头尾只动了一半。
+     *
+     * 这里先在构造时校验**最终状态**，再一次性把音符从旧节点摘下、
+     * 写入新时间、挂到目标节点，最后统一刷新所有涉及列表的跳数组。
+     */
+    export class MultiNoteTimeMoveOperation extends Operation {
+        updatesEditor: boolean;
+        private moves;
+        constructor(moves: readonly NoteTimeMove[]);
+        private apply;
+        do(): void;
+        undo(): void;
     }
     /**
      * 把一组音符整体平移指定拍数。
@@ -5853,7 +6013,7 @@ declare module "index" {
     export * as Op from "operation/index";
     export * from "version";
     export { default as Environment, KPAError } from "env";
-    export { checkNoteDataShape, checkEventDataShape } from "dataCheck";
+    export { checkNoteDataShape, checkEventDataShape, checkEventPairDataShape, checkEventHeadDataShape, } from "dataCheck";
     export { RPEChartCompiler } from "rpeChartCompiler";
     export { ExtraJsonCompiler } from "extra";
     import { getExpressionEvaluatorContext } from "expressionEvaluatorContext";

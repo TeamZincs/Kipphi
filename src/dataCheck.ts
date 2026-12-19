@@ -11,7 +11,7 @@
  * 挂载点放在**父级容器**的解析循环里、构造节点之前 —— 这样不侵入
  * `Note` / `EventStartNode` 的构造器（它们现在没有、也不该有校验）。
  */
-import type { EventDataKPA2, NoteDataKPA } from "./chartTypes";
+import type { EventDataKPA2, EventNodeHeadDataKPA3, EventNodePairDataKPA3, NoteDataKPA } from "./chartTypes";
 import { err } from "./env";
 import { checkType } from "./util";
 
@@ -120,44 +120,78 @@ export function checkNoteDataShape(data: NoteDataKPA, pos: string): void {
  * @param data 原始 JSON（还没进 `createEventFromData`）
  * @param pos 位置描述，形如 `#0.moveX.events[2]`
  */
-export function checkEventDataShape(data: EventDataKPA2<any>, pos: string): void {
-    const handle = (
-        _pos: string,
-        field: string,
-        expected: string,
-        seen: string,
-    ): void => {
-        err.INVALID_EVENT_DATA_SHAPE(_pos, field, expected, seen).warn(
-            _pos,
-            field,
-            expected,
-            seen,
-        );
-    };
+function eventShapeWarn(pos: string, field: string, expected: string, seen: string): void {
+    err.INVALID_EVENT_DATA_SHAPE(pos, field, expected, seen).warn(pos, field, expected, seen);
+}
 
-    if (!checkType(data?.startTime, TIME_TUPLE)) {
-        report(handle, pos, "startTime", "TimeT", data?.startTime);
-    }
-
-    if (!checkType(data?.endTime, TIME_TUPLE)) {
-        report(handle, pos, "endTime", "TimeT", data?.endTime);
-    }
-
+/** 求值器字段形状：必须是个带数字 `type` 的对象 */
+function checkEvaluatorShape(data: { evaluator?: unknown } | undefined, pos: string): void {
     const evaluator = data?.evaluator as { type?: unknown } | undefined;
 
     if (!evaluator || typeof evaluator !== "object") {
-        report(handle, pos, "evaluator", "object", evaluator);
+        report(eventShapeWarn, pos, "evaluator", "object", evaluator);
     } else if (!checkType(evaluator.type, "number")) {
-        report(handle, pos, "evaluator.type", "number", evaluator.type);
+        report(eventShapeWarn, pos, "evaluator.type", "number", evaluator.type);
     }
+}
 
-    for (const field of ["startLinkedMacro", "endLinkedMacro"] as const) {
+/** 宏链接字段必须是数组（可缺省） */
+function checkLinkedMacroShape(
+    data: Record<string, unknown> | undefined,
+    fields: readonly string[],
+    pos: string,
+): void {
+    for (const field of fields) {
         const value = data?.[field];
 
         if (value === undefined || value === null) continue;
 
         if (!Array.isArray(value)) {
-            report(handle, pos, field, "Array", value);
+            report(eventShapeWarn, pos, field, "Array", value);
         }
     }
+}
+
+export function checkEventDataShape(data: EventDataKPA2<any>, pos: string): void {
+    if (!checkType(data?.startTime, TIME_TUPLE)) {
+        report(eventShapeWarn, pos, "startTime", "TimeT", data?.startTime);
+    }
+
+    if (!checkType(data?.endTime, TIME_TUPLE)) {
+        report(eventShapeWarn, pos, "endTime", "TimeT", data?.endTime);
+    }
+
+    checkEvaluatorShape(data, pos);
+    checkLinkedMacroShape(data as unknown as Record<string, unknown>, ["startLinkedMacro", "endLinkedMacro"], pos);
+}
+
+/**
+ * 检查KPA3的一对背靠背节点的原始数据。
+ *
+ * 和{@linkcode checkEventDataShape}同一套口径，只是时间字段从
+ * `startTime`/`endTime`换成了共用的`time`。
+ *
+ * @param data 原始 JSON（还没进`fromKPA3JSON`）
+ * @param pos 位置描述，形如 `#0.moveX.pairs[1]`
+ * @since 3.0.0
+ */
+export function checkEventPairDataShape(data: EventNodePairDataKPA3<any>, pos: string): void {
+    if (!checkType(data?.time, TIME_TUPLE)) {
+        report(eventShapeWarn, pos, "time", "TimeT", data?.time);
+    }
+
+    checkEvaluatorShape(data, pos);
+    checkLinkedMacroShape(data as unknown as Record<string, unknown>, ["startLinkedMacro", "endLinkedMacro"], pos);
+}
+
+/**
+ * 检查KPA3首节点的原始数据。
+ *
+ * @param data 原始 JSON（还没进`fromKPA3JSON`）
+ * @param pos 位置描述，形如 `#0.moveX.head`
+ * @since 3.0.0
+ */
+export function checkEventHeadDataShape(data: EventNodeHeadDataKPA3<any>, pos: string): void {
+    checkEvaluatorShape(data, pos);
+    checkLinkedMacroShape(data as unknown as Record<string, unknown>, ["linkedMacro"], pos);
 }

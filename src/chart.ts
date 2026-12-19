@@ -76,7 +76,9 @@ import {
     type ExpressionEvaluatorDataKPA2,
     type TextEasedEvaluatorKPA2,
     type EventNodeSequenceDataKPA2,
+    type EventNodeSequenceDataKPA3,
     type ChartDataKPA2,
+    type ChartDataKPA3,
     type EventDataKPA2,
     type EventDataRPELike,
     InterpreteAs,
@@ -302,7 +304,7 @@ export class Chart {
      * @param data KPA格式的谱面数据
      * @returns 创建的Chart对象
      */
-    static fromKPAJSON(data: ChartDataKPA | ChartDataKPA2) {
+    static fromKPAJSON(data: ChartDataKPA | ChartDataKPA2 | ChartDataKPA3) {
         const chart = new Chart();
         
         chart.duration = data.duration;
@@ -329,6 +331,8 @@ export class Chart {
          * 影响事件的格式、是否存在“求值器”这一中间层以及判定线的属性名
          */
         const isKPA2 = data.version >= 200;
+        /** 3.0.0 起事件序列改用稠密节点对结构（KPA3）；2.x 仍是 events + final */
+        const isKPA3 = data.version >= 300000;
         const templateEasings = isKPA2 ? (data as ChartDataKPA2).templateEasings : (data as ChartDataKPA).envEasings;
         const len = templateEasings.length
         for (let i = 0; i < len; i++) {
@@ -338,20 +342,37 @@ export class Chart {
 
         if (isKPA2) {
             chart.templateEasingLib.readWrapperEasings((data as ChartDataKPA2).wrapperEasings);
-            const sequences = (data as ChartDataKPA2).eventNodeSequences;
-            const length = sequences.length;
-            for (let i = 0; i < length; i++) {
-                const seqData = sequences[i];
-                type VT = ValueTypeOfEventType<typeof seqData.type>
-                const sequence = EventNodeSequence.fromKPA2JSON<typeof seqData.type, VT>(
-                    seqData.type,
-                    seqData.events as EventDataKPA2<VT>[],
-                    chart,
-                    seqData.id,
-                    seqData.final as FinalEventStartNodeDataKPA2<VT>
-                );
-                sequence.id = seqData.id;
-                chart.sequenceMap.set(sequence.id, sequence);
+            if (isKPA3) {
+                const sequences = (data as ChartDataKPA3).eventNodeSequences;
+                const length = sequences.length;
+                for (let i = 0; i < length; i++) {
+                    const seqData = sequences[i]!;
+                    type VT = ValueTypeOfEventType<typeof seqData.type>
+                    const sequence = EventNodeSequence.fromKPA3JSON<typeof seqData.type, VT>(
+                        seqData.type,
+                        seqData as unknown as EventNodeSequenceDataKPA3<VT>,
+                        chart,
+                        seqData.id
+                    );
+                    sequence.id = seqData.id;
+                    chart.sequenceMap.set(sequence.id, sequence);
+                }
+            } else {
+                const sequences = (data as ChartDataKPA2).eventNodeSequences;
+                const length = sequences.length;
+                for (let i = 0; i < length; i++) {
+                    const seqData = sequences[i]!;
+                    type VT = ValueTypeOfEventType<typeof seqData.type>
+                    const sequence = EventNodeSequence.fromKPA2JSON<typeof seqData.type, VT>(
+                        seqData.type,
+                        seqData.events as EventDataKPA2<VT>[],
+                        chart,
+                        seqData.id,
+                        seqData.final as FinalEventStartNodeDataKPA2<VT>
+                    );
+                    sequence.id = seqData.id;
+                    chart.sequenceMap.set(sequence.id, sequence);
+                }
             }
 
             chart.macroLib.readTimeMacros((data as ChartDataKPA2).timeMacros ?? []);
@@ -821,7 +842,7 @@ export class Chart {
      * 导出为KPA格式数据
      * @returns KPA格式的谱面数据对象
      */
-    dumpKPA(): Required<Omit<ChartDataKPA2, "video">> {
+    dumpKPA(): Required<ChartDataKPA3> {
         const eventNodeSequenceCollector = new Set<EventNodeSequence>();
         const orphanLines = [];
         for (const line of this.orphanLines) {
@@ -831,7 +852,7 @@ export class Chart {
         // 动画变量序列（特效/视频）也住在 eventNodeSequences 里
         this.refreshAnimVarEffectiveBeats();
         this.collectAnimVarSequences(eventNodeSequenceCollector);
-        const eventNodeSequenceData: EventNodeSequenceDataKPA2<EventValueESType>[] = [];
+        const eventNodeSequenceData: EventNodeSequenceDataKPA3<EventValueESType>[] = [];
         for (const sequence of eventNodeSequenceCollector) {
             eventNodeSequenceData.push(sequence.dump());
         }
