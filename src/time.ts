@@ -89,9 +89,10 @@ export default class TC {
             beaT[1] = remainder;
         } else if (beaT[1] < 0) {
             const quotient = Math.floor(beaT[1] / beaT[2]);
-            const remainder = beaT[2] + beaT[1] % beaT[2];
+            const remainder = beaT[1] % beaT[2];
             beaT[0] += quotient;
-            beaT[1] = remainder;
+            // 精确整除时 remainder 是 -0，不能再加一个分母（否则 -1 会变成 0）
+            beaT[1] = remainder === 0 ? 0 : beaT[2] + remainder;
         }
         if (beaT[1] === 0) {
             beaT[2] = 1;
