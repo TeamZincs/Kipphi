@@ -23,7 +23,7 @@
     "types": "node node_modules/typescript/bin/tsc -p .",
     "test": "bun test",
     "docs": "typedoc",
-    "release": "py ignore/release.py"
+    "release": "bun scripts/release.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.37.0",
