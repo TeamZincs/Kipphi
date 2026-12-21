@@ -959,11 +959,26 @@ export class EventNodeSequence<VT extends EventValueESType = number> { // 泛型
             = this.jump?.getNodeAt(beats) as (EventStartNode<VT> | EventNodeLike<NodeType.TAIL, VT>)
                 || this.head.next as (EventStartNode<VT> | EventNodeLike<NodeType.TAIL, VT>);
         if (node.type === NodeType.TAIL) {
-            if (usePrev) {
-                return node.previous!.previous!.previous!;
+            const lastStart = node.previous!;
+
+            /*
+             * JumpArray 用 TAIL 代替末尾起始节点占位（末尾 StartNode 没有
+             * end 节点）。usePrev 的左开右闭语义只在**正好落在末尾起始节点
+             * 时刻**才应该回退到前一个 start；如果已经越过它（落在末尾无限段），
+             * 前驱仍然应该是 lastStart 自己。无脑 previous^3 会让拖动末尾起始
+             * 节点时把它插到上一段之前，链表时序倒挂。
+             */
+            if (
+                usePrev &&
+                TC.toBeats(lastStart.time) === beats &&
+                lastStart.previous &&
+                lastStart.previous.type !== NodeType.HEAD
+            ) {
+                return lastStart.previous.previous as EventStartNode<VT>;
             }
+
             // 最后一个事件节点本身具有无限延伸的特性
-            return node.previous!;
+            return lastStart;
         }
         if (usePrev && TC.toBeats(node.time) === beats) {
             const prev = node.previous;
