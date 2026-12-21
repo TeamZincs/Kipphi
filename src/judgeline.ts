@@ -848,7 +848,9 @@ export class JudgeLine {
             const layer = this.eventLayers[i];
             for (const type in layer) {
                 const sequence = layer[type as keyof EventLayer];
-                sequence!.effectiveBeats = EB;
+                // 某个事件类型可以没有序列（层里只写了部分事件），跳过即可
+                if (!sequence) continue;
+                sequence.effectiveBeats = EB;
             }
         }
         for (const lists of [this.nnLists, this.hnLists]) {

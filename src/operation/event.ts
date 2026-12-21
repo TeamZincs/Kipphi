@@ -1032,14 +1032,15 @@ export class MultiNodeOffsetOperation extends Operation {
         const len = nodes.length;
         const node = nodes[0];
         if (node.previous.type !== NodeType.HEAD) {
-            node.time = TC.vadd(node.time, offset);
-            node.previous.time = TC.vadd(node.previous.time, offset);
+            // 撤销要**减**回去（这里以前写的是 vadd，撤一次反而又平移了一遍）
+            node.time = TC.vsub(node.time, offset);
+            node.previous.time = TC.vsub(node.previous.time, offset);
         }
         for (let i = 1; i < len; i++) {
             const node = nodes[i];
-            node.time = TC.vadd(node.time, offset);
+            node.time = TC.vsub(node.time, offset);
             const previous = node.previous as EventEndNode<any>;
-            previous.time = TC.vadd(previous.time, offset);
+            previous.time = TC.vsub(previous.time, offset);
         }
 
         this.refreshFloorPosition(chart);

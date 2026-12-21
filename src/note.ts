@@ -526,21 +526,20 @@ export class NNList {
     }
     
     clearEmptyNodes(updatesJump: boolean = true) {
-        let node = this.head.next!;
-        let lastNonEmptyNode: NNOrHead | null = null;
+        let node: NNOrTail = this.head.next!;
+        let lastNonEmptyNode: NNOrHead = this.head;
         while (node.type !== NodeType.TAIL) {
+            const next = node.next;
             if (node.notes.length === 0) {
-                const next = node.next;
+                // 摘掉空节点，并把前后接上 —— 不接的话，末尾的空节点会把
+                // 前一个节点的 next 置成 null，跳数组遍历时直接炸
                 NoteNode.disconnect(node.previous, node);
-                node = next;
+                NoteNode.connect(lastNonEmptyNode, next);
             } else {
-                if (lastNonEmptyNode !== node.previous) {
-                    NoteNode.disconnect(node.previous, node);
-                    NoteNode.connect(lastNonEmptyNode, node);
-                }
+                // 上一个空节点已经把它和前面接好了，这里只要记住它
                 lastNonEmptyNode = node;
-                node = node.next;
             }
+            node = next;
         }
         if (updatesJump) {
             this.jump.updateRange(this.head, this.tail);
