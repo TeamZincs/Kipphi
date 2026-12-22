@@ -1117,3 +1117,175 @@ export class ENSAddBlankOperation extends MultiNodeOffsetOperation {
 }
 
 
+
+
+/**
+ * 同时修改一个事件节点的时间和值（可只改其中一项）。
+ *
+ * 编辑面板提交「时间 + 值」时用一条记录，避免撤销栈里拆成两条。
+ *
+ * @example
+ * ```ts
+ * operations.do(new EventNodeEditOperation(node, {
+ *     time: [4, 0, 1],
+ *     value: 2,
+ * }));
+ * ```
+ * @since 3.0.0
+ */
+export class EventNodeEditOperation<VT extends EventValueESType> extends ComplexOperation<Operation[]> {
+    updatesEditor = true;
+    constructor(
+        node: EventStartNode<VT> | EventEndNode<VT>,
+        edit: { time?: TimeT; value?: VT }
+    ) {
+        const ops: Operation[] = [];
+        if (edit.time !== undefined) {
+            ops.push(new EventNodePairTimeChangeOperation(node, edit.time));
+        }
+        if (edit.value !== undefined) {
+            ops.push(new EventNodeValueChangeOperation(node, edit.value));
+        }
+        super(...ops);
+        this.updatesEditor = true;
+        if (ops.length === 0) this.ineffective = true;
+    }
+}
+
+/** 批量修改多个事件节点的值 */
+export class MultiNodeValueChangeOperation extends ComplexOperation<EventNodeValueChangeOperation<any>[]> {
+    updatesEditor = true;
+    constructor(edits: readonly { node: EventStartNode<any>; value: any }[]) {
+        const ops: EventNodeValueChangeOperation<any>[] = [];
+        for (const edit of edits) {
+            try {
+                ops.push(new EventNodeValueChangeOperation(edit.node, edit.value));
+            } catch (error) {
+                console.error("批量编辑跳过一条", error);
+            }
+        }
+        super(...ops);
+        this.updatesEditor = true;
+        if (ops.length === 0) this.ineffective = true;
+    }
+}
+
+/** 批量修改多个事件节点的时间（每个节点各自的目标时刻） */
+export class MultiNodeTimeChangeOperation extends ComplexOperation<EventNodePairTimeChangeOperation[]> {
+    updatesEditor = true;
+    constructor(edits: readonly { node: EventStartNode<any>; time: TimeT }[]) {
+        const ops: EventNodePairTimeChangeOperation[] = [];
+        for (const edit of edits) {
+            try {
+                ops.push(new EventNodePairTimeChangeOperation(edit.node, edit.time));
+            } catch (error) {
+                console.error("批量编辑跳过一条", error);
+            }
+        }
+        super(...ops);
+        this.updatesEditor = true;
+        if (ops.length === 0) this.ineffective = true;
+    }
+}
+
+export interface MultiNodeDragEntry {
+    node: EventStartNode<any>;
+    value: any;
+    /**
+     * 目标拍数；只有真正被拖动的节点才传（背靠背的伙伴只改值，不单独移时刻）。
+     */
+    targetBeats?: number;
+}
+
+/**
+ * 拖动一组事件节点：整批改值 + 统一平移时刻。
+ *
+ * @example
+ * ```ts
+ * operations.do(new MultiNodeDragOperation([
+ *     { node, value: 1, targetBeats: 4 },
+ * ]));
+ * ```
+ * @since 3.0.0
+ */
+export class MultiNodeDragOperation extends ComplexOperation<Operation[]> {
+    updatesEditor = true;
+    constructor(entries: readonly MultiNodeDragEntry[]) {
+        const ops: Operation[] = [];
+        const moving: EventStartNode<any>[] = [];
+        let delta: TimeT | null = null;
+
+        for (const entry of entries) {
+            ops.push(new EventNodeValueChangeOperation(entry.node, entry.value));
+            if (entry.targetBeats !== undefined) {
+                const current = TC.toBeats(entry.node.time);
+                if (entry.targetBeats !== current) {
+                    moving.push(entry.node);
+                    delta ??= [entry.targetBeats - current, 0, 1] as TimeT;
+                }
+            }
+        }
+
+        if (moving.length > 0 && delta) {
+            ops.push(new EventNodesBatchTimeChangeOperation(moving, delta));
+        }
+
+        super(...ops);
+        this.updatesEditor = true;
+        if (ops.length === 0) this.ineffective = true;
+    }
+}
+
+export interface MultiNodePasteOptions {
+    /** 粘完删掉原节点（剪切） */
+    deletesOriginal?: boolean;
+    /** 粘回原节点所在的序列 */
+    keepOriginalSeq?: boolean;
+}
+
+/**
+ * 粘贴一批事件节点。
+ *
+ * @example
+ * ```ts
+ * operations.do(new MultiNodePasteOperation(newNodes, originalNodes, targetSeq, {
+ *     deletesOriginal: false,
+ *     keepOriginalSeq: false,
+ * }));
+ * ```
+ * @since 3.0.0
+ */
+export class MultiNodePasteOperation extends ComplexOperation<Operation[]> {
+    updatesEditor = true;
+    constructor(
+        newNodes: EventStartNode<any>[],
+        originalNodes: EventStartNode<any>[],
+        targetSeq: EventNodeSequence<any>,
+        options: MultiNodePasteOptions = {}
+    ) {
+        const ops: Operation[] = [];
+
+        if (options.keepOriginalSeq) {
+            for (let i = 0; i < newNodes.length; i++) {
+                const original = originalNodes[i];
+                if (!original) continue;
+                ops.push(
+                    EventNodePairAutoInsertOperation.lazy(
+                        newNodes[i] as any,
+                        original.parentSeq,
+                    ),
+                );
+            }
+        } else {
+            ops.push(new MultiNodeAddOperation(newNodes, targetSeq));
+        }
+
+        if (options.deletesOriginal) {
+            ops.push(new MultiNodeDeleteOperation(originalNodes));
+        }
+
+        super(...ops);
+        this.updatesEditor = true;
+        if (ops.length === 0) this.ineffective = true;
+    }
+}

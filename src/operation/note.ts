@@ -5,7 +5,7 @@ import { NoteType, TimeT } from "../chartTypes";
 import { JudgeLine } from "../judgeline";
 import { Note, notePropTypes, NoteNode, HNList, NNList } from "../note";
 import { checkType } from "../util";
-import { err } from "../env";
+import Environment, { err } from "../env";
 
 
 type NotePropNamePhiZone = "judgeSize" | "tint" | "tintHitEffects" | "zIndex" | "zIndexHitEffects";
@@ -24,6 +24,8 @@ export interface NoteTimeMove {
      * 批量拖动时头尾传同一个偏移后的时间，保证最终状态合法。
      */
     endTime?: TimeT;
+    /** 拖动时同时改 X 坐标；纯时间移动（键盘微调）不传 */
+    positionX?: number;
 }
 
 /**
@@ -755,3 +757,219 @@ export class NNListAddBlankOperation extends MultiNoteOffsetOperation {
 }
 
 
+
+
+/**
+ * 拖动 / 微调一组音符：同时改 X 坐标与时间。
+ *
+ * 先把 X 变化拆成 {@linkcode NotePropChangeOperation}，再把时间移动交给
+ * {@linkcode MultiNoteTimeMoveOperation}（头尾一起原子移动，避免中间态非法）。
+ *
+ * @example
+ * ```ts
+ * operations.do(new MultiNoteDragOperation([
+ *     { note, startTime: [4, 0, 1], positionX: 0.5 },
+ * ]));
+ * ```
+ * @since 3.0.0
+ */
+export class MultiNoteDragOperation extends ComplexOperation<Operation[]> {
+    updatesEditor = true;
+    constructor(moves: readonly NoteTimeMove[]) {
+        const ops: Operation[] = [];
+        for (const move of moves) {
+            if (move.positionX !== undefined && move.positionX !== move.note.positionX) {
+                ops.push(new NotePropChangeOperation(move.note, "positionX", move.positionX));
+            }
+        }
+        const shiftsTime = moves.some(
+            (move) =>
+                !TC.eq(move.startTime, move.note.startTime)
+                || (move.endTime !== undefined && !TC.eq(move.endTime, move.note.endTime)),
+        );
+        if (shiftsTime) {
+            ops.push(new MultiNoteTimeMoveOperation(moves));
+        }
+        super(...ops);
+        this.updatesEditor = true;
+        if (ops.length === 0) this.ineffective = true;
+    }
+}
+
+/**
+ * 修改一个音符的开始 / 结束时间（可只改其中一项）。
+ *
+ * 开始时间走 {@linkcode NoteTimeChangeOperation}（换 NoteNode），结束时间走
+ * {@linkcode HoldEndTimeChangeOperation}；两者一起改时保持原先的顺序。
+ *
+ * @example
+ * ```ts
+ * operations.do(new NoteTimeRangeChangeOperation(note, {
+ *     startTime: [4, 0, 1],
+ *     endTime: [6, 0, 1],
+ * }));
+ * ```
+ * @since 3.0.0
+ */
+export class NoteTimeRangeChangeOperation extends ComplexOperation<Operation[]> {
+    updatesEditor = true;
+    constructor(
+        note: Note,
+        edit: { startTime?: TimeT; endTime?: TimeT }
+    ) {
+        const ops: Operation[] = [];
+        if (edit.startTime !== undefined) {
+            ops.push(NoteTimeChangeOperation.byTime(note, edit.startTime));
+        }
+        if (edit.endTime !== undefined) {
+            ops.push(new HoldEndTimeChangeOperation(note, edit.endTime));
+        }
+        super(...ops);
+        this.updatesEditor = true;
+        if (ops.length === 0) this.ineffective = true;
+    }
+}
+
+export interface MultiNotePasteOptions {
+    /** 粘完删掉原音符（剪切） */
+    deletesOriginal?: boolean;
+    /** 粘回原音符所在的 NNList / HNList */
+    keepOriginalList?: boolean;
+    /** 当前选中的 NNList；整批都能合法落进去时优先粘到它 */
+    targetNNList?: NNList | null;
+}
+
+/**
+ * 粘贴一批音符：添加新音符，可选删除原音符 / 保持原列表。
+ *
+ * 内部会优先使用 `targetNNList`（整批都能合法接收时），否则按音符自身
+ * 的 speed / yOffset 走默认列表查询分发。
+ *
+ * @example
+ * ```ts
+ * operations.do(new MultiNotePasteOperation(newNotes, notes, line, {
+ *     deletesOriginal: false,
+ *     keepOriginalList: false,
+ *     targetNNList: selectedList,
+ * }));
+ * ```
+ * @since 3.0.0
+ */
+export class MultiNotePasteOperation extends ComplexOperation<Operation[]> {
+    updatesEditor = true;
+    constructor(
+        newNotes: Note[],
+        originalNotes: Note[],
+        targetLine: JudgeLine,
+        options: MultiNotePasteOptions = {}
+    ) {
+        const ops: Operation[] = [];
+
+        if (options.keepOriginalList) {
+            for (let i = 0; i < newNotes.length; i++) {
+                const note = newNotes[i]!;
+                const original = originalNotes[i]!;
+                ops.push(
+                    new NoteAddOperation(
+                        note,
+                        original.parentNode.parentSeq.getNodeOf(note.startTime),
+                    ),
+                );
+            }
+        } else {
+            const selected = options.targetNNList ?? null;
+            const allFit = !!selected && newNotes.every((note) => {
+                if ((selected instanceof HNList) !== (note.type === NoteType.hold)) {
+                    return false;
+                }
+                return (
+                    note.speed === selected.speed
+                    && Math.abs(selected.medianYOffset - note.yOffset)
+                        <= Environment.NNLIST_Y_OFFSET_HALF_SPAN
+                );
+            });
+
+            if (allFit && selected) {
+                for (const note of newNotes) {
+                    ops.push(
+                        new NoteAddOperation(note, selected.getNodeOf(note.startTime)),
+                    );
+                }
+            } else {
+                ops.push(new MultiNoteAddOperation(newNotes, targetLine));
+            }
+        }
+
+        if (options.deletesOriginal) {
+            ops.push(new MultiNoteDeleteOperation(originalNotes));
+        }
+
+        super(...ops);
+        this.updatesEditor = true;
+        if (ops.length === 0) this.ineffective = true;
+    }
+}
+
+export interface MultiNoteEdit {
+    note: Note;
+    field: NotePropName;
+    value: any;
+}
+
+/**
+ * 按字段批量修改一组音符（批量编辑面板用）。
+ *
+ * 不同字段对应的底层操作不同：时刻换节点、speed / yOffset 需要换 NNList，
+ * 其余属性直接改。单条构造失败（类型不合法、目标时刻非法）只跳过那一条，
+ * 不让整批回滚。
+ *
+ * @example
+ * ```ts
+ * operations.do(new MultiNoteEditOperation(notes.map(note => ({
+ *     note,
+ *     field: "positionX",
+ *     value: note.positionX * 2,
+ * }))));
+ * ```
+ * @since 3.0.0
+ */
+export class MultiNoteEditOperation extends ComplexOperation<Operation[]> {
+    updatesEditor = true;
+    constructor(edits: readonly MultiNoteEdit[]) {
+        const ops: Operation[] = [];
+        for (const edit of edits) {
+            try {
+                const { note, field, value } = edit;
+                switch (field) {
+                    case "startTime":
+                        ops.push(NoteTimeChangeOperation.byTime(note, value as TimeT));
+                        break;
+                    case "endTime":
+                        ops.push(new HoldEndTimeChangeOperation(note, value as TimeT));
+                        break;
+                    case "speed":
+                        ops.push(new NoteSpeedChangeOperation(
+                            note,
+                            value as number,
+                            note.parentNode.parentSeq.parentLine,
+                        ));
+                        break;
+                    case "yOffset":
+                        ops.push(new NoteYOffsetChangeOperation(
+                            note,
+                            value as number,
+                            note.parentNode.parentSeq.parentLine,
+                        ));
+                        break;
+                    default:
+                        ops.push(new NotePropChangeOperation(note, field as any, value));
+                }
+            } catch (error) {
+                console.error("批量编辑跳过一条", error);
+            }
+        }
+        super(...ops);
+        this.updatesEditor = true;
+        if (ops.length === 0) this.ineffective = true;
+    }
+}

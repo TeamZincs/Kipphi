@@ -4163,6 +4163,18 @@ declare module "operation/basic" {
         prepare(chart?: Chart): void;
         do(chart?: Chart): void;
     }
+    /**
+     * 用户脚本执行时产生的一组操作。
+     *
+     * 脚本内容运行时才知道，但整批仍作为一条具名记录进撤销栈，
+     * 避免显示成 `ComplexOperation`。
+     *
+     * @since 3.0.0
+     */
+    export class ScriptOperation extends ComplexOperation<Operation[]> {
+        updatesEditor: boolean;
+        constructor(ops: Operation[]);
+    }
 }
 declare module "operation/event" {
     import type { Chart } from "chart";
@@ -4557,6 +4569,88 @@ declare module "operation/event" {
         do(chart: Chart): void;
         undo(chart: Chart): void;
     }
+    /**
+     * 同时修改一个事件节点的时间和值（可只改其中一项）。
+     *
+     * 编辑面板提交「时间 + 值」时用一条记录，避免撤销栈里拆成两条。
+     *
+     * @example
+     * ```ts
+     * operations.do(new EventNodeEditOperation(node, {
+     *     time: [4, 0, 1],
+     *     value: 2,
+     * }));
+     * ```
+     * @since 3.0.0
+     */
+    export class EventNodeEditOperation<VT extends EventValueESType> extends ComplexOperation<Operation[]> {
+        updatesEditor: boolean;
+        constructor(node: EventStartNode<VT> | EventEndNode<VT>, edit: {
+            time?: TimeT;
+            value?: VT;
+        });
+    }
+    /** 批量修改多个事件节点的值 */
+    export class MultiNodeValueChangeOperation extends ComplexOperation<EventNodeValueChangeOperation<any>[]> {
+        updatesEditor: boolean;
+        constructor(edits: readonly {
+            node: EventStartNode<any>;
+            value: any;
+        }[]);
+    }
+    /** 批量修改多个事件节点的时间（每个节点各自的目标时刻） */
+    export class MultiNodeTimeChangeOperation extends ComplexOperation<EventNodePairTimeChangeOperation[]> {
+        updatesEditor: boolean;
+        constructor(edits: readonly {
+            node: EventStartNode<any>;
+            time: TimeT;
+        }[]);
+    }
+    export interface MultiNodeDragEntry {
+        node: EventStartNode<any>;
+        value: any;
+        /**
+         * 目标拍数；只有真正被拖动的节点才传（背靠背的伙伴只改值，不单独移时刻）。
+         */
+        targetBeats?: number;
+    }
+    /**
+     * 拖动一组事件节点：整批改值 + 统一平移时刻。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MultiNodeDragOperation([
+     *     { node, value: 1, targetBeats: 4 },
+     * ]));
+     * ```
+     * @since 3.0.0
+     */
+    export class MultiNodeDragOperation extends ComplexOperation<Operation[]> {
+        updatesEditor: boolean;
+        constructor(entries: readonly MultiNodeDragEntry[]);
+    }
+    export interface MultiNodePasteOptions {
+        /** 粘完删掉原节点（剪切） */
+        deletesOriginal?: boolean;
+        /** 粘回原节点所在的序列 */
+        keepOriginalSeq?: boolean;
+    }
+    /**
+     * 粘贴一批事件节点。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MultiNodePasteOperation(newNodes, originalNodes, targetSeq, {
+     *     deletesOriginal: false,
+     *     keepOriginalSeq: false,
+     * }));
+     * ```
+     * @since 3.0.0
+     */
+    export class MultiNodePasteOperation extends ComplexOperation<Operation[]> {
+        updatesEditor: boolean;
+        constructor(newNodes: EventStartNode<any>[], originalNodes: EventStartNode<any>[], targetSeq: EventNodeSequence<any>, options?: MultiNodePasteOptions);
+    }
 }
 declare module "operation/note" {
     import { Operation, ComplexOperation, LazyOperation, UnionOperation } from "operation/basic";
@@ -4577,6 +4671,8 @@ declare module "operation/note" {
          * 批量拖动时头尾传同一个偏移后的时间，保证最终状态合法。
          */
         endTime?: TimeT;
+        /** 拖动时同时改 X 坐标；纯时间移动（键盘微调）不传 */
+        positionX?: number;
     }
     /**
      * 修改 Note 的任意属性值
@@ -4836,6 +4932,100 @@ declare module "operation/note" {
     export class NNListAddBlankOperation extends MultiNoteOffsetOperation {
         updatesEditor: boolean;
         constructor(nnList: NNList, pos: TimeT, length: TimeT);
+    }
+    /**
+     * 拖动 / 微调一组音符：同时改 X 坐标与时间。
+     *
+     * 先把 X 变化拆成 {@linkcode NotePropChangeOperation}，再把时间移动交给
+     * {@linkcode MultiNoteTimeMoveOperation}（头尾一起原子移动，避免中间态非法）。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MultiNoteDragOperation([
+     *     { note, startTime: [4, 0, 1], positionX: 0.5 },
+     * ]));
+     * ```
+     * @since 3.0.0
+     */
+    export class MultiNoteDragOperation extends ComplexOperation<Operation[]> {
+        updatesEditor: boolean;
+        constructor(moves: readonly NoteTimeMove[]);
+    }
+    /**
+     * 修改一个音符的开始 / 结束时间（可只改其中一项）。
+     *
+     * 开始时间走 {@linkcode NoteTimeChangeOperation}（换 NoteNode），结束时间走
+     * {@linkcode HoldEndTimeChangeOperation}；两者一起改时保持原先的顺序。
+     *
+     * @example
+     * ```ts
+     * operations.do(new NoteTimeRangeChangeOperation(note, {
+     *     startTime: [4, 0, 1],
+     *     endTime: [6, 0, 1],
+     * }));
+     * ```
+     * @since 3.0.0
+     */
+    export class NoteTimeRangeChangeOperation extends ComplexOperation<Operation[]> {
+        updatesEditor: boolean;
+        constructor(note: Note, edit: {
+            startTime?: TimeT;
+            endTime?: TimeT;
+        });
+    }
+    export interface MultiNotePasteOptions {
+        /** 粘完删掉原音符（剪切） */
+        deletesOriginal?: boolean;
+        /** 粘回原音符所在的 NNList / HNList */
+        keepOriginalList?: boolean;
+        /** 当前选中的 NNList；整批都能合法落进去时优先粘到它 */
+        targetNNList?: NNList | null;
+    }
+    /**
+     * 粘贴一批音符：添加新音符，可选删除原音符 / 保持原列表。
+     *
+     * 内部会优先使用 `targetNNList`（整批都能合法接收时），否则按音符自身
+     * 的 speed / yOffset 走默认列表查询分发。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MultiNotePasteOperation(newNotes, notes, line, {
+     *     deletesOriginal: false,
+     *     keepOriginalList: false,
+     *     targetNNList: selectedList,
+     * }));
+     * ```
+     * @since 3.0.0
+     */
+    export class MultiNotePasteOperation extends ComplexOperation<Operation[]> {
+        updatesEditor: boolean;
+        constructor(newNotes: Note[], originalNotes: Note[], targetLine: JudgeLine, options?: MultiNotePasteOptions);
+    }
+    export interface MultiNoteEdit {
+        note: Note;
+        field: NotePropName;
+        value: any;
+    }
+    /**
+     * 按字段批量修改一组音符（批量编辑面板用）。
+     *
+     * 不同字段对应的底层操作不同：时刻换节点、speed / yOffset 需要换 NNList，
+     * 其余属性直接改。单条构造失败（类型不合法、目标时刻非法）只跳过那一条，
+     * 不让整批回滚。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MultiNoteEditOperation(notes.map(note => ({
+     *     note,
+     *     field: "positionX",
+     *     value: note.positionX * 2,
+     * }))));
+     * ```
+     * @since 3.0.0
+     */
+    export class MultiNoteEditOperation extends ComplexOperation<Operation[]> {
+        updatesEditor: boolean;
+        constructor(edits: readonly MultiNoteEdit[]);
     }
 }
 declare module "operation/line" {
@@ -5163,6 +5353,7 @@ declare module "operation/macro" {
     import { MacroEvaluator } from "evaluator";
     import { EventNodePairTimeChangeOperation, EventNodeValueChangeOperation } from "operation/event";
     import { Note } from "note";
+    import type { JudgeLine } from "judgeline";
     /**
      * 重新求值所有绑定了某个时间宏的节点。
      *
@@ -5382,6 +5573,21 @@ declare module "operation/macro" {
         do(_chart: Chart): void;
         undo(_chart: Chart): void;
     }
+    /**
+     * 批量添加音符并（可选）给整批挂上同一个音符宏。
+     *
+     * 曲线填充等功能都是「先整批加音符，再逐个挂宏」，整批作为一条撤销记录。
+     *
+     * @example
+     * ```ts
+     * operations.do(new MultiNoteAddWithMacroOperation(notes, line, macro));
+     * ```
+     * @since 3.0.0
+     */
+    export class MultiNoteAddWithMacroOperation extends ComplexOperation<Operation[]> {
+        updatesEditor: boolean;
+        constructor(notes: Note[], line: JudgeLine, macro?: NoteMacro);
+    }
 }
 declare module "operation/effect" {
     import type { Chart } from "chart";
@@ -5389,7 +5595,7 @@ declare module "operation/effect" {
     import type { TimeT } from "chartTypes";
     import type { EventNodeSequence } from "event";
     import { EffectNodeSequence, EffectStartNode } from "effect";
-    import { Operation } from "operation/basic";
+    import { ComplexOperation, Operation } from "operation/basic";
     /** 特效上可直接修改的恒定属性 */
     export type EffectPropName = "shader" | "global";
     /**
@@ -5506,6 +5712,27 @@ declare module "operation/effect" {
         rewrite(operation: EffectTargetRangeChangeOperation, chart: Chart): boolean;
     }
     /**
+     * 启用特效的作用范围：关闭 `global` 并写入 `targetRange`。
+     *
+     * `global` 与 `targetRange` 互斥，编辑面板打开作用范围时通常要一起改；
+     * 单独在面板里拼两条会让操作栈显示成 `ComplexOperation`。
+     *
+     * @example
+     * ```ts
+     * operations.do(new EffectTargetRangeEnableOperation(chart, node, {
+     *     minZIndex: 0,
+     *     maxZIndex: 9,
+     * }));
+     * ```
+     * @since 3.0.0
+     */
+    export class EffectTargetRangeEnableOperation extends ComplexOperation<Operation[]> {
+        chart: Chart;
+        node: EffectStartNode;
+        updatesEditor: boolean;
+        constructor(chart: Chart, node: EffectStartNode, range: PhiraTargetRange);
+    }
+    /**
      * 修改特效的起止时间
      *
      * 内部调用{@linkcode EffectNodeSequence.setEffectTime}原地修改链表，
@@ -5616,7 +5843,7 @@ declare module "operation/video" {
     import { VideoScale } from "chartTypes";
     import type { EventNodeSequence } from "event";
     import { BgVideo } from "video";
-    import { Operation } from "operation/basic";
+    import { ComplexOperation, Operation } from "operation/basic";
     /**
      * 往谱面里添加一个背景视频
      *
@@ -5732,6 +5959,34 @@ declare module "operation/video" {
         constructor(chart: Chart, video: BgVideo, channel: "alpha" | "dim", sequence: EventNodeSequence<number> | null);
         do(chart: Chart): void;
         undo(chart: Chart): void;
+    }
+    /** 一次编辑视频时提交的属性补丁（只对发生变化的字段生成子操作） */
+    export interface BgVideoEditPatch {
+        path?: string;
+        time?: TimeT;
+        scale?: VideoScale;
+        zIndex?: number | null;
+    }
+    /**
+     * 一次修改视频的路径 / 起始时间 / 缩放 / Z 轴索引。
+     *
+     * 编辑面板里这几项是一起提交的，拆成多条会让撤销栈里出现一串零碎操作；
+     * 这里只把真正变化的字段包成子操作，整批作为一条记录。
+     *
+     * @example
+     * ```ts
+     * operations.do(new BgVideoEditOperation(chart, video, {
+     *     path: "bga.mp4",
+     *     time: [16, 0, 1],
+     *     scale: VideoScale.cropCenter,
+     *     zIndex: null,
+     * }));
+     * ```
+     * @since 3.0.0
+     */
+    export class BgVideoEditOperation extends ComplexOperation<Operation[]> {
+        updatesEditor: boolean;
+        constructor(chart: Chart, video: BgVideo, patch: BgVideoEditPatch);
     }
 }
 declare module "operation/easy" {

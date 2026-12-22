@@ -6,7 +6,8 @@ import { Chart } from "../chart";
 import { ExpressionEvaluator, MacroEvaluator } from "../evaluator";
 import { EventNodePairTimeChangeOperation, EventNodeValueChangeOperation } from "./event";
 import { Note, notePropTypes } from "../note";
-import { HoldEndTimeChangeOperation, NotePropChangeOperation, NotePropName, NoteSpeedChangeOperation, NoteTimeChangeOperation, NoteYOffsetChangeOperation } from "./note";
+import { HoldEndTimeChangeOperation, MultiNoteAddOperation, NotePropChangeOperation, NotePropName, NoteSpeedChangeOperation, NoteTimeChangeOperation, NoteYOffsetChangeOperation } from "./note";
+import type { JudgeLine } from "../judgeline";
 import { checkType } from "../util";
 
 /**
@@ -376,3 +377,35 @@ export class MacroEvaluatorReevaluateOperation extends Operation {
 
 
 
+
+
+/**
+ * 批量添加音符并（可选）给整批挂上同一个音符宏。
+ *
+ * 曲线填充等功能都是「先整批加音符，再逐个挂宏」，整批作为一条撤销记录。
+ *
+ * @example
+ * ```ts
+ * operations.do(new MultiNoteAddWithMacroOperation(notes, line, macro));
+ * ```
+ * @since 3.0.0
+ */
+export class MultiNoteAddWithMacroOperation extends ComplexOperation<Operation[]> {
+    updatesEditor = true;
+    constructor(notes: Note[], line: JudgeLine, macro?: NoteMacro) {
+        const ops: Operation[] = [];
+        if (notes.length > 0) {
+            ops.push(new MultiNoteAddOperation(notes, line));
+        }
+        if (macro) {
+            for (const note of notes) {
+                ops.push(new NoteMacroAssignOperation(macro, note));
+            }
+        }
+        super(...ops);
+        this.updatesEditor = true;
+        // 宏操作不维护物量增量，统一让谱面重数
+        this.comboDelta = NaN;
+        if (ops.length === 0) this.ineffective = true;
+    }
+}

@@ -553,3 +553,21 @@ export class PreparedComplexOperation<T extends Operation[]> extends ComplexOper
         super.do(chart);
     }
 }
+
+/**
+ * 用户脚本执行时产生的一组操作。
+ *
+ * 脚本内容运行时才知道，但整批仍作为一条具名记录进撤销栈，
+ * 避免显示成 `ComplexOperation`。
+ *
+ * @since 3.0.0
+ */
+export class ScriptOperation extends ComplexOperation<Operation[]> {
+    updatesEditor = true;
+    constructor(ops: Operation[]) {
+        super(...ops);
+        this.updatesEditor = true;
+        // 脚本可能改动任意内容，物量交给谱面重数
+        this.comboDelta = NaN;
+    }
+}

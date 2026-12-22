@@ -9,7 +9,7 @@ import {
     PhiraEffectParser,
 } from "../effect";
 import TC from "../time";
-import { Operation } from "./basic";
+import { ComplexOperation, Operation } from "./basic";
 
 /** 特效上可直接修改的恒定属性 */
 export type EffectPropName = "shader" | "global";
@@ -302,6 +302,40 @@ export class EffectTargetRangeChangeOperation extends Operation {
             return true;
         }
         return false;
+    }
+}
+
+/**
+ * 启用特效的作用范围：关闭 `global` 并写入 `targetRange`。
+ *
+ * `global` 与 `targetRange` 互斥，编辑面板打开作用范围时通常要一起改；
+ * 单独在面板里拼两条会让操作栈显示成 `ComplexOperation`。
+ *
+ * @example
+ * ```ts
+ * operations.do(new EffectTargetRangeEnableOperation(chart, node, {
+ *     minZIndex: 0,
+ *     maxZIndex: 9,
+ * }));
+ * ```
+ * @since 3.0.0
+ */
+export class EffectTargetRangeEnableOperation extends ComplexOperation<Operation[]> {
+    updatesEditor = true;
+    constructor(
+        public chart: Chart,
+        public node: EffectStartNode,
+        range: PhiraTargetRange
+    ) {
+        const ops: Operation[] = [];
+        if (node.global) {
+            ops.push(new EffectPropChangeOperation(chart, node, "global", false));
+        }
+        if (!node.targetRange) {
+            ops.push(new EffectTargetRangeChangeOperation(chart, node, range));
+        }
+        super(...ops);
+        if (ops.length === 0) this.ineffective = true;
     }
 }
 

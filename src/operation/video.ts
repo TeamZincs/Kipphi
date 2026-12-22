@@ -3,7 +3,7 @@ import type { TimeT, VideoAttachData } from "../chartTypes";
 import { VideoScale } from "../chartTypes";
 import type { EventNodeSequence } from "../event";
 import { BgVideo } from "../video";
-import { Operation } from "./basic";
+import { ComplexOperation, Operation } from "./basic";
 
 /**
  * 往谱面里添加一个背景视频
@@ -210,5 +210,60 @@ export class BgVideoVarChangeOperation extends Operation {
         this.video[this.channel] = this.original;
         chart.registerVideoVarSequences();
         chart.refreshAnimVarEffectiveBeats();
+    }
+}
+
+
+/** 一次编辑视频时提交的属性补丁（只对发生变化的字段生成子操作） */
+export interface BgVideoEditPatch {
+    path?: string;
+    time?: TimeT;
+    scale?: VideoScale;
+    zIndex?: number | null;
+}
+
+/**
+ * 一次修改视频的路径 / 起始时间 / 缩放 / Z 轴索引。
+ *
+ * 编辑面板里这几项是一起提交的，拆成多条会让撤销栈里出现一串零碎操作；
+ * 这里只把真正变化的字段包成子操作，整批作为一条记录。
+ *
+ * @example
+ * ```ts
+ * operations.do(new BgVideoEditOperation(chart, video, {
+ *     path: "bga.mp4",
+ *     time: [16, 0, 1],
+ *     scale: VideoScale.cropCenter,
+ *     zIndex: null,
+ * }));
+ * ```
+ * @since 3.0.0
+ */
+export class BgVideoEditOperation extends ComplexOperation<Operation[]> {
+    updatesEditor = true;
+    constructor(chart: Chart, video: BgVideo, patch: BgVideoEditPatch) {
+        const ops: Operation[] = [];
+        if (patch.path !== undefined && video.path !== patch.path) {
+            ops.push(new BgVideoPathChangeOperation(video, patch.path));
+        }
+        if (
+            patch.time !== undefined
+            && (video.time[0] !== patch.time[0]
+                || video.time[1] !== patch.time[1]
+                || video.time[2] !== patch.time[2])
+        ) {
+            ops.push(new BgVideoTimeChangeOperation(chart, video, patch.time));
+        }
+        if (patch.scale !== undefined && video.scale !== patch.scale) {
+            ops.push(new BgVideoScaleChangeOperation(video, patch.scale));
+        }
+        if (patch.zIndex !== undefined && (video.zIndex ?? null) !== patch.zIndex) {
+            ops.push(new BgVideoZIndexChangeOperation(video, patch.zIndex));
+        }
+        super(...ops);
+        this.updatesEditor = true;
+        // 视频不参与物量统计；沿用原面板的「不确定增量」语义，让谱面重数
+        this.comboDelta = NaN;
+        if (ops.length === 0) this.ineffective = true;
     }
 }
