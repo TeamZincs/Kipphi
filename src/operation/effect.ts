@@ -1,5 +1,5 @@
 import type { Chart } from "../chart";
-import type { PhiraAnimVar, PhiraAnimVarESType, PhiraEffect } from "../extraTypes";
+import type { PhiraAnimVar, PhiraAnimVarESType, PhiraEffect, PhiraTargetRange } from "../extraTypes";
 import type { TimeT } from "../chartTypes";
 import { err } from "../env";
 import type { EventNodeSequence } from "../event";
@@ -220,6 +220,88 @@ export class EffectPropChangeOperation<T extends EffectPropName> extends Operati
         if (end.type !== 1 /* TAIL */) {
             (end as { value: string }).value = this.node.value;
         }
+    }
+}
+
+/**
+ * 修改特效的作用范围（`targetRange`）
+ *
+ * `null`表示不限制作用范围（作用于整个谱面）。`global`为`true`时该字段无效，
+ * 是否互斥由调用方（编辑界面）负责。
+ *
+ * @example
+ * ```ts
+ * operations.do(new EffectTargetRangeChangeOperation(chart, node, {
+ *     minZIndex: 0,
+ *     maxZIndex: 9,
+ *     exclusive: false
+ * }));
+ * operations.do(new EffectTargetRangeChangeOperation(chart, node, null));
+ * ```
+ * @since 3.0.0
+ */
+export class EffectTargetRangeChangeOperation extends Operation {
+    updatesEditor = true;
+    originalValue: PhiraTargetRange | null;
+    value: PhiraTargetRange | null;
+    constructor(
+        public chart: Chart,
+        public node: EffectStartNode,
+        value: PhiraTargetRange | null
+    ) {
+        super();
+        if (value !== null) {
+            if (
+                typeof value !== "object" || Array.isArray(value)
+                || typeof value.minZIndex !== "number"
+                || typeof value.maxZIndex !== "number"
+                || !Number.isFinite(value.minZIndex)
+                || !Number.isFinite(value.maxZIndex)
+                || !(value.maxZIndex > value.minZIndex)
+                || (value.exclusive !== undefined && typeof value.exclusive !== "boolean")
+            ) {
+                throw err.INVALID_EFFECT_TARGET_RANGE("effect.targetRange", value);
+            }
+            this.value = {
+                minZIndex: value.minZIndex,
+                maxZIndex: value.maxZIndex,
+                exclusive: value.exclusive === true,
+            };
+        } else {
+            this.value = null;
+        }
+        this.originalValue = node.targetRange
+            ? {
+                minZIndex: node.targetRange.minZIndex,
+                maxZIndex: node.targetRange.maxZIndex,
+                exclusive: node.targetRange.exclusive === true,
+            }
+            : null;
+        if (
+            (this.originalValue === null && this.value === null)
+            || (
+                this.originalValue !== null && this.value !== null
+                && this.originalValue.minZIndex === this.value.minZIndex
+                && this.originalValue.maxZIndex === this.value.maxZIndex
+                && this.originalValue.exclusive === this.value.exclusive
+            )
+        ) {
+            this.ineffective = true;
+        }
+    }
+    do() {
+        this.node.targetRange = this.value ? { ...this.value } : null;
+    }
+    undo() {
+        this.node.targetRange = this.originalValue ? { ...this.originalValue } : null;
+    }
+    override rewrite(operation: EffectTargetRangeChangeOperation, chart: Chart): boolean {
+        if (operation.node === this.node) {
+            this.value = operation.value ? { ...operation.value } : null;
+            this.node.targetRange = this.value ? { ...this.value } : null;
+            return true;
+        }
+        return false;
     }
 }
 

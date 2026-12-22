@@ -5385,7 +5385,7 @@ declare module "operation/macro" {
 }
 declare module "operation/effect" {
     import type { Chart } from "chart";
-    import type { PhiraAnimVar, PhiraAnimVarESType, PhiraEffect } from "extraTypes";
+    import type { PhiraAnimVar, PhiraAnimVarESType, PhiraEffect, PhiraTargetRange } from "extraTypes";
     import type { TimeT } from "chartTypes";
     import type { EventNodeSequence } from "event";
     import { EffectNodeSequence, EffectStartNode } from "effect";
@@ -5476,6 +5476,34 @@ declare module "operation/effect" {
         rewrite(operation: EffectPropChangeOperation<T>, chart: Chart): boolean;
         /** 结束节点的值与起始节点保持一致 */
         private syncEndValue;
+    }
+    /**
+     * 修改特效的作用范围（`targetRange`）
+     *
+     * `null`表示不限制作用范围（作用于整个谱面）。`global`为`true`时该字段无效，
+     * 是否互斥由调用方（编辑界面）负责。
+     *
+     * @example
+     * ```ts
+     * operations.do(new EffectTargetRangeChangeOperation(chart, node, {
+     *     minZIndex: 0,
+     *     maxZIndex: 9,
+     *     exclusive: false
+     * }));
+     * operations.do(new EffectTargetRangeChangeOperation(chart, node, null));
+     * ```
+     * @since 3.0.0
+     */
+    export class EffectTargetRangeChangeOperation extends Operation {
+        chart: Chart;
+        node: EffectStartNode;
+        updatesEditor: boolean;
+        originalValue: PhiraTargetRange | null;
+        value: PhiraTargetRange | null;
+        constructor(chart: Chart, node: EffectStartNode, value: PhiraTargetRange | null);
+        do(): void;
+        undo(): void;
+        rewrite(operation: EffectTargetRangeChangeOperation, chart: Chart): boolean;
     }
     /**
      * 修改特效的起止时间
