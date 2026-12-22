@@ -895,7 +895,7 @@ export class MultiNotePasteOperation extends ComplexOperation<Operation[]> {
                         new NoteAddOperation(note, selected.getNodeOf(note.startTime)),
                     );
                 }
-            } else {
+            } else if (newNotes.length > 0) {
                 ops.push(new MultiNoteAddOperation(newNotes, targetLine));
             }
         }

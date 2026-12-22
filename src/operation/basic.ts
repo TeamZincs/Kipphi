@@ -51,7 +51,8 @@ interface OperationHook {
 
 class OpEvent extends Event {
     protected constructor(type: OpEventType) {
-        super(type);
+        // `beforedo` 依赖 preventDefault 取消操作，事件必须可取消
+        super(type, { cancelable: true });
     }
     /**
      * 如果这个类型没有对应子类应该用这个

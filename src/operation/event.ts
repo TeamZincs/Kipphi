@@ -1276,7 +1276,7 @@ export class MultiNodePasteOperation extends ComplexOperation<Operation[]> {
                     ),
                 );
             }
-        } else {
+        } else if (newNodes.length > 0) {
             ops.push(new MultiNodeAddOperation(newNodes, targetSeq));
         }
 
