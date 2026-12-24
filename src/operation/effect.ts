@@ -9,6 +9,7 @@ import {
     PhiraEffectParser,
 } from "../effect";
 import TC from "../time";
+import { NodeType, beatsToTimeT } from "../util";
 import { ComplexOperation, Operation } from "./basic";
 
 /** 特效上可直接修改的恒定属性 */
@@ -19,6 +20,21 @@ const isValidTimeT = (value: unknown): value is TimeT =>
     Array.isArray(value) && value.length === 3
     && value.every(item => typeof item === "number" && Number.isInteger(item))
     && value[2] > 0;
+
+/**
+ * 特效段的结束时间。
+ *
+ * 最后一个特效段的 `next` 直接是 TAIL（一直持续到谱面结束），没有结束节点
+ * 可以读时间，按谱面有效拍数兜底 —— 否则读写 `node.next.time` 会拿到
+ * `undefined`。
+ */
+function effectEndTime(chart: Chart, node: EffectStartNode): TimeT {
+    const next = node.next;
+    if (next.type === NodeType.TAIL) {
+        return beatsToTimeT(chart.getEffectiveBeats());
+    }
+    return (next as { time: TimeT }).time;
+}
 
 /**
  * 找出谱面中"末尾不晚于`beats`"的首个特效序列
@@ -497,7 +513,7 @@ export class EffectVarChangeOperation extends Operation {
         super();
         const pos = `effect.vars.${name}`;
         const startTime = node.time;
-        const endTime = (node.next as { time: TimeT }).time;
+        const endTime = effectEndTime(chart, node);
         // 规范化（含越界裁剪），无效时抛错
         const parsed = PhiraEffectParser.parseAnimVar(value, pos, startTime, endTime);
         if (parsed === undefined) {
@@ -515,7 +531,7 @@ export class EffectVarChangeOperation extends Operation {
         const seq = PhiraEffectParser.animVarToSequence(
             this.value,
             this.node.time,
-            (this.node.next as { time: TimeT }).time,
+            effectEndTime(this.chart, this.node),
             `effect.vars.${this.name}`
         );
         if (seq) {
@@ -535,7 +551,7 @@ export class EffectVarChangeOperation extends Operation {
             const seq = PhiraEffectParser.animVarToSequence(
                 this.value,
                 this.node.time,
-                (this.node.next as { time: TimeT }).time,
+                effectEndTime(chart, this.node),
                 `effect.vars.${this.name}`
             );
             if (seq) {

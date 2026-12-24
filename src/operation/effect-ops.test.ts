@@ -300,6 +300,26 @@ describe("EffectVarChangeOperation / EffectVarRemoveOperation", () => {
         expect(node.vars.has("glow")).toBe(true);
     });
 
+    it("末尾特效段（next 是 TAIL）也能创建与修改变量", () => {
+        const { chart, ops } = setup();
+        const seq = EffectNodeSequence.newEffectSeq(chart.effectiveBeats, 0);
+        chart.addEffectSequence(seq);
+        const node = seq.head.next as EffectStartNode;
+
+        ops.do(new EffectPropChangeOperation(chart, node, "shader", "chromatic"));
+        expect(node.next.type).toBe(1 /* TAIL */);
+
+        ops.do(new EffectVarChangeOperation(chart, node, "power", 0.5));
+        expect(node.vars.has("power")).toBe(true);
+        expect(node.evalVar("power", 0)).toBe(0.5);
+
+        ops.undo();
+        expect(node.vars.has("power")).toBe(false);
+
+        ops.do(new EffectVarChangeOperation(chart, node, "power", 1));
+        expect(node.evalVar("power", 0)).toBe(1);
+    });
+
     it("非法变量值抛错", () => {
         const { chart, ops } = setup();
         const { node } = addEffect(chart, ops, effect([0, 0, 1], [4, 0, 1]));
