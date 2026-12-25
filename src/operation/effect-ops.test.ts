@@ -172,6 +172,63 @@ describe("EffectPropChangeOperation", () => {
         expect(filler.value).toBe("x");
         op.undo();
     });
+
+    it("换 shader 时按新 uniform 清理旧变量，撤销 / 重做可还原", () => {
+        const { chart, ops } = setup();
+        const { node } = addEffect(chart, ops, effect([0, 0, 1], [2, 0, 1], {
+            vars: { power: 0.5, sampleCount: 5 },
+        }));
+        const power = node.vars.get("power");
+        const sampleCount = node.vars.get("sampleCount");
+
+        ops.do(new EffectPropChangeOperation(chart, node, "shader", "blur", ["radius"]));
+        expect([...node.vars.keys()]).toEqual([]);
+
+        ops.undo();
+        expect(node.value).toBe("chromatic");
+        expect(node.vars.get("power")).toBe(power);
+        expect(node.vars.get("sampleCount")).toBe(sampleCount);
+
+        ops.redo();
+        expect(node.value).toBe("blur");
+        expect(node.vars.size).toBe(0);
+    });
+
+    it("换 shader 时保留同名的 uniform", () => {
+        const { chart, ops } = setup();
+        const { node } = addEffect(chart, ops, effect([0, 0, 1], [2, 0, 1], {
+            vars: { power: 0.5, sampleCount: 5 },
+        }));
+        const power = node.vars.get("power");
+
+        ops.do(new EffectPropChangeOperation(chart, node, "shader", "shader2", ["power", "offset"]));
+        expect([...node.vars.keys()]).toEqual(["power"]);
+        expect(node.vars.get("power")).toBe(power);
+
+        ops.undo();
+        expect([...node.vars.keys()].sort()).toEqual(["power", "sampleCount"]);
+    });
+
+    it("连续改写 shader 时按最终 uniform 重新清理，撤销仍还原最初变量", () => {
+        const { chart, ops } = setup();
+        const { node } = addEffect(chart, ops, effect([0, 0, 1], [2, 0, 1], {
+            vars: { power: 0.5, sampleCount: 5 },
+        }));
+        const power = node.vars.get("power");
+        const sampleCount = node.vars.get("sampleCount");
+
+        ops.do(new EffectPropChangeOperation(chart, node, "shader", "a", ["power"]));
+        expect([...node.vars.keys()]).toEqual(["power"]);
+
+        ops.do(new EffectPropChangeOperation(chart, node, "shader", "b", ["sampleCount"]));
+        expect(node.value).toBe("b");
+        expect([...node.vars.keys()]).toEqual(["sampleCount"]);
+
+        ops.undo();
+        expect(node.value).toBe("chromatic");
+        expect(node.vars.get("power")).toBe(power);
+        expect(node.vars.get("sampleCount")).toBe(sampleCount);
+    });
 });
 
 describe("EffectTargetRangeChangeOperation rewrite", () => {

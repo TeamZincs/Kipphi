@@ -5683,12 +5683,20 @@ declare module "operation/effect" {
         value: T extends "shader" ? string : boolean;
         updatesEditor: boolean;
         originalValue: T extends "shader" ? string : boolean;
-        constructor(chart: Chart, node: EffectStartNode, field: T, value: T extends "shader" ? string : boolean);
+        /** 修改 shader 时保留的 uniform 名；未提供表示不清理旧变量 */
+        keepUniforms?: ReadonlySet<string>;
+        /** 本次 do 删掉的变量，撤销 / 合并改写时恢复 */
+        private removedVars?;
+        constructor(chart: Chart, node: EffectStartNode, field: T, value: T extends "shader" ? string : boolean, keepUniforms?: readonly string[]);
         do(): void;
         undo(): void;
         rewrite(operation: EffectPropChangeOperation<T>, chart: Chart): boolean;
         /** 结束节点的值与起始节点保持一致 */
         private syncEndValue;
+        /** 换着色器后删掉新着色器不再声明的 uniform 序列 */
+        private pruneVars;
+        /** 撤销 / 合并改写时把删掉的 uniform 序列按原对象恢复 */
+        private restoreVars;
     }
     /**
      * 修改特效的作用范围（`targetRange`）

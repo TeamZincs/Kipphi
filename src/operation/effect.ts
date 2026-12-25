@@ -184,13 +184,26 @@ export class EffectRemoveOperation extends Operation {
 export class EffectPropChangeOperation<T extends EffectPropName> extends Operation {
     updatesEditor = true;
     originalValue: T extends "shader" ? string : boolean;
-    constructor(public chart: Chart, public node: EffectStartNode, public field: T, public value: T extends "shader" ? string : boolean) {
+    /** 修改 shader 时保留的 uniform 名；未提供表示不清理旧变量 */
+    keepUniforms?: ReadonlySet<string>;
+    /** 本次 do 删掉的变量，撤销 / 合并改写时恢复 */
+    private removedVars?: Map<string, EventNodeSequence<PhiraAnimVarESType>>;
+    constructor(
+        public chart: Chart,
+        public node: EffectStartNode,
+        public field: T,
+        public value: T extends "shader" ? string : boolean,
+        keepUniforms?: readonly string[]
+    ) {
         super();
         if (field === "shader") {
             if (typeof this.value !== "string" || this.value === "") {
                 throw err.INVALID_EFFECT_SHADER("effect.shader", this.value);
             }
             this.originalValue = node.value as T extends "shader" ? string : boolean;
+            if (keepUniforms) {
+                this.keepUniforms = new Set(keepUniforms);
+            }
         } else {
             if (typeof this.value !== "boolean") {
                 throw err.INVALID_EFFECT_GLOBAL("effect.global", this.value);
@@ -204,6 +217,7 @@ export class EffectPropChangeOperation<T extends EffectPropName> extends Operati
     do() {
         if (this.field === "shader") {
             this.node.value = this.value as string;
+            this.pruneVars();
         } else {
             this.node.global = this.value as boolean;
         }
@@ -212,6 +226,7 @@ export class EffectPropChangeOperation<T extends EffectPropName> extends Operati
     undo() {
         if (this.field === "shader") {
             this.node.value = this.originalValue as string;
+            this.restoreVars();
         } else {
             this.node.global = this.originalValue as boolean;
         }
@@ -222,6 +237,10 @@ export class EffectPropChangeOperation<T extends EffectPropName> extends Operati
             this.value = operation.value;
             if (this.field === "shader") {
                 this.node.value = this.value as string;
+                // 连续改 shader：先把上次删掉的变量还原，再按新着色器的 uniform 重新清理
+                this.restoreVars();
+                this.keepUniforms = operation.keepUniforms;
+                this.pruneVars();
             } else {
                 this.node.global = this.value as boolean;
             }
@@ -236,6 +255,25 @@ export class EffectPropChangeOperation<T extends EffectPropName> extends Operati
         if (end.type !== 1 /* TAIL */) {
             (end as { value: string }).value = this.node.value;
         }
+    }
+    /** 换着色器后删掉新着色器不再声明的 uniform 序列 */
+    private pruneVars() {
+        if (!this.keepUniforms) return;
+        this.removedVars = new Map();
+        for (const [name, seq] of [...this.node.vars]) {
+            if (!this.keepUniforms.has(name)) {
+                this.removedVars.set(name, seq);
+                this.node.vars.delete(name);
+            }
+        }
+    }
+    /** 撤销 / 合并改写时把删掉的 uniform 序列按原对象恢复 */
+    private restoreVars() {
+        if (!this.removedVars) return;
+        for (const [name, seq] of this.removedVars) {
+            this.node.vars.set(name, seq);
+        }
+        this.removedVars = undefined;
     }
 }
 
