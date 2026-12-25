@@ -31,7 +31,7 @@ const isValidTimeT = (value: unknown): value is TimeT =>
 function effectEndTime(chart: Chart, node: EffectStartNode): TimeT {
     const next = node.next;
     if (next.type === NodeType.TAIL) {
-        return beatsToTimeT(chart.getEffectiveBeats());
+        return beatsToTimeT(Math.ceil(chart.getEffectiveBeats()));
     }
     return (next as { time: TimeT }).time;
 }
@@ -44,7 +44,7 @@ function pickSequence(chart: Chart, beats: number): EffectNodeSequence | null {
     for (const seq of chart.effects) {
         let last: number | null = null;
         for (const node of seq.effects()) {
-            last = TC.toBeats((node.next as { time: TimeT }).time);
+            last = TC.toBeats(effectEndTime(chart, node));
         }
         if (last !== null && last <= beats) {
             return seq;
@@ -392,7 +392,7 @@ export class EffectTimeChangeOperation extends Operation {
         }
         this.sequence = seq;
         this.originalStart = node.time;
-        this.originalEnd = (node.next as { time: TimeT }).time;
+        this.originalEnd = effectEndTime(chart, node);
         if (TC.eq(startTime, this.originalStart) && TC.eq(endTime, this.originalEnd)) {
             this.ineffective = true;
         }
@@ -451,7 +451,7 @@ export class EffectMoveOperation extends Operation {
         }
         this.sequence = seq;
         this.originalStart = node.time;
-        this.originalEnd = (node.next as { time: TimeT }).time;
+        this.originalEnd = effectEndTime(chart, node);
         if (delta[0] === 0 && delta[1] === 0) {
             this.ineffective = true;
         }

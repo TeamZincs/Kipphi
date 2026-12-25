@@ -796,7 +796,8 @@ export class Chart {
     /** 导出特效序列为KPA2数据 */
     dumpEffects(): EffectNodeSequenceDataKPA2[] {
         this.renumberEffectLines();
-        return this.effects.map(seq => seq.dumpEffect());
+        const chartEndBeats = this.getEffectiveBeats();
+        return this.effects.map(seq => seq.dumpEffect(chartEndBeats));
     }
 
     /**
@@ -812,13 +813,15 @@ export class Chart {
     dumpPhiraEffects(
         dumpVar?: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null
     ): PhiraEffect[] {
+        const chartEndBeats = this.getEffectiveBeats();
         if (dumpVar) {
-            return EffectNodeSequence.toPhiraEffects(this.effects, dumpVar);
+            return EffectNodeSequence.toPhiraEffects(this.effects, dumpVar, chartEndBeats);
         }
         const compiler = new RPEChartCompiler(this);
         return EffectNodeSequence.toPhiraEffects(
             this.effects,
-            (seq, originBeats) => compiler.dumpAnimVarSequence(seq, originBeats)
+            (seq, originBeats) => compiler.dumpAnimVarSequence(seq, originBeats),
+            chartEndBeats
         );
     }
 

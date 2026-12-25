@@ -356,3 +356,42 @@ describe("EffectVarChangeOperation / EffectVarRemoveOperation", () => {
         expect(node.vars.has("power")).toBe(true);
     });
 });
+
+describe("末尾特效段（next 为 TAIL）的结束时间兜底", () => {
+    it("导出 KPA2 时 endTime 取 ceil(secondsToBeats(谱面时长))", () => {
+        const chart = Chart.fromRPEJSON(rpeChart, 30.1);
+        const ops = new OperationList(chart);
+        const seq = EffectNodeSequence.newEffectSeq(chart.getEffectiveBeats(), 0);
+        chart.addEffectSequence(seq);
+        const node = seq.head.next as EffectStartNode;
+        ops.do(new EffectPropChangeOperation(chart, node, "shader", "chromatic"));
+        expect(node.next.type).toBe(1 /* TAIL */);
+
+        const dumped = chart.dumpEffects();
+        expect(dumped[0]!.events[0]!.startTime).toEqual([0, 0, 1]);
+        expect(dumped[0]!.events[0]!.endTime).toEqual([61, 0, 1]);
+    });
+
+    it("尾段也能改时间和整体平移", () => {
+        const { chart, ops } = setup();
+        const seq = EffectNodeSequence.newEffectSeq(chart.effectiveBeats, 0);
+        chart.addEffectSequence(seq);
+        const node = seq.head.next as EffectStartNode;
+        ops.do(new EffectPropChangeOperation(chart, node, "shader", "chromatic"));
+
+        expect(new EffectTimeChangeOperation(chart, node, [2, 0, 1], [60, 0, 1]).ineffective).toBeFalsy();
+        expect(new EffectMoveOperation(chart, node, [1, 0, 1]).ineffective).toBeFalsy();
+    });
+
+    it("导出 Phira extra 时同样用谱面结束拍数兜底", () => {
+        const chart = Chart.fromRPEJSON(rpeChart, 30.1);
+        const ops = new OperationList(chart);
+        const seq = EffectNodeSequence.newEffectSeq(chart.getEffectiveBeats(), 0);
+        chart.addEffectSequence(seq);
+        const node = seq.head.next as EffectStartNode;
+        ops.do(new EffectPropChangeOperation(chart, node, "shader", "chromatic"));
+
+        const effects = chart.dumpPhiraEffects();
+        expect(effects[0]!.end).toEqual([61, 0, 1]);
+    });
+});

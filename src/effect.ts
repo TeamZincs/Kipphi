@@ -43,6 +43,15 @@ import { Easing, linearEasing, rpeEasingArray, SegmentedEasing } from "./easing"
 import { err } from "./env";
 import TC from "./time";
 import { NodeType, beatsToTimeT } from "./util";
+
+/**
+ * 尾段（`next` 为 TAIL）一直持续到谱面结束，没有结束节点可读时间。
+ *
+ * 按谱面有效拍数向上取整兜底，且至少比起点晚一拍，避免导出的区间非法。
+ */
+function tailEndBeats(chartEndBeats: number, startBeats: number): number {
+    return Math.max(Math.ceil(chartEndBeats), Math.floor(startBeats) + 1);
+}
 import type { Chart } from "./chart";
 
 /// #declaration:global
@@ -303,12 +312,21 @@ export class EffectStartNode extends EventStartNode<string> {
      *
      * Phira的关键帧用的是**谱面绝对时间**，所以这里要把变量序列的局部时间
      * 整体平移 `+localBeats`。
+     *
+     * @param chartEndBeats 谱面结束拍数，尾段（next 为 TAIL）用它兜底
      */
     toPhiraEffect(
         dumpVar: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null
-            = (seq, origin) => PhiraEffectParser.sequenceToAnimVar(seq, origin)
+            = (seq, origin) => PhiraEffectParser.sequenceToAnimVar(seq, origin),
+        chartEndBeats?: number
     ): PhiraEffect {
-        const end = this.next as EffectEndNode;
+        const next = this.next;
+        const endTime = next.type === NodeType.TAIL
+            ? beatsToTimeT(tailEndBeats(
+                chartEndBeats ?? (this.parentSeq?.effectiveBeats ?? 0),
+                TC.toBeats(this.time)
+            ))
+            : [...next.time] as TimeT;
         const vars: PhiraEffectVars = {};
         for (const [name, seq] of this.vars) {
             const animVar = dumpVar(seq, this.localBeats);
@@ -318,7 +336,7 @@ export class EffectStartNode extends EventStartNode<string> {
         }
         return {
             start: [...this.time] as TimeT,
-            end: [...end.time] as TimeT,
+            end: endTime,
             shader: this.value,
             global: this.global,
             vars,
@@ -706,11 +724,19 @@ export class EffectNodeSequence extends EventNodeSequence<string> {
      *
      * 与基类的{@linkcode EventNodeSequence.dump}不同：特效序列没有
      * 求值器与final节点，且只导出真实特效段（跳过填充节点）。
+     *
+     * 末尾特效段的 `next` 可能是 TAIL（一直持续到谱面结束），没有结束时间，
+     * 按谱面有效拍数向上取整兜底。
+     *
+     * @param chartEndBeats 谱面结束拍数，缺省用本序列记录的`effectiveBeats`
      */
-    dumpEffect(): EffectNodeSequenceDataKPA2 {
+    dumpEffect(chartEndBeats: number = this.effectiveBeats): EffectNodeSequenceDataKPA2 {
         const events: EffectEventDataKPA2[] = [];
         for (const node of this.effects()) {
-            const end = node.next as EffectEndNode;
+            const next = node.next;
+            const endTime: TimeT = next.type === NodeType.TAIL
+                ? beatsToTimeT(tailEndBeats(chartEndBeats, TC.toBeats(node.time)))
+                : [...next.time] as TimeT;
             // 变量序列本体在根部`eventNodeSequences`，这里只存ID
             const vars: { [name: string]: string } = {};
             for (const [name, seq] of node.vars) {
@@ -718,7 +744,7 @@ export class EffectNodeSequence extends EventNodeSequence<string> {
             }
             events.push({
                 startTime: [...node.time] as TimeT,
-                endTime: [...end.time] as TimeT,
+                endTime,
                 shader: node.value,
                 global: node.global,
                 vars,
@@ -772,12 +798,14 @@ export class EffectNodeSequence extends EventNodeSequence<string> {
      */
     static toPhiraEffects(
         sequences: EffectNodeSequence[],
-        dumpVar?: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null
+        dumpVar?: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null,
+        chartEndBeats?: number
     ): PhiraEffect[] {
         const effects: PhiraEffect[] = [];
         for (const seq of sequences) {
+            const endBeats = chartEndBeats ?? seq.effectiveBeats;
             for (const node of seq.effects()) {
-                effects.push(dumpVar ? node.toPhiraEffect(dumpVar) : node.toPhiraEffect());
+                effects.push(dumpVar ? node.toPhiraEffect(dumpVar, endBeats) : node.toPhiraEffect(undefined, endBeats));
             }
         }
         effects.sort((a, b) => TC.cmp(a.start, b.start));
@@ -788,8 +816,8 @@ export class EffectNodeSequence extends EventNodeSequence<string> {
     private static lastEffectEndBeats(seq: EffectNodeSequence): number | null {
         let last: number | null = null;
         for (const node of seq.effects()) {
-            const end = node.next as EffectEndNode;
-            last = TC.toBeats(end.time);
+            const end = node.getEndTime();
+            last = end === null ? Infinity : TC.toBeats(end);
         }
         return last;
     }

@@ -2450,8 +2450,10 @@ declare module "effect" {
          *
          * Phira的关键帧用的是**谱面绝对时间**，所以这里要把变量序列的局部时间
          * 整体平移 `+localBeats`。
+         *
+         * @param chartEndBeats 谱面结束拍数，尾段（next 为 TAIL）用它兜底
          */
-        toPhiraEffect(dumpVar?: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null): PhiraEffect;
+        toPhiraEffect(dumpVar?: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null, chartEndBeats?: number): PhiraEffect;
         clone(offset?: TimeT): EffectStartNode;
     }
     /**
@@ -2568,8 +2570,13 @@ declare module "effect" {
          *
          * 与基类的{@linkcode EventNodeSequence.dump}不同：特效序列没有
          * 求值器与final节点，且只导出真实特效段（跳过填充节点）。
+         *
+         * 末尾特效段的 `next` 可能是 TAIL（一直持续到谱面结束），没有结束时间，
+         * 按谱面有效拍数向上取整兜底。
+         *
+         * @param chartEndBeats 谱面结束拍数，缺省用本序列记录的`effectiveBeats`
          */
-        dumpEffect(): EffectNodeSequenceDataKPA2;
+        dumpEffect(chartEndBeats?: number): EffectNodeSequenceDataKPA2;
         /**
          * 把Phira的`effects`数组打包成特效序列数组
          *
@@ -2587,7 +2594,7 @@ declare module "effect" {
          *
          * 结果按起始时间升序，与Phira的extra.json一致。
          */
-        static toPhiraEffects(sequences: EffectNodeSequence[], dumpVar?: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null): PhiraEffect[];
+        static toPhiraEffects(sequences: EffectNodeSequence[], dumpVar?: (seq: EventNodeSequence<PhiraAnimVarESType>, originBeats: number) => PhiraAnimVar<PhiraAnimVarESType> | null, chartEndBeats?: number): PhiraEffect[];
         /** 序列中最后一个特效的结束拍数，没有特效时返回`null` */
         private static lastEffectEndBeats;
     }
