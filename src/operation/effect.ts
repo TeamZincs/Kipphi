@@ -631,3 +631,104 @@ export class EffectVarRemoveOperation extends Operation {
         this.node.vars.set(this.name, this.originalValue);
     }
 }
+
+/**
+ * 着色器源码变化后，清理引用它的特效段上不再声明的 uniform 动画变量
+ *
+ * 按 `keepUniforms`（新着色器声明的 uniform 名）扫描整张谱面，只处理
+ * `node.value === shader` 的节点；撤销时按原对象恢复，所有节点合在一条操作里，
+ * 保存着色器后只需要一步撤销。
+ *
+ * 被删掉的变量序列如果已经没有任何特效段 / 视频引用，会一并从
+ * `chart.sequenceMap` 摘掉，避免之后重新添加同名变量时拿到 `.2` 后缀；
+ * 撤销时再挂回去（名字被新序列占用时按既有规则追加序号）。
+ *
+ * @example
+ * ```ts
+ * operations.do(new EffectShaderVarsPruneOperation(chart, "/shaders/glow.glsl", ["power", "offset"]));
+ * ```
+ * @since 3.0.1
+ */
+export class EffectShaderVarsPruneOperation extends Operation {
+    updatesEditor = true;
+    /** 每个被清理的节点 -> 被删掉的变量 */
+    private removed: {
+        node: EffectStartNode;
+        vars: Map<string, EventNodeSequence<PhiraAnimVarESType>>;
+    }[] = [];
+    /** 从 sequenceMap 摘掉的序列（撤销时挂回） */
+    private detached: EventNodeSequence<PhiraAnimVarESType>[] = [];
+
+    constructor(
+        public chart: Chart,
+        public shader: string,
+        keepUniforms: readonly string[]
+    ) {
+        super();
+        const keep = new Set(keepUniforms);
+        for (const sequence of chart.effects) {
+            for (const node of sequence.effects()) {
+                if (node.value !== shader) continue;
+                const vars = new Map<string, EventNodeSequence<PhiraAnimVarESType>>();
+                for (const [name, seq] of node.vars) {
+                    if (!keep.has(name)) vars.set(name, seq);
+                }
+                if (vars.size > 0) this.removed.push({ node, vars });
+            }
+        }
+        if (this.removed.length === 0) {
+            this.ineffective = true;
+        }
+    }
+
+    do() {
+        for (const entry of this.removed) {
+            for (const name of entry.vars.keys()) {
+                entry.node.vars.delete(name);
+            }
+        }
+        this.detachOrphans();
+    }
+
+    undo() {
+        for (const entry of this.removed) {
+            for (const [name, seq] of entry.vars) {
+                entry.node.vars.set(name, seq);
+            }
+        }
+        for (const seq of this.detached) {
+            if (this.chart.sequenceMap.get(seq.id) === seq) continue;
+            if (!this.chart.sequenceMap.has(seq.id)) {
+                this.chart.sequenceMap.set(seq.id, seq);
+            } else {
+                this.chart.registerAnimVarSequence(seq, seq.id);
+            }
+        }
+        this.detached = [];
+    }
+
+    /** 被删掉的序列如果已经没有任何引用，从 sequenceMap 摘掉 */
+    private detachOrphans() {
+        const referenced = new Set<EventNodeSequence<any>>();
+        for (const sequence of this.chart.effects) {
+            for (const effect of sequence.effects()) {
+                for (const [, varSeq] of effect.vars) {
+                    referenced.add(varSeq);
+                }
+            }
+        }
+        for (const video of this.chart.videos) {
+            if (video.alpha) referenced.add(video.alpha);
+            if (video.dim) referenced.add(video.dim);
+        }
+        this.detached = [];
+        for (const entry of this.removed) {
+            for (const seq of entry.vars.values()) {
+                if (referenced.has(seq)) continue;
+                if (this.chart.sequenceMap.get(seq.id) !== seq) continue;
+                this.chart.sequenceMap.delete(seq.id);
+                this.detached.push(seq);
+            }
+        }
+    }
+}

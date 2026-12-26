@@ -10,6 +10,7 @@ import {
     EffectMoveOperation,
     EffectPropChangeOperation,
     EffectRemoveOperation,
+    EffectShaderVarsPruneOperation,
     EffectTargetRangeChangeOperation,
     EffectTargetRangeEnableOperation,
     EffectTimeChangeOperation,
@@ -450,5 +451,59 @@ describe("末尾特效段（next 为 TAIL）的结束时间兜底", () => {
 
         const effects = chart.dumpPhiraEffects();
         expect(effects[0]!.end).toEqual([61, 0, 1]);
+    });
+});
+
+describe("EffectShaderVarsPruneOperation", () => {
+    it("按新 uniform 清理引用该着色器的节点，撤销恢复并同步 sequenceMap", () => {
+        const { chart, ops } = setup();
+        const { node } = addEffect(chart, ops, effect([0, 0, 1], [2, 0, 1], {
+            vars: { power: 0.5, sampleCount: 5 },
+        }));
+        const power = node.vars.get("power")!;
+        const sampleCount = node.vars.get("sampleCount")!;
+
+        ops.do(new EffectShaderVarsPruneOperation(chart, "chromatic", ["power"]));
+
+        expect([...node.vars.keys()]).toEqual(["power"]);
+        expect(chart.sequenceMap.get(power.id)).toBe(power);
+        expect(chart.sequenceMap.has(sampleCount.id)).toBe(false);
+
+        ops.undo();
+
+        expect([...node.vars.keys()].sort()).toEqual(["power", "sampleCount"]);
+        expect(node.vars.get("sampleCount")).toBe(sampleCount);
+        expect(chart.sequenceMap.get(sampleCount.id)).toBe(sampleCount);
+
+        ops.redo();
+        expect([...node.vars.keys()]).toEqual(["power"]);
+        expect(chart.sequenceMap.has(sampleCount.id)).toBe(false);
+    });
+
+    it("只处理引用了该着色器的节点，其它着色器不受影响", () => {
+        const { chart, ops } = setup();
+        const { node: a } = addEffect(chart, ops, effect([0, 0, 1], [2, 0, 1], {
+            shader: "/shaders/glow.glsl",
+            vars: { power: 0.5, sampleCount: 5 },
+        }));
+        const { node: b } = addEffect(chart, ops, effect([3, 0, 1], [4, 0, 1], {
+            shader: "blur",
+            vars: { radius: 2 },
+        }));
+
+        ops.do(new EffectShaderVarsPruneOperation(chart, "/shaders/glow.glsl", ["power"]));
+
+        expect([...a.vars.keys()]).toEqual(["power"]);
+        expect([...b.vars.keys()]).toEqual(["radius"]);
+    });
+
+    it("没有不匹配变量时操作无效", () => {
+        const { chart, ops } = setup();
+        addEffect(chart, ops, effect([0, 0, 1], [2, 0, 1], {
+            vars: { power: 0.5 },
+        }));
+
+        const op = new EffectShaderVarsPruneOperation(chart, "chromatic", ["power", "extra"]);
+        expect(op.ineffective).toBe(true);
     });
 });
