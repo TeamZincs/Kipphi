@@ -3,6 +3,7 @@ import { type EventNodeSequence } from "./event";
 import { NodeType, type TupleCoord } from "./util";
 import Environment, { err } from "./env";
 import { type EasedEvaluator, type ExpressionEvaluator } from "./evaluator";
+import { getExpressionEvaluatorContext } from "./expressionEvaluatorContext";
 
 
 /// #declaration:global
@@ -389,9 +390,7 @@ export class WrapperEasing extends Easing {
          * `t`（没有节点与上下文）。按「只依赖 t」的约定调用；表达式里真用到
          * `node` / `ctx` 的包装缓动本来也没法在这里算。
          */
-        const evaluate = this.evaluator.func as unknown as (t: number) => number;
-
-        return (evaluate(t) - start) / (end - start);
+        return (this.evaluator.func(t, null as any, getExpressionEvaluatorContext()) - start) / (end - start);
     }
     dump(): WrapperEasingData {
         return {

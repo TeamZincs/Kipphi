@@ -284,8 +284,8 @@ export class MacroEvaluator<T extends EventValueESType> extends Evaluator<T> {
         .replace(/@([a-z\.]+)/, (_match, k: string) => {
             // 注意：回调的第一个参数是完整匹配（含@），这里要用捕获组的内容
             return JSON.stringify(EVENT_MACROS[k as keyof typeof EVENT_MACROS](node as EventStartNode<any>, chart)) + " "
-        }).replace(/@\{\{(.+?)\}\}/g, (k) => {
-            const replaced = k.replace(new RegExp(Object.keys(EVENT_MACROS).join("|"), "g"), (k) => {
+        }).replace(/@\{\{(.+?)\}\}/g, (_match, expr: string) => {
+            const replaced = expr.replace(new RegExp(Object.keys(EVENT_MACROS).join("|"), "g"), (k) => {
                 return JSON.stringify(EVENT_MACROS[k as keyof typeof EVENT_MACROS](node as EventStartNode<any>, chart)) + " "
             });
             return JSON.stringify(new Function("return " + replaced)()) + " ";

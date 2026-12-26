@@ -79,7 +79,7 @@ export class Note {
     /** 打击特效的 Z 轴索引，未设置时按默认值 7 处理 */
     zIndexHitEffects: number | undefined;
 
-    linkedMacros: Set<NoteMacro>;
+    linkedMacros: Set<NoteMacro> = new Set();
     macro: NoteMacro;
 
     // readonly chart: Chart;

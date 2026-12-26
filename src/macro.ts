@@ -102,7 +102,7 @@ export abstract class EventMacro<T extends Macroable> extends Macro<T, EventNode
                 return JSON.stringify(this.protoNodes[this.consumers.get(node)!][prop]) + " "
             });
         }
-        jsExpr = jsExpr.replace(/@([a-z]+\.[a-z]+)/, (k) => {
+        jsExpr = jsExpr.replace(/@([a-z]+\.[a-z]+)/, (_match, k: string) => {
             if (!(k in EVENT_MACROS)) {
                 throw err.UNKNOWN_MACRO_EXPRESSION(k, this.id);
             }
@@ -118,7 +118,7 @@ export abstract class EventMacro<T extends Macroable> extends Macro<T, EventNode
             return err.PROTO_PRESENT_IN_NONPARAMETRIC(this.id);
         }
         try {
-            jsExpr = jsExpr.replace(/@([a-z]+\.[a-z]+)/, (k) => {
+            jsExpr = jsExpr.replace(/@([a-z]+\.[a-z]+)/, (_match, k: string) => {
                 if (!(k in EVENT_MACROS)) {
                     throw err.UNKNOWN_MACRO_EXPRESSION(k, this.id);
                 }
@@ -205,7 +205,7 @@ export class NoteMacro extends Macro<MNote, Note, Note> {
                 return JSON.stringify(this.protoNodes[this.consumers.get(note)!][prop]) + " "
             });
         }
-        jsExpr = jsExpr.replace(/@([a-z]+\.[a-z]+)/, (k) => {
+        jsExpr = jsExpr.replace(/@([a-z]+\.[a-z]+)/, (_match, k: string) => {
             if (!(k in NOTE_MACROS)) {
                 throw err.UNKNOWN_MACRO_EXPRESSION(k, this.id);
             }
@@ -221,7 +221,7 @@ export class NoteMacro extends Macro<MNote, Note, Note> {
             return err.PROTO_PRESENT_IN_NONPARAMETRIC(this.id);
         }
         try {
-            jsExpr = jsExpr.replace(/@([a-z]+\.[a-z]+)/, (k) => {
+            jsExpr = jsExpr.replace(/@([a-z]+\.[a-z]+)/, (_match, k: string) => {
                 if (!(k in NOTE_MACROS)) {
                     throw err.UNKNOWN_MACRO_EXPRESSION(k, this.id);
                 }

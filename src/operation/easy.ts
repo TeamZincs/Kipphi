@@ -112,10 +112,9 @@ class Operable<T = unknown> {
 
 
 class OperableNote extends Operable<Note> {
-    // @ts-expect-error 后面会赋值
-    private _fields: {
+    private declare _fields: {
         [x in NotePropName]: Note[x]
-    } = {};
+    };
     constructor(target: Note, buffer: Operation[], chart: Chart) {
         const wasCached = Operable.cache.has(target as object);
         super(target, buffer, chart);
@@ -123,6 +122,7 @@ class OperableNote extends Operable<Note> {
         if (target.parentNode === null) {
             throw new Error("Note has no parent node")
         }
+        this._fields = {} as any;
         this._fields.startTime = target.startTime;
         this._fields.endTime = target.endTime;
         this._fields.type = target.type;
@@ -198,7 +198,7 @@ for (const propName of ["above", "alpha", "positionX", "judgeSize", "isFake", "s
     Object.defineProperty(OperableNote.prototype, propName, {
         get() { return this._fields[propName] ?? this.target[propName]},
         set(value) {
-            if (this._fields[propName] === value) {
+            if ((this._fields[propName] ?? this.target[propName]) === value) {
                 return;
             }
             if (!checkType(value, notePropTypes[propName])) {
@@ -263,7 +263,7 @@ class OperableEventNode<T extends EventValueESType> extends Operable<EventNode<T
     get isFinal() {
         return this.isStart && this.target.next?.type === NodeType.TAIL;
     }
-    private _time: TimeT;
+    private declare _time: TimeT;
     get time() {
         return this._time ?? this.target.time;
     }
@@ -272,7 +272,7 @@ class OperableEventNode<T extends EventValueESType> extends Operable<EventNode<T
         this._time = timeT;
         this.buffer.push(EventNodePairTimeChangeOperation.lazy(this.target as any, timeT));
     }
-    private _value: T;
+    private declare _value: T;
     get value() {
         return this._value ?? this.target.value;
     }
@@ -280,7 +280,7 @@ class OperableEventNode<T extends EventValueESType> extends Operable<EventNode<T
         this._value = userValue;
         this.buffer.push(EventNodeValueChangeOperation.lazy(this.target as any, userValue));
     }
-    private _evaluator: Evaluator<T>;
+    private declare _evaluator: Evaluator<T>;
     get evaluator() {
         return this._evaluator ?? this.target.evaluator;
     }
@@ -388,7 +388,7 @@ class OperableJudgeLine extends Operable<JudgeLine> {
     }
     set name(value: string) {
         if (this.target.name === value) return;
-        if (typeof name !== "string") {
+        if (typeof value !== "string") {
             throw new Error("name must be a string.");
         }
         this.buffer.push(JudgeLineRenameOperation.lazy(this.target, value));
