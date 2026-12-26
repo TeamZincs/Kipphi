@@ -6,6 +6,7 @@ import {
     ExtraJsonCompiler,
     Op,
     VideoScale,
+    bgVideoFromPhira,
     type ChartDataKPA2,
     type ChartDataRPE,
 } from "../src";
@@ -210,5 +211,83 @@ describe("BgVideo / 导出", () => {
     it("scanAllVideos 拿到所有路径", () => {
         const chart = build([videoOf("a.mp4", 0), videoOf("b.mp4", 8)]);
         expect([...chart.scanAllVideos()].sort()).toEqual(["a.mp4", "b.mp4"]);
+    });
+});
+
+describe("BgVideo / 边界路径", () => {
+    it("clone 保留字段并深拷贝 attach", () => {
+        const video = new BgVideo({
+            path: "a.mp4",
+            time: [4, 0, 1],
+            scale: VideoScale.fit,
+            zIndex: 2,
+            attach: { line: 1, scaleXMode: 2 },
+        });
+        const copy = video.clone();
+        expect(copy.id).toBe(video.id);
+        expect(copy.path).toBe("a.mp4");
+        expect(copy.time).toEqual([4, 0, 1]);
+        expect(copy.time).not.toBe(video.time);
+        expect(copy.scale).toBe(VideoScale.fit);
+        expect(copy.zIndex).toBe(2);
+        expect(copy.attach).toEqual({ line: 1, scaleXMode: 2 });
+        expect(copy.attach).not.toBe(video.attach);
+    });
+
+    it("fromKPA2JSON 空路径告警并返回 null", () => {
+        const warnings: string[] = [];
+        const original = console.warn;
+        console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(" ")); };
+        try {
+            const ret = BgVideo.fromKPA2JSON({ path: "" } as never, undefined, "videos[0]");
+            expect(ret).toBeNull();
+        } finally {
+            console.warn = original;
+        }
+        expect(warnings.some(w => /Video path is empty/i.test(w))).toBe(true);
+    });
+
+    it("resolveSeq 找不到序列时告警并返回 null", () => {
+        const warnings: string[] = [];
+        const original = console.warn;
+        console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(" ")); };
+        try {
+            const chart = build();
+            const seq = BgVideo.resolveSeq("missing", chart, "videos.alpha");
+            expect(seq).toBeNull();
+        } finally {
+            console.warn = original;
+        }
+        expect(warnings.some(w => /Animation variable sequence/i.test(w))).toBe(true);
+        expect(BgVideo.resolveSeq(undefined, undefined, "x")).toBeNull();
+    });
+
+    it("bgVideoFromPhira 空路径告警，正常路径转换缩放模式", () => {
+        const warnings: string[] = [];
+        const original = console.warn;
+        console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(" ")); };
+        try {
+            expect(bgVideoFromPhira({ path: "", time: [0, 0, 1], scale: "fit" } as never, { alpha: null, dim: null })).toBeNull();
+        } finally {
+            console.warn = original;
+        }
+        expect(warnings.some(w => /Video path is empty/i.test(w))).toBe(true);
+
+        const video = bgVideoFromPhira(
+            { path: "p.mp4", time: [2, 0, 1], scale: "inside", zIndex: 3, attach: { line: 0 } } as never,
+            { alpha: null, dim: null }
+        );
+        expect(video).not.toBeNull();
+        expect(video!.scale).toBe(VideoScale.inside);
+        expect(video!.zIndex).toBe(3);
+        expect(video!.attach).toEqual({ line: 0 });
+    });
+
+    it("未知 Phira 缩放字符串回落到 cropCenter", () => {
+        const video = bgVideoFromPhira(
+            { path: "p.mp4", time: [0, 0, 1], scale: "unknown" } as never,
+            { alpha: null, dim: null }
+        );
+        expect(video!.scale).toBe(VideoScale.cropCenter);
     });
 });
