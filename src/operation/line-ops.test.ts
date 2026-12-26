@@ -16,6 +16,7 @@ import {
     JudgeLinePropChangeOperation,
     JudgeLineRegroupOperation,
     JudgeLineRenameOperation,
+    JudgeLineReorderOperation,
     JudgeLineSwapId,
     UIAttachOperation,
     UIDetachOperation,
@@ -379,5 +380,56 @@ describe("判定线操作 / 交换", () => {
         list.do(op);
         expect(chart.judgeLines[0]).not.toBe(ghost);
         expect(chart.judgeLines[1]).not.toBe(ghost);
+    });
+});
+
+describe("判定线操作 / 排序", () => {
+    it("JudgeLineReorderOperation：向后移动并重排 id 与 sequenceMap", () => {
+        const { chart, list } = setup(4);
+        const [a, b, c, d] = chart.judgeLines as [JudgeLine, JudgeLine, JudgeLine, JudgeLine];
+        const bAlpha = b.eventLayers[0]!.alpha!;
+        const dAlpha = d.eventLayers[0]!.alpha!;
+
+        list.do(new JudgeLineReorderOperation(chart, 0, 2));
+
+        expect(chart.judgeLines).toEqual([b, c, a, d]);
+        expect(chart.judgeLines.map((line) => line.id)).toEqual([0, 1, 2, 3]);
+        expect(bAlpha.id).toBe("#0.0.alpha");
+        expect(dAlpha.id).toBe("#3.0.alpha");
+        expect(chart.sequenceMap.get("#0.0.alpha")).toBe(bAlpha);
+        expect(chart.sequenceMap.get("#3.0.alpha")).toBe(dAlpha);
+
+        list.undo();
+        expect(chart.judgeLines).toEqual([a, b, c, d]);
+        expect(chart.judgeLines.map((line) => line.id)).toEqual([0, 1, 2, 3]);
+        expect(bAlpha.id).toBe("#1.0.alpha");
+        expect(chart.sequenceMap.get("#1.0.alpha")).toBe(bAlpha);
+
+        list.redo();
+        expect(chart.judgeLines).toEqual([b, c, a, d]);
+        expect(chart.sequenceMap.get("#0.0.alpha")).toBe(bAlpha);
+    });
+
+    it("JudgeLineReorderOperation：向前移动", () => {
+        const { chart, list } = setup(4);
+        const [a, b, c, d] = chart.judgeLines as [JudgeLine, JudgeLine, JudgeLine, JudgeLine];
+
+        list.do(new JudgeLineReorderOperation(chart, 3, 1));
+
+        expect(chart.judgeLines).toEqual([a, d, b, c]);
+        expect(chart.judgeLines.map((line) => line.id)).toEqual([0, 1, 2, 3]);
+
+        list.undo();
+        expect(chart.judgeLines).toEqual([a, b, c, d]);
+    });
+
+    it("JudgeLineReorderOperation：同位置或越界判为无效", () => {
+        const { chart } = setup(3);
+
+        expect(new JudgeLineReorderOperation(chart, 1, 1).ineffective).toBe(true);
+        expect(new JudgeLineReorderOperation(chart, -1, 1).ineffective).toBe(true);
+        expect(new JudgeLineReorderOperation(chart, 0, 3).ineffective).toBe(true);
+        expect(new JudgeLineReorderOperation(chart, 3, 0).ineffective).toBe(true);
+        expect(new JudgeLineReorderOperation(chart, 0, 2).ineffective).toBeFalsy();
     });
 });

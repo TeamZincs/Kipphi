@@ -489,6 +489,65 @@ export class JudgeLineDetachAllUIOperation extends Operation {
  * **id 始终等于下标**（和 `judgeLines` 的约定一致），所以交换后区间内
  * 每条线都要重新编号，不只是这两条。
  */
+/**
+ * 把一条判定线在 `judgeLines` 里从下标 `from` 移到 `to`。
+ *
+ * 移动后区间内的线整体移位，从靠前的下标开始重排 id 与 `sequenceMap`
+ * （同 {@linkcode JudgeLineSwapId} 的两阶段摘挂，避免新旧名字撞车），
+ * 并刷新所有判定线楼层位置。
+ *
+ * `from === to` 或任一下标越界时判为无效；撤销等价于一次反向移动，
+ * 整段重排仍然是一次操作，可一步撤销 / 重做。
+ *
+ * @example
+ * ```ts
+ * // 把第 0 条线拖到第 2 条后面
+ * operations.do(new JudgeLineReorderOperation(chart, 0, 2));
+ * ```
+ */
+export class JudgeLineReorderOperation extends Operation {
+    updatesEditor = true;
+    constructor(
+        public chart: Chart,
+        public from: number,
+        public to: number,
+    ) {
+        super();
+        const length = chart.judgeLines.length;
+
+        if (
+            !Number.isInteger(from) ||
+            !Number.isInteger(to) ||
+            from === to ||
+            from < 0 ||
+            to < 0 ||
+            from >= length ||
+            to >= length
+        ) {
+            this.ineffective = true;
+        }
+    }
+
+    do(chart: Chart) {
+        this.move(chart, this.from, this.to);
+    }
+
+    undo(chart: Chart) {
+        this.move(chart, this.to, this.from);
+    }
+
+    private move(chart: Chart, from: number, to: number): void {
+        const lines = chart.judgeLines;
+        const [line] = lines.splice(from, 1);
+
+        if (!line) return;
+
+        lines.splice(to, 0, line);
+        chart.renumberLinesFrom(Math.min(from, to));
+        chart.updateAllFloorPositions();
+    }
+}
+
 export class JudgeLineSwapId extends Operation {
     constructor(
         public a: JudgeLine,
