@@ -67,8 +67,8 @@ export class RPEChartCompiler {
                      * 只为存在的字段建序列，缺的那几种是 undefined。以前这里直接
                      * `!` 断言再解引用，手写谱面只要只写了 moveX 就会整张崩掉。
                      *
-                     * 从RPE的 `[]` 解析出来的序列会退化成一个没有值的节点，
-                     * 同样按"没有事件"处理 —— undefined 不能算作"非零事件"。
+                     * 从RPE的 `[]` 解析出来的序列只有一个值为默认值（0）的节点，
+                     * 同样按"没有事件"处理。
                      */
                     const seq = line.eventLayers[0][evType];
                     if (!seq) {
@@ -236,12 +236,10 @@ export class RPEChartCompiler {
         const interpolationStep = this.interpolationStep;
         sequence = this.substitute(sequence);
         /*
-         * 从RPE的 `[]` 解析出来的序列会退化成一个没有值的节点（RPE没有"最终值"
-         * 这一概念，垫尾节点的 value 是 undefined）。照常编译的话会写出一条
-         * start / end 都是 undefined 的事件 —— JSON 序列化时这两个字段直接消失，
-         * 再读回来就成了 NaN。这种序列当作"没有事件"，直接给空数组。
+         * 没有任何事件的序列（例如 RPE 里本来就是 `[]`，或者只有默认值的常量序列）
+         * 只有一个节点：照常编译会白写出一条 1 拍长的常量占位事件，直接给空数组。
          */
-        if (sequence.head.next!.value === undefined) {
+        if (sequence.head.next!.next.type === NodeType.TAIL) {
             return [];
         }
         

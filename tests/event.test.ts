@@ -220,6 +220,36 @@ describe("EventNodeSequence.fromRPEJSON", () => {
         const last = starts(seq)[1]!;
         expect(last.floorPosition).toBeCloseTo(120, 3);
     });
+
+    it("空事件列表取「空层」的值：速度贡献 0，不会留下 undefined 或 10", () => {
+        const chart = makeChart();
+        // RPE 里常见 `rotateEvents: []` / `alphaEvents: []` / `speedEvents: []`
+        const alpha = EventNodeSequence.fromRPEJSON(EventType.alpha, [], chart, "#empty.alpha");
+        expect(alpha.head.next!.value).toBe(0);
+        expect(alpha.getValueAt(3)).toBe(0);
+
+        const rotate = EventNodeSequence.fromRPEJSON(EventType.rotate, [], chart, "#empty.rotate");
+        expect(rotate.head.next!.value).toBe(0);
+
+        // 空速度层不贡献速度：0，而不是新建速度序列的 10（1x）
+        const speed = EventNodeSequence.fromRPEJSON(EventType.speed, [], chart, "#empty.speed");
+        expect(speed.head.next!.value).toBe(0);
+        expect(speed.getValueAt(3)).toBe(0);
+        // 对照：新建速度序列（newSeq）初值仍然是 10
+        const fresh = EventNodeSequence.newSeq(EventType.speed, 20);
+        expect(fresh.head.next!.value).toBe(10);
+        expect(EventNodeSequence.getDefaultValueFromEventType(EventType.speed)).toBe(10);
+        expect(EventNodeSequence.getDefaultValueFromEventType(EventType.speed, true)).toBe(0);
+
+        const scaleX = EventNodeSequence.fromRPEJSON(EventType.scaleX, [], chart, "#empty.scale");
+        expect(scaleX.head.next!.value).toBe(1);
+
+        const text = EventNodeSequence.fromRPEJSON(EventType.text, [], chart, "#empty.text");
+        expect(text.head.next!.value).toBe("");
+
+        const color = EventNodeSequence.fromRPEJSON(EventType.color, [], chart, "#empty.color");
+        expect(color.head.next!.value).toEqual([255, 255, 255]);
+    });
 });
 
 describe("EventNodeSequence.fromKPA2JSON", () => {
@@ -358,6 +388,32 @@ describe("EventNodeSequence 查询与自检", () => {
         expect(() => EventNodeSequence.mergeSequences([])).toThrow();
         const alpha = EventNodeSequence.newSeq(EventType.alpha, 20);
         expect(() => EventNodeSequence.mergeSequences([alpha])).toThrow();
+    });
+
+    it("mergeSequences：head 值不是有限数的速度序列不参与合并，不会得到 NaN", () => {
+        const chart = makeChart();
+        const real = EventNodeSequence.fromRPEJSON(
+            EventType.speed, [rpeEvent(0, 2, 10, 10)], chart, "#real",
+        );
+        const broken = EventNodeSequence.newSeq(EventType.speed, 20);
+        (broken.head.next as any).value = undefined;
+
+        const merged = EventNodeSequence.mergeSequences([real, broken]) as any;
+        merged.updateFloorPositionAfter(merged.head.next!, chart.timeCalculator);
+
+        expect(merged.head.next!.value).toBe(10);
+        expect(merged.getValueAt(1)).toBe(10);
+        for (const node of starts(merged)) {
+            expect(Number.isFinite(node.floorPosition)).toBe(true);
+        }
+        expect(Number.isFinite(merged.getFloorPositionAt(1, chart.timeCalculator))).toBe(true);
+
+        // 空事件列表（RPE 的 `speedEvents: []`）合并进来贡献 0，不会把速度抬到 20
+        const empty = EventNodeSequence.fromRPEJSON(EventType.speed, [], chart, "#empty");
+        const withEmpty = EventNodeSequence.mergeSequences([real, empty]) as any;
+        withEmpty.updateFloorPositionAfter(withEmpty.head.next!, chart.timeCalculator);
+        expect(withEmpty.head.next!.value).toBe(10);
+        expect(withEmpty.getValueAt(1)).toBe(10);
     });
 
     it("getFloorPositionAt：结果是 NaN 时抛错", () => {

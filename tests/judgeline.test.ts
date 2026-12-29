@@ -163,7 +163,7 @@ describe("JudgeLine / 基础方法", () => {
         expect(line.getRelativeFloorPositionAt(2, chart.timeCalculator)).toBeCloseTo(120, 3);
     });
 
-    it("getStackedValue / getStackedValueBySeconds 叠加多层并按缺失类型截断", () => {
+    it("getStackedValue / getStackedValueBySeconds 叠加多层，缺类型的层贡献 0", () => {
         const chart = makeChart([
             baseLine({
                 eventLayers: [
@@ -179,12 +179,70 @@ describe("JudgeLine / 基础方法", () => {
         ]);
         const line = chart.judgeLines[0]!;
         expect(line.getStackedValue("alpha", 1)).toBe(15);
-        // 第二层没有 moveX：第一层取完就停
+        // 第二层没有 moveX：跳过，结果还是第一层的 1
         expect(line.getStackedValue("moveX", 1)).toBe(1);
 
         const seconds = chart.timeCalculator.toSeconds(1);
         expect(line.getStackedValueBySeconds("alpha", 1, seconds, chart.timeCalculator)).toBe(15);
         expect(line.getStackedValueBySeconds("moveX", 1, seconds, chart.timeCalculator)).toBe(1);
+    });
+
+    it("空事件数组 / 缺失事件的层贡献 0，后面的事件层仍然生效（PZP 的层叠加语义）", () => {
+        const chart = makeChart([
+            baseLine({
+                eventLayers: [
+                    {
+                        moveXEvents: [{ startTime: [0, 0, 1], endTime: [2, 0, 1], start: 1, end: 1 }],
+                        rotateEvents: [],
+                        speedEvents: [{ startTime: [0, 0, 1], endTime: [2, 0, 1], start: 10, end: 10 }],
+                    },
+                    {
+                        rotateEvents: [],
+                        speedEvents: [],
+                    },
+                    {
+                        rotateEvents: [{ startTime: [0, 0, 1], endTime: [2, 0, 1], start: 30, end: 30 }],
+                        alphaEvents: [{ startTime: [0, 0, 1], endTime: [2, 0, 1], start: 255, end: 255 }],
+                    },
+                ],
+            }),
+        ]);
+        const line = chart.judgeLines[0]!;
+        // 中间层的空 rotateEvents 不算“截断”，第三层的 rotate / 缺失 alpha 的层都能正常叠加
+        expect(line.getStackedValue("rotate", 1)).toBe(30);
+        expect(line.getStackedValue("alpha", 1)).toBe(255);
+        expect(line.getStackedValue("moveX", 1)).toBe(1);
+
+        const [x, y, theta, alpha] = line.getValues(1);
+        expect(x).toBe(1);
+        expect(y).toBe(0);
+        expect(theta).toBeCloseTo(30 / 180 * Math.PI);
+        expect(alpha).toBe(255);
+
+        // 两个速度数组里只有一个是非空的：按那层算，floorPosition 不能是 NaN
+        expect(line.speedSequence.getValueAt(0)).toBe(10);
+        line.computeCurrentFloorPosition(0, chart.timeCalculator);
+        expect(line.getRelativeFloorPositionAt(1, chart.timeCalculator)).toBeGreaterThan(0);
+    });
+
+    it("speedEvents 为空数组的层不参与速度合并，floorPosition 不会变 NaN", () => {
+        const chart = makeChart([
+            baseLine({
+                eventLayers: [
+                    {
+                        alphaEvents: [{ startTime: [0, 0, 1], endTime: [1, 0, 1], start: 1, end: 1 }],
+                        speedEvents: [{ startTime: [0, 0, 1], endTime: [1, 0, 1], start: 10, end: 10 }],
+                    },
+                    { speedEvents: [] },
+                ],
+            }),
+        ]);
+        const line = chart.judgeLines[0]!;
+        expect(line.speedSequence.id).toBe("#0.speed");
+        expect(line.speedSequence.getValueAt(0)).toBe(10);
+        line.computeCurrentFloorPosition(0, chart.timeCalculator);
+        expect(Number.isFinite(line.getRelativeFloorPositionAt(1, chart.timeCalculator))).toBe(true);
+        expect(line.computeTimeRange(0, chart.timeCalculator, 10, 20).length).toBeGreaterThan(0);
     });
 
     it("getValues 返回 [x, y, 弧度, alpha]", () => {
