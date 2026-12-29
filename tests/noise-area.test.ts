@@ -747,8 +747,8 @@ describe("RPE 噪域导入导出", () => {
         expect(end.rotation).toBeCloseTo(90);
 
         const dumped = area.dumpRPE()!;
-        expect(dumped.bottomLeft).toEqual([-100, -50]);
-        expect(dumped.topRight).toEqual([100, 50]);
+        expect(dumped.bottomLeft).toEqual({ x: -100, y: -50 });
+        expect(dumped.topRight).toEqual({ x: 100, y: 50 });
         expect(dumped.moveXEvents).toHaveLength(2);
         expect(dumped.scaleXEvents?.[0]?.start).toBeCloseTo(0.5);
         expect(dumped.scaleXEvents?.[0]?.end).toBeCloseTo(1.5);
@@ -805,6 +805,41 @@ describe("RPE 噪域导入导出", () => {
         });
         expect(area).toBeNull();
         expect(w5.length).toBe(1);
+
+        const w6 = captureWarnings(() => {
+            area = NoiseArea.fromRPEJSON(rpeArea({ bottomLeft: { x: 1 } as never }), 0, chart());
+        });
+        expect(area).toBeNull();
+        expect(w6.length).toBe(1);
+    });
+
+    it("rpe-next 实际写的 {x, y} 对象角点也能解析", () => {
+        const area = NoiseArea.fromRPEJSON({
+            Name: "obj",
+            layerId: "helix-main",
+            bottomLeft: { x: -12.9, y: -19.2 },
+            topRight: { x: 12.9, y: 19.2 },
+            appearTime: [302, 0, 1],
+            disappearTime: [306, 0, 1],
+            isInvert: false,
+            activeIntervals: [{ startTime: [302, 0, 1], endTime: [306, 0, 1], readyFlash: 0 }],
+            moveXEvents: [{ startTime: [302, 0, 1], endTime: [303, 0, 1], start: 0, end: 10 }],
+        } as never, 0, chart())!;
+        expect(area).not.toBeNull();
+        expect(area.name).toBe("obj");
+        const shape = area.shape as RectEasedEvaluator;
+        const at0 = shape.eval(0);
+        expect(at0.x).toBe(0);
+        expect(at0.y).toBe(0);
+        expect(at0.width).toBeCloseTo(25.8);
+        expect(at0.height).toBeCloseTo(38.4);
+        expect(shape.eval(302.5).x).toBeCloseTo(5);
+        // 导出统一写对象，往返一致
+        const dumped = area.dumpRPE()!;
+        expect(dumped.bottomLeft).toEqual({ x: -12.9, y: -19.2 });
+        expect(dumped.topRight).toEqual({ x: 12.9, y: 19.2 });
+        const again = NoiseArea.fromRPEJSON(dumped, 0, chart())!;
+        expect(again.dumpRPE()).toEqual(dumped);
     });
 
     it("非法时间 / 区间 / 轨道事件被跳过并报警", () => {
@@ -855,8 +890,8 @@ describe("RPE 噪域导入导出", () => {
             editorPositionX: 3,
         });
         const dumped = area.dumpRPE()!;
-        expect(dumped.bottomLeft).toEqual([-5, 1]);
-        expect(dumped.topRight).toEqual([15, 11]);
+        expect(dumped.bottomLeft).toEqual({ x: -5, y: 1 });
+        expect(dumped.topRight).toEqual({ x: 15, y: 11 });
         expect(dumped.isInvert).toBe(true);
         for (const key of ["moveXEvents", "moveYEvents", "rotateEvents", "scaleXEvents", "scaleYEvents"] as const) {
             expect(dumped[key]).toHaveLength(1);

@@ -884,9 +884,19 @@ declare module "chartTypes" {
         /** true = 0.5 秒，false = 0，数字取非负并四舍五入到毫秒 */
         readyFlash?: boolean | number;
     }
+    /**
+     * rpe-next Next 模式噪域矩形的角点
+     *
+     * rpe-next 实际写的是 `{ x, y }` 对象；早期实现 / 手写数据里也见过 `[x, y]`，
+     * 解析两种都接受，导出统一写对象。
+     */
+    export type NoiseAreaPointRPE = {
+        x: number;
+        y: number;
+    } | [number, number];
     export interface BlockAreaDataRPE {
-        bottomLeft?: [number, number];
-        topRight?: [number, number];
+        bottomLeft?: NoiseAreaPointRPE;
+        topRight?: NoiseAreaPointRPE;
         /** 原生 BlockAreaList 的百分比矩形；出现即说明不是 Next 模式 */
         bottomLeftPercentage?: [number, number];
         topRightPercentage?: [number, number];

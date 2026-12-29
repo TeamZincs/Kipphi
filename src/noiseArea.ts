@@ -872,9 +872,9 @@ export class NoiseArea {
             err.UNSUPPORTED_NOISE_AREA_FORMAT(pos).warn();
             return null;
         }
-        const bottomLeft = data.bottomLeft;
-        const topRight = data.topRight;
-        if (!isPoint(bottomLeft) || !isPoint(topRight)) {
+        const bottomLeft = parsePoint(data.bottomLeft);
+        const topRight = parsePoint(data.topRight);
+        if (!bottomLeft || !topRight) {
             err.UNSUPPORTED_NOISE_AREA_FORMAT(pos).warn();
             return null;
         }
@@ -987,8 +987,25 @@ export class NoiseArea {
     }
 }
 
-const isPoint = (value: unknown): value is [number, number] =>
-    Array.isArray(value) && value.length === 2 && isFiniteNumber(value[0]) && isFiniteNumber(value[1]);
+/**
+ * 解析噪域角点
+ *
+ * rpe-next 实际写 `{ x, y }` 对象，手写 / 早期数据里有 `[x, y]` 数组，两种都认。
+ */
+const parsePoint = (value: unknown): [number, number] | null => {
+    if (Array.isArray(value)) {
+        return value.length === 2 && isFiniteNumber(value[0]) && isFiniteNumber(value[1])
+            ? [value[0], value[1]]
+            : null;
+    }
+    if (value && typeof value === "object") {
+        const point = value as { x?: unknown; y?: unknown };
+        if (isFiniteNumber(point.x) && isFiniteNumber(point.y)) {
+            return [point.x, point.y];
+        }
+    }
+    return null;
+};
 
 /* ------------------------------------------------------------------ *
  * RPE 导出
@@ -1137,8 +1154,8 @@ function dumpRectNoiseAreaToRPE(
     const scaleY = (value: number) => value / baseHeight;
 
     return {
-        bottomLeft: [data.x - data.width / 2, data.y - data.height / 2],
-        topRight: [data.x + data.width / 2, data.y + data.height / 2],
+        bottomLeft: { x: data.x - data.width / 2, y: data.y - data.height / 2 },
+        topRight: { x: data.x + data.width / 2, y: data.y + data.height / 2 },
         appearTime: cloneTime(area.appearTime),
         disappearTime: cloneTime(area.disappearTime),
         activeIntervals: area.activeIntervals.map(interval => ({
