@@ -203,7 +203,8 @@ export class JudgeLine {
                 rotate: createSequence(EventType.rotate, layerData.rotateEvents, index),
                 alpha: createSequence(EventType.alpha, layerData.alphaEvents, index)
             };
-            if (layerData.speedEvents) {
+            // 空数组（`speedEvents: []`）和缺字段一样，代表这一层没有速度事件
+            if (layerData.speedEvents && layerData.speedEvents.length > 0) {
                 const seq = createSequence(EventType.speed, layerData.speedEvents, index);
                 speedSequences.push(seq as SpeedENS);
             }
@@ -700,8 +701,9 @@ export class JudgeLine {
         let current = 0;
         for (let index = 0; index < length; index++) {
             const layer = this.eventLayers[index];
+            // 各层按值叠加（和 PZP 一致）：某一层没有这类事件就是贡献 0，继续看后面的层
             if (!layer || !layer[type]) {
-                break;
+                continue;
             }
             current += layer[type].getValueAt(beats, usePrev);
         }
@@ -714,7 +716,7 @@ export class JudgeLine {
         for (let index = 0; index < length; index++) {
             const layer = this.eventLayers[index];
             if (!layer || !layer[type]) {
-                break;
+                continue;
             }
             current += layer[type].getValueAtBySecs(beats, seconds, timeCalculator, usePrev);
         }

@@ -545,10 +545,15 @@ export class EventNodeSequence<VT extends EventValueESType = number> { // 泛型
      * 对于速度事件，默认值为10（1200像素/秒）。
      * 
      * 对于一般数值事件，默认值为0。
+     *
+     * @param type 事件类型
+     * @param emptyEvents 是否取「空事件列表」的值（RPE里很常见的 `xxxEvents: []`）。
+     * 这类序列只代表“这一层什么都没写”、不贡献任何值：速度事件层按层叠加，
+     * 空层贡献 0，而不是新建速度序列时的初值 10（1x）；其它类型的空层和默认值相同。
      */
-    static getDefaultValueFromEventType(type: EventType) {
+    static getDefaultValueFromEventType(type: EventType, emptyEvents: boolean = false) {
         
-        return type === EventType.speed                               ? 10  :
+        return type === EventType.speed                               ? (emptyEvents ? 0 : 10) :
                type === EventType.scaleX || type === EventType.scaleY ? 1.0 :
                type === EventType.text                                ? ""  :
                type === EventType.color                               ? [255, 255, 255] :
@@ -574,7 +579,10 @@ export class EventNodeSequence<VT extends EventValueESType = number> { // 泛型
         const {templateEasingLib: templates} = chart
         data.sort((a, b) => TC.cmp(a.startTime, b.startTime));
         const length = data.length;
-        const seq = new EventNodeSequence<VT>(type, type === EventType.easing ? TC.toBeats(data[length - 1].endTime) : chart.effectiveBeats);
+        const seq = new EventNodeSequence<VT>(
+            type,
+            type === EventType.easing && length > 0 ? TC.toBeats(data[length - 1]!.endTime) : chart.effectiveBeats
+        );
         let listLength = length;
         let lastEnd: EventEndNode<VT> | EventNodeLike<NodeType.HEAD, VT> = seq.head;
         // 如果第一个事件不从0时间开始，那么添加一对面对面节点来垫底
@@ -630,9 +638,21 @@ export class EventNodeSequence<VT extends EventValueESType = number> { // 泛型
             lastEnd = end;
         }
         const last = lastEnd;
+        /*
+         * 空事件列表（RPE 里很常见，比如 `rotateEvents: []`）时 last 还是 HEAD，
+         * 它没有 value。以前这里直接把 `undefined` 当成尾巴节点的值，之后只要
+         * 参与累加就会变成 NaN（多层速度合并、图层叠加求值都会中招）。
+         *
+         * 这里取的是「空事件列表」的值而不是新建序列的初值：空层什么都不贡献，
+         * 速度是 0 而不是 1x 时的 10（10 只用于 {@linkcode newSeq} 这种新建序列）。
+         * 其余类型同一套默认值：位移/旋转/不透明度 0、缩放 1、颜色白、文本空串。
+         */
+        const lastValue = last.type === NodeType.HEAD
+            ? EventNodeSequence.getDefaultValueFromEventType(type, true)
+            : (last as EventEndNode<VT>).value;
         const tail = new EventStartNode<VT>(
             last.type === NodeType.HEAD ? [0, 0, 1] : last.time,
-            endValue ?? (last as EventEndNode<VT>).value
+            (endValue ?? lastValue) as VT
         );
         EventNode.connect(last, tail);
         // last can be a header, in which case easing is undefined.
@@ -1120,6 +1140,18 @@ export class EventNodeSequence<VT extends EventValueESType = number> { // 泛型
             if (seq.type !== EventType.speed) {
                 throw err.SEQUENCE_TYPE_NOT_CONSISTENT("speed", EventType[seq.type]);
             }
+            /*
+             * 兜底：head 值不是有限数（undefined / NaN）的序列不能参与合并，
+             * 否则加出来就是 NaN，再顺着 updateFloorPositionAfter 把整条序列的
+             * floorPosition 全污染掉。
+             *
+             * 注意 RPE 里“没有速度事件的层”（`speedEvents: []`）在
+             * {@linkcode JudgeLine.fromRPEJSON} 就已经被剔除了，不会走到这里。
+             */
+            const baseSpeed: unknown = seq.head.next!.value;
+            if (typeof baseSpeed !== "number" || !Number.isFinite(baseSpeed)) {
+                continue;
+            }
             const nodesToChange: [EventStartNode | EventEndNode, number][] = [];
             const inserts: [toInsert: EventStartNode, targetBeats: number][] = [];
             let endNode = seq.head.next!.next;
@@ -1142,7 +1174,7 @@ export class EventNodeSequence<VT extends EventValueESType = number> { // 泛型
                 }
                 endNode = startNode.next;
             }
-            dest.head.next!.value += seq.head.next!.value;
+            dest.head.next!.value += baseSpeed;
             const len1 = nodesToChange.length;
             for (let i = 0; i < len1; i++) {
                 const tup = nodesToChange[i]!;

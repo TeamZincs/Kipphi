@@ -3528,8 +3528,13 @@ declare module "event" {
          * 对于速度事件，默认值为10（1200像素/秒）。
          *
          * 对于一般数值事件，默认值为0。
+         *
+         * @param type 事件类型
+         * @param emptyEvents 是否取「空事件列表」的值（RPE里很常见的 `xxxEvents: []`）。
+         * 这类序列只代表“这一层什么都没写”、不贡献任何值：速度事件层按层叠加，
+         * 空层贡献 0，而不是新建速度序列时的初值 10（1x）；其它类型的空层和默认值相同。
          */
-        static getDefaultValueFromEventType(type: EventType): 1 | 0 | 10 | number[] | "";
+        static getDefaultValueFromEventType(type: EventType, emptyEvents?: boolean): 1 | 0 | number[] | 10 | "";
         /**
          * 从RPEJSON数据创建一个事件序列。
          *
