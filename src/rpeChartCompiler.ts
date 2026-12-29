@@ -5,6 +5,7 @@ import { SegmentedEasing, BezierEasing, NormalEasing, fixedEasing, TemplateEasin
 import { err } from "./env";
 import { EasedEvaluator, Evaluator, ExpressionEvaluator, NumericEasedEvaluator, TextEasedEvaluator, type EasedEvaluatorConstructorOfType, type EasedEvaluatorOfType } from "./evaluator";
 import { EventEndNode, EventNode, EventNodeSequence, EventStartNode, SpeedENS, type EventNodeLike } from "./event";
+import { compileNoiseAreasToRPE } from "./noiseArea";
 import type { JudgeLine } from "./judgeline";
 import type { NNList, HNList, NNOrHead } from "./note";
 import type { PhiraAnimVar, PhiraAnimVarEvent } from "./extraTypes";
@@ -102,8 +103,10 @@ export class RPEChartCompiler {
         const judgeLineDataList = judgeLineList
             .map(line => this.compileJudgeLine(line, judgeLineList));
         const BPMList = chart.dumpBpmList();
+        const noiseCompile = compileNoiseAreasToRPE(chart.noiseAreas);
         const META: MetaData = {
-            RPEVersion: 170,
+            // rpe-next Next 模式的噪域要求 RPEVersion >= 220
+            RPEVersion: noiseCompile.blockAreaList.length > 0 ? 220 : 170,
             background: 'illustration.png',
             charter: chart.charter,
             composer: chart.composer,
@@ -154,6 +157,7 @@ export class RPEChartCompiler {
             META,
             judgeLineList: judgeLineDataList,
             judgeLineGroup: judgeLineGroups,
+            ...(noiseCompile.blockAreaList.length > 0 ? { blockAreaList: noiseCompile.blockAreaList } : {}),
             multiLineString: '',
             multiScale: 1.0,
             chartTime: chart.rpeChartingSeconds,

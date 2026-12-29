@@ -33,6 +33,8 @@ import {
     PhiraEffectParser,
 } from "./effect";
 import type { EffectStartNode } from "./effect";
+import { NoiseArea } from "./noiseArea";
+import type { NoiseAreaOptionsDataKPA2 } from "./chartTypes";
 // 只在导出特效变量时用到（见 dumpPhiraEffects），运行时依赖是单向的：
 // rpeChartCompiler 对 Chart 只有 type-only 引用，不会成环。
 import { RPEChartCompiler } from "./rpeChartCompiler";
@@ -198,6 +200,20 @@ export class Chart {
      */
     effects: EffectNodeSequence[] = [];
 
+    /**
+     * 谱面噪域列表
+     *
+     * 与判定线 / 特效平级；几何完全由各自的形状求值器给出。
+     * @since 3.1.0
+     */
+    noiseAreas: NoiseArea[] = [];
+
+    /**
+     * 噪域全局选项
+     * @since 3.1.0
+     */
+    noiseAreaOptions: NoiseAreaOptionsDataKPA2 = {};
+
     /** 谱面制作所用时间（以秒计） */
     chartingSeconds: number;
     /** RPE格式的谱面制作时间（以秒计） */
@@ -270,6 +286,16 @@ export class Chart {
         chart.rpeChartingSeconds = data.chartTime ?? 0;
         chart.initCalculator(data.BPMList)
         chart.nnnList = new NNNList(chart.getEffectiveBeats())
+        if (data.blockAreaList !== undefined) {
+            if (!Array.isArray(data.blockAreaList)) {
+                err.INVALID_NOISE_AREA_LIST("blockAreaList", data.blockAreaList).warn();
+            } else {
+                for (let i = 0; i < data.blockAreaList.length; i++) {
+                    const area = NoiseArea.fromRPEJSON(data.blockAreaList[i]!, i, chart);
+                    if (area) chart.noiseAreas.push(area);
+                }
+            }
+        }
         
         
         
@@ -379,6 +405,7 @@ export class Chart {
             chart.macroLib.readValueMacros((data as ChartDataKPA2).valueMacros ?? []);
             chart.initVideo(data as ChartDataKPA2, chart.getEffectiveBeats());
             chart.initEffects(data as ChartDataKPA2, chart.getEffectiveBeats());
+            chart.initNoiseAreas(data as ChartDataKPA2);
         } else {
             
             const sequences = (data as ChartDataKPA).eventNodeSequences
@@ -650,6 +677,28 @@ export class Chart {
     }
 
     /**
+     * 从KPA2数据初始化噪域
+     *
+     * 旧版本没有该字段，保留默认的空数组。
+     * @since 3.1.0
+     */
+    initNoiseAreas(data: ChartDataKPA2) {
+        this.noiseAreaOptions = data.noiseAreaOptions
+            ? { ...data.noiseAreaOptions }
+            : {};
+        this.noiseAreas = [];
+        if (data.noiseAreas === undefined) return;
+        if (!Array.isArray(data.noiseAreas)) {
+            err.INVALID_NOISE_AREA_LIST("noiseAreas", data.noiseAreas).warn();
+            return;
+        }
+        for (let i = 0; i < data.noiseAreas.length; i++) {
+            const area = NoiseArea.fromKPAJSON(data.noiseAreas[i]!, this, `noiseAreas[${i}]`);
+            if (area) this.noiseAreas.push(area);
+        }
+    }
+
+    /**
      * 把动画变量序列登记进{@linkcode sequenceMap}
      *
      * 序列ID优先沿用数据里已有的；没有或撞名时用`fallbackId`。
@@ -891,6 +940,8 @@ export class Chart {
             // alpha/dim 存在 videos[].alpha/dim 里（只存序列ID）
             videos: this.videos.map(video => video.dumpKPA()),
             effects: this.dumpEffects(),
+            noiseAreas: this.noiseAreas.map(area => area.dumpKPA()),
+            noiseAreaOptions: { ...this.noiseAreaOptions },
             orphanLines: orphanLines,
             judgeLineGroups: this.judgeLineGroups.map(g => g.name),
             chartTime: this.chartingSeconds,

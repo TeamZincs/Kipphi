@@ -13,6 +13,13 @@ declare module "chartTypes" {
         judgeLineGroup: string[];
         /** 判定线列表 */
         judgeLineList: JudgeLineDataRPE[];
+        /**
+         * rpe-next Next 模式的噪域列表（`META.RPEVersion >= 220`）
+         *
+         * 原生官谱的 BlockAreaList / Line2Area 使用百分比矩形和秒制时间，
+         * 不在这里支持；解析时按矩形字段区分。
+         */
+        blockAreaList?: BlockAreaDataRPE[];
         chartTime?: number;
         kpaChartTime?: number;
         multiLineString: string;
@@ -739,6 +746,167 @@ declare module "chartTypes" {
         end: number;
         id: string;
     }
+    /** 噪域形状求值器类型 */
+    export enum NoiseAreaShapeType {
+        /** 矩形：中心 XY、宽高、倾角（`RectEasedEvaluator`） */
+        rect = 0,
+        /** JS 表达式按拍产出 SVG path（`PathExpressionEvaluator`） */
+        path = 1,
+        /** 1-bit 黑白动图逐帧给出覆盖区域（`AnimatedBitmapEvaluator`） */
+        bitmap = 2
+    }
+    export type NoiseAreaFillRule = "nonzero" | "evenodd";
+    export interface NoiseAreaOptionsDataKPA2 {
+        /**
+         * 反转矩形默认按奇偶覆盖（XOR）合成；打开后仅在反转覆盖计数恰好为 1 时生效
+         */
+        ignoreTripleInversion?: boolean;
+    }
+    export interface NoiseAreaActiveIntervalDataKPA3 {
+        startTime: TimeT;
+        endTime: TimeT;
+        /** 预警时长（秒），缺省 0.5 */
+        readyFlash?: number;
+    }
+    export interface NoiseAreaNumericEventDataKPA3 {
+        startTime: TimeT;
+        endTime: TimeT;
+        start: number;
+        end: number;
+        /** 缺省使用所属轨道的 easing，再缺省使用形状的 easing，最后线性 */
+        easing?: EasingDataKPA2;
+    }
+    export interface NoiseAreaNumericTrackDataKPA3 {
+        /** 该轨道默认缓动 */
+        easing?: EasingDataKPA2;
+        /** 按时间升序排列的事件，时间单位拍，允许早于噪域出现时间 */
+        events: NoiseAreaNumericEventDataKPA3[];
+    }
+    export type NoiseRectProperty = "x" | "y" | "width" | "height" | "rotation";
+    export interface RectNoiseShapeDataKPA3 {
+        type: NoiseAreaShapeType.rect;
+        /** 矩形中心 X（1350×900 画布单位） */
+        x: number;
+        /** 矩形中心 Y */
+        y: number;
+        width: number;
+        height: number;
+        /** 倾角（度，顺时针为正） */
+        rotation: number;
+        /** 五个量共用的默认缓动 */
+        easing?: EasingDataKPA2;
+        /** 五个量各自的轨道（可选） */
+        tracks?: Partial<Record<NoiseRectProperty, NoiseAreaNumericTrackDataKPA3>>;
+    }
+    export interface PathNoiseShapeDataKPA3 {
+        type: NoiseAreaShapeType.path;
+        /** 按拍求值的 JS 表达式，返回 SVG path 字符串 */
+        jsExpr: string;
+        fillRule?: NoiseAreaFillRule;
+    }
+    export interface BitmapNoiseFrameDataKPA3 {
+        /** 该帧持续时间（拍） */
+        duration: number;
+        /** 1-bit 位图数据：按行、每行按字节对齐、高位在前的 base64；1 为覆盖 */
+        bits: string;
+        /** 帧位图宽（像素） */
+        width: number;
+        /** 帧位图高（像素） */
+        height: number;
+        /** 帧在位图画布中的位置（像素） */
+        x?: number;
+        y?: number;
+        /**
+         * 帧合成后的处置方式：
+         * 0/1 保留；2 清空本帧区域；3 恢复到上一帧
+         */
+        disposal?: 0 | 1 | 2 | 3;
+    }
+    export interface BitmapNoiseShapeDataKPA3 {
+        type: NoiseAreaShapeType.bitmap;
+        /** 逻辑位图画布宽（像素） */
+        canvasWidth: number;
+        canvasHeight: number;
+        frames: BitmapNoiseFrameDataKPA3[];
+        /** 是否循环，缺省 false（停在最后一帧） */
+        loop?: boolean;
+        fillRule?: NoiseAreaFillRule;
+        /** 位图画布映射到 1350×900 画布单位的位置与尺寸，缺省整张画布 */
+        drawX?: number;
+        drawY?: number;
+        drawWidth?: number;
+        drawHeight?: number;
+    }
+    export type NoiseShapeDataKPA3 = RectNoiseShapeDataKPA3 | PathNoiseShapeDataKPA3 | BitmapNoiseShapeDataKPA3;
+    export interface NoiseAreaDataKPA3 {
+        /** 稳定标识符 */
+        id?: string;
+        /** 名称（编辑用） */
+        name?: string;
+        /** 编辑器位置 X */
+        editorPositionX?: number;
+        shape: NoiseShapeDataKPA3;
+        /** 反转覆盖 */
+        invert?: boolean;
+        /** 填充规则，缺省 nonzero */
+        fillRule?: NoiseAreaFillRule;
+        /** 出现时间（拍） */
+        appearTime: TimeT;
+        /** 消失时间（拍） */
+        disappearTime: TimeT;
+        /** 激活区间（拍），缺省空 */
+        activeIntervals?: NoiseAreaActiveIntervalDataKPA3[];
+    }
+    /** rpe-next Next 模式 blockAreaList 的轨道事件 */
+    export interface NoiseAreaEventDataRPE {
+        startTime: TimeT;
+        endTime: TimeT;
+        start: number;
+        end: number;
+        /** 1–29 号普通缓动，缺省 1 */
+        easingType?: number;
+        easingLeft?: number;
+        easingRight?: number;
+        /** 1 表示贝塞尔缓动 */
+        bezier?: number;
+        bezierPoints?: number[];
+        inst?: number;
+        anchor?: [number, number];
+        /** rpe-next 的转换补丁字段，KPA 不采用 */
+        transformStart?: number;
+        transformEnd?: number;
+        transformStep?: number;
+        linkgroup?: number;
+    }
+    export interface NoiseAreaActiveIntervalDataRPE {
+        startTime: TimeT;
+        endTime: TimeT;
+        /** true = 0.5 秒，false = 0，数字取非负并四舍五入到毫秒 */
+        readyFlash?: boolean | number;
+    }
+    export interface BlockAreaDataRPE {
+        bottomLeft?: [number, number];
+        topRight?: [number, number];
+        /** 原生 BlockAreaList 的百分比矩形；出现即说明不是 Next 模式 */
+        bottomLeftPercentage?: [number, number];
+        topRightPercentage?: [number, number];
+        appearTime?: TimeT;
+        disappearTime?: TimeT;
+        activeIntervals?: NoiseAreaActiveIntervalDataRPE[];
+        isInvert?: boolean;
+        /** 原生 BlockAreaList 的反转字段 */
+        isSubtract?: boolean;
+        moveXEvents?: NoiseAreaEventDataRPE[];
+        moveYEvents?: NoiseAreaEventDataRPE[];
+        rotateEvents?: NoiseAreaEventDataRPE[];
+        scaleXEvents?: NoiseAreaEventDataRPE[];
+        scaleYEvents?: NoiseAreaEventDataRPE[];
+        Name?: string;
+        editorPositionX?: number;
+        /** 原生 BlockAreaList 的秒制生命周期字段 */
+        enableTime?: number;
+        disableTime?: number;
+    }
     export interface MacroEvaluatorBodyData {
         macro: string;
         id: string;
@@ -807,6 +975,18 @@ declare module "chartTypes" {
             name?: number;
             level?: number;
         };
+        /**
+         * 噪域列表（3.1.0 起）
+         *
+         * 与 `judgeLineList` / `effects` 平级。KPA1 / 3.0.0 之前没有该字段。
+         * @since 3.1.0
+         */
+        noiseAreas?: NoiseAreaDataKPA3[];
+        /**
+         * 噪域全局选项
+         * @since 3.1.0
+         */
+        noiseAreaOptions?: NoiseAreaOptionsDataKPA2;
         /**
          * 谱面里的背景视频列表（3.0.0 起）
          *
@@ -1986,6 +2166,13 @@ declare module "evaluator" {
         constructor(jsExpr: string);
         eval(startNode: NonLastStartNode<T>, beats: number): T;
         eval(startNode: NonLastStartNode<T>, seconds: number, timeCalculator: TimeCalculator): T;
+        /**
+         * 脱离事件节点直接按给定参数求值
+         *
+         * 噪域的 `PathExpressionEvaluator` 需要按拍直接求值，而不是按事件进度；
+         * 表达式里的 `t` 就是传入的拍数。
+         */
+        evalAt(t: number): T;
         dumpFor(): ExpressionEvaluatorDataKPA2;
     }
 }
@@ -2724,6 +2911,252 @@ declare module "effect" {
         private static mergeVarEvents;
     }
 }
+declare module "noiseArea" {
+    import type { Chart } from "chart";
+    import { Easing } from "easing";
+    import { type BitmapNoiseShapeDataKPA3, type BlockAreaDataRPE, type EasingDataKPA2, type NoiseAreaDataKPA3, type NoiseAreaEventDataRPE, type NoiseAreaFillRule, type NoiseAreaOptionsDataKPA2, type PathNoiseShapeDataKPA3, type RectNoiseShapeDataKPA3, type TimeT, NoiseAreaShapeType as ShapeType } from "chartTypes";
+    export function bytesToBase64(bytes: Uint8Array): string;
+    export function base64ToBytes(base64: string): Uint8Array;
+    /**
+     * readyFlash 归一化：true = 0.5 秒，false = 0，数字取非负并四舍五入到毫秒
+     */
+    export function normalizeReadyFlash(value: unknown): number;
+    export function easingFromData(data: EasingDataKPA2 | undefined, chart?: Chart): Easing;
+    /**
+     * 把 RPE 轨道事件的缓动字段转成 KPA 缓动数据
+     *
+     * 贝塞尔对 X 求逆后取 Y，不使用 easingLeft/easingRight（rpe-next 语义）。
+     */
+    export function easingDataFromRPEEvent(data: NoiseAreaEventDataRPE): EasingDataKPA2;
+    /** 把缓动转成 RPE 事件的缓动字段；表达式 / 模板 / 包装缓动返回 null 表示需要线性化 */
+    export function easingToRPEFields(easing: Easing): {
+        easingType: number;
+        easingLeft: number;
+        easingRight: number;
+        bezier: number;
+        bezierPoints: number[];
+    } | null;
+    export interface RectShapeEvaluation {
+        kind: "rect";
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+        /** 倾角（度，顺时针为正） */
+        rotation: number;
+    }
+    export interface PathShapeEvaluation {
+        kind: "path";
+        d: string;
+        fillRule: NoiseAreaFillRule;
+    }
+    export interface BitmapShapeEvaluation {
+        kind: "bitmap";
+        frameIndex: number;
+        /** 逻辑位图画布尺寸（像素） */
+        width: number;
+        height: number;
+        /** 1 字节每像素的二值覆盖（0/1） */
+        pixels: Uint8Array;
+        /** 位图画布映射到 1350×900 画布单位（中心 + 尺寸） */
+        drawX: number;
+        drawY: number;
+        drawWidth: number;
+        drawHeight: number;
+        fillRule: NoiseAreaFillRule;
+    }
+    export type NoiseShapeEvaluation = RectShapeEvaluation | PathShapeEvaluation | BitmapShapeEvaluation;
+    export abstract class NoiseShapeEvaluator {
+        abstract readonly type: ShapeType;
+        abstract eval(beats: number): NoiseShapeEvaluation;
+        abstract dump(): RectNoiseShapeDataKPA3 | PathNoiseShapeDataKPA3 | BitmapNoiseShapeDataKPA3;
+        static fromKPAJSON(data: RectNoiseShapeDataKPA3 | PathNoiseShapeDataKPA3 | BitmapNoiseShapeDataKPA3, chart: Chart | undefined, pos: string): NoiseShapeEvaluator;
+    }
+    /**
+     * 矩形缓动求值器
+     *
+     * 返回矩形中心 XY、宽高、倾角五个量；每个量可各有轨道，轨道事件可单独指定
+     * 缓动，也可共用形状上的默认缓动。倾角方向与判定线旋转事件一致（顺时针为正）。
+     */
+    export class RectEasedEvaluator extends NoiseShapeEvaluator {
+        readonly data: RectNoiseShapeDataKPA3;
+        private readonly chart?;
+        readonly type = ShapeType.rect;
+        private readonly x;
+        private readonly y;
+        private readonly width;
+        private readonly height;
+        private readonly rotation;
+        constructor(data: RectNoiseShapeDataKPA3, chart?: Chart | undefined);
+        eval(beats: number): RectShapeEvaluation;
+        dump(): RectNoiseShapeDataKPA3;
+    }
+    /**
+     * 路径表达式求值器
+     *
+     * 直接复用 `ExpressionEvaluator`；表达式里的 `t` 是拍数，返回 SVG path 字符串
+     * （画布单位 1350×900，中心原点，x 右 y 上）。
+     */
+    export class PathExpressionEvaluator extends NoiseShapeEvaluator {
+        readonly data: PathNoiseShapeDataKPA3;
+        readonly type = ShapeType.path;
+        readonly fillRule: NoiseAreaFillRule;
+        private readonly evaluator;
+        constructor(data: PathNoiseShapeDataKPA3);
+        eval(beats: number): PathShapeEvaluation;
+        dump(): PathNoiseShapeDataKPA3;
+    }
+    /**
+     * 1-bit 黑白动图求值器
+     *
+     * 帧数据本身就是二值（1 = 覆盖），不做灰度阈值；合成时按帧的 disposal 处理，
+     * 时间映射为拍，画布映射到 1350×900 单位。
+     */
+    export class AnimatedBitmapEvaluator extends NoiseShapeEvaluator {
+        readonly data: BitmapNoiseShapeDataKPA3;
+        readonly type = ShapeType.bitmap;
+        readonly fillRule: NoiseAreaFillRule;
+        readonly loop: boolean;
+        private readonly frames;
+        private readonly compositeCache;
+        constructor(data: BitmapNoiseShapeDataKPA3);
+        private frameIndexAt;
+        private composite;
+        eval(beats: number): BitmapShapeEvaluation;
+        dump(): BitmapNoiseShapeDataKPA3;
+    }
+    /** 把 0/1 像素数组按 1-bit 行对齐打包成 base64（编辑 / 测试用） */
+    export function encodeBitmapBits(width: number, height: number, pixels: ArrayLike<number>): string;
+    export enum NoiseAreaState {
+        disabled = "disabled",
+        ready = "ready",
+        active = "active"
+    }
+    export interface NoiseAreaActiveInterval {
+        startTime: TimeT;
+        endTime: TimeT;
+        /** 预警时长（秒） */
+        readyFlash: number;
+    }
+    export interface NoiseAreaStateSnapshot {
+        state: NoiseAreaState;
+        intervalIndex: number;
+    }
+    /**
+     * 一个噪域
+     *
+     * 几何完全由 {@linkcode NoiseShapeEvaluator} 给出；KPA 不保留 RPE 的
+     * moveX/moveY/rotate/scaleX/scaleY 轨道、anchor 与 transform* 补丁字段。
+     */
+    export class NoiseArea {
+        id: string;
+        name: string;
+        editorPositionX: number;
+        shape: NoiseShapeEvaluator;
+        invert: boolean;
+        fillRule: NoiseAreaFillRule;
+        appearTime: TimeT;
+        disappearTime: TimeT;
+        activeIntervals: NoiseAreaActiveInterval[];
+        chart?: Chart;
+        constructor(init: {
+            id?: string;
+            name?: string;
+            editorPositionX?: number;
+            shape: NoiseShapeEvaluator;
+            invert?: boolean;
+            fillRule?: NoiseAreaFillRule;
+            appearTime?: TimeT;
+            disappearTime?: TimeT;
+            activeIntervals?: NoiseAreaActiveInterval[];
+            chart?: Chart;
+        });
+        /** 生命周期显示区间（左闭右开，拍） */
+        getLifeBeats(): [number, number];
+        private clippedIntervals;
+        /** 当前拍数是否在生命周期内（左闭右开） */
+        isVisibleAt(beats: number): boolean;
+        /** 当前拍数所属状态；生命周期外返回 null */
+        getStateAt(beats: number): NoiseAreaState | null;
+        isActiveAt(beats: number): boolean;
+        isReadyAt(beats: number): boolean;
+        evalShape(beats: number): NoiseShapeEvaluation;
+        dumpKPA(): NoiseAreaDataKPA3;
+        static fromKPAJSON(data: NoiseAreaDataKPA3, chart: Chart | undefined, pos: string): NoiseArea | null;
+        /**
+         * 从 rpe-next Next 模式 blockAreaList 元素创建噪域
+         *
+         * 原生 BlockAreaList（百分比矩形）与未知形状只报错并返回 null。
+         */
+        static fromRPEJSON(data: BlockAreaDataRPE, index: number, chart: Chart): NoiseArea | null;
+        /**
+         * 导出为 rpe-next Next 模式的单个噪域
+         *
+         * 目前只有矩形求值器可以精确导出；其他形状请走 {@linkcode compileNoiseAreasToRPE}。
+         */
+        dumpRPE(options?: NoiseAreaRPExportOptions): BlockAreaDataRPE | null;
+    }
+    export interface NoiseAreaRPExportOptions {
+        /** 条带切分方向，缺省 horizontal */
+        sliceDirection?: "horizontal" | "vertical";
+        /** 条带数（非矩形形状用），缺省 16 */
+        stripCount?: number;
+        /** 条带数上限，缺省 64 */
+        maxStrips?: number;
+        /** 事件数上限，缺省 20000 */
+        maxEvents?: number;
+        /** 线性化步长，缺省 [0, 1, 16] */
+        interpolationStep?: TimeT;
+    }
+    export interface NoiseAreaRPExportPreview {
+        strips: number;
+        events: number;
+        blockAreas: number;
+        exceeded: boolean;
+    }
+    /**
+     * 把噪域数组编译为 rpe-next Next 模式的 blockAreaList
+     *
+     * 矩形噪域精确导出；路径 / 动图噪域需要按条带栅格化后再导出（见 TODO），
+     * 目前跳过并报警，`skipped` 返回被跳过的数量。
+     */
+    export function compileNoiseAreasToRPE(areas: NoiseArea[], options?: NoiseAreaRPExportOptions): {
+        blockAreaList: BlockAreaDataRPE[];
+        preview: NoiseAreaRPExportPreview;
+        skipped: number;
+    };
+    export interface NoiseAreaGroup {
+        state: NoiseAreaState;
+        /** 普通（非反转）噪域：组内取并集 */
+        normal: NoiseArea[];
+        /** 反转噪域：默认按奇偶覆盖做 XOR */
+        invert: NoiseArea[];
+    }
+    export interface NoiseAreaComposition {
+        disabled: NoiseAreaGroup;
+        ready: NoiseAreaGroup;
+        active: NoiseAreaGroup;
+        options: NoiseAreaOptionsDataKPA2;
+    }
+    /**
+     * 按状态分组噪域
+     *
+     * 组内普通矩形取并集，反转矩形默认按奇偶覆盖做 XOR；
+     * `ignoreTripleInversion=true` 时仅在反转覆盖计数恰好为 1 时生效。
+     * 最终组覆盖为「普通并集 XOR 反转覆盖」；高状态覆盖会先移除低状态材质。
+     */
+    export function composeNoiseAreasAt(areas: NoiseArea[], beats: number, options?: NoiseAreaOptionsDataKPA2): NoiseAreaComposition;
+    /** 反转覆盖的计数是否命中（普通 XOR 用奇偶；ignoreTripleInversion 仅计数 === 1） */
+    export function invertCoverageHit(count: number, ignoreTripleInversion: boolean): boolean;
+    export const NOISE_AREA_CANVAS_WIDTH = 1350;
+    export const NOISE_AREA_CANVAS_HEIGHT = 900;
+    /**
+     * 把 1350×900 画布坐标映射到 RPE 谱面视口归一化坐标
+     *
+     * `x = 2X/1350`、`y = 2Y/(900×aspect)`；`aspect` 为视口宽高比。
+     */
+    export function noiseAreaCanvasToViewport(x: number, y: number, aspect: number): [number, number];
+}
 declare module "rpeChartCompiler" {
     import type { Chart } from "chart";
     import { type TimeT, type ChartDataRPE, type JudgeLineDataRPE, type EventDataRPELike, type NoteDataRPE, type EventValueESType, type PhiraAnimVarESType } from "chartTypes";
@@ -2824,6 +3257,8 @@ declare module "chart" {
     import { BgVideo } from "video";
     import { EffectNodeSequence } from "effect";
     import type { EffectStartNode } from "effect";
+    import { NoiseArea } from "noiseArea";
+    import type { NoiseAreaOptionsDataKPA2 } from "chartTypes";
     import { JudgeLine } from "judgeline";
     import { NNNList, NNNode, Note } from "note";
     import { type TimeT, type ValueTypeOfEventType, type BPMSegmentData, type ChartDataRPE, type ChartDataKPA, type EffectNodeSequenceDataKPA2, type EasingDataKPA2, type EvaluatorDataKPA2, type EasedEvaluatorDataOfType, EventType, type EventValueTypeOfType, type EventValueESType, type PhiraAnimVarESType, type ExpressionEvaluatorDataKPA2, type ChartDataKPA2, type ChartDataKPA3, type EventDataKPA2, InterpreteAs, MacroEvaluatorDataKPA2, FinalEventStartNodeDataKPA2, MacroData, MacroLink, NoteMacroLink } from "chartTypes";
@@ -2912,6 +3347,18 @@ declare module "chart" {
          * @since 2.3.0
          */
         effects: EffectNodeSequence[];
+        /**
+         * 谱面噪域列表
+         *
+         * 与判定线 / 特效平级；几何完全由各自的形状求值器给出。
+         * @since 3.1.0
+         */
+        noiseAreas: NoiseArea[];
+        /**
+         * 噪域全局选项
+         * @since 3.1.0
+         */
+        noiseAreaOptions: NoiseAreaOptionsDataKPA2;
         /** 谱面制作所用时间（以秒计） */
         chartingSeconds: number;
         /** RPE格式的谱面制作时间（以秒计） */
@@ -3020,6 +3467,13 @@ declare module "chart" {
          * @since 2.3.0
          */
         initEffects(data: ChartDataKPA2, effectiveBeats: number): void;
+        /**
+         * 从KPA2数据初始化噪域
+         *
+         * 旧版本没有该字段，保留默认的空数组。
+         * @since 3.1.0
+         */
+        initNoiseAreas(data: ChartDataKPA2): void;
         /**
          * 把动画变量序列登记进{@linkcode sequenceMap}
          *
@@ -3689,7 +4143,17 @@ declare module "env" {
         /** 特效/视频引用了不存在的动画变量序列ID */
         ANIM_VAR_SEQUENCE_NOT_FOUND = 3635,
         /** 视频路径为空串。Phira/PZP 里没有"空视频"这种语义，空 path 就是脏数据 */
-        VIDEO_PATH_EMPTY = 4128
+        VIDEO_PATH_EMPTY = 4128,
+        INVALID_NOISE_AREA_LIST = 4384,
+        INVALID_NOISE_AREA = 4385,
+        UNSUPPORTED_NOISE_AREA_FORMAT = 4386,
+        AMBIGUOUS_NOISE_AREA_RECT = 4387,
+        INVALID_NOISE_AREA_TIME = 4388,
+        INVALID_NOISE_AREA_INTERVALS = 4389,
+        INVALID_NOISE_AREA_TRACK = 4390,
+        INVALID_NOISE_AREA_SHAPE = 4391,
+        NOISE_AREA_EXPORT_LIMIT = 4400,
+        NOISE_AREA_EXPORT_UNSUPPORTED_SHAPE = 4401
     }
     export const ERRORS: {
         UI_OCCUPIED: (name: string) => string;
@@ -3752,6 +4216,16 @@ declare module "env" {
         VIDEO_PATH_EMPTY: (pos: string) => string;
         INVALID_NOTE_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => string;
         INVALID_EVENT_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => string;
+        INVALID_NOISE_AREA_LIST: (pos: string, value: unknown) => string;
+        INVALID_NOISE_AREA: (pos: string, value: unknown) => string;
+        UNSUPPORTED_NOISE_AREA_FORMAT: (pos: string) => string;
+        AMBIGUOUS_NOISE_AREA_RECT: (pos: string) => string;
+        INVALID_NOISE_AREA_TIME: (pos: string, field: string, value: unknown) => string;
+        INVALID_NOISE_AREA_INTERVALS: (pos: string, value: unknown) => string;
+        INVALID_NOISE_AREA_TRACK: (pos: string, field: string) => string;
+        INVALID_NOISE_AREA_SHAPE: (pos: string, value: unknown) => string;
+        NOISE_AREA_EXPORT_LIMIT: (pos: string, strips: number, events: number, maxStrips: number, maxEvents: number) => string;
+        NOISE_AREA_EXPORT_UNSUPPORTED_SHAPE: (pos: string) => string;
     };
     type GetEnumKey<TEnum extends Record<string, any>, TValue extends TEnum[keyof TEnum]> = {
         [K in keyof TEnum]: TEnum[K] extends TValue ? K : never;
@@ -3850,6 +4324,16 @@ declare module "env" {
             VIDEO_PATH_EMPTY: (pos: string) => KPAError<ERROR_IDS.VIDEO_PATH_EMPTY>;
             INVALID_NOTE_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => KPAError<ERROR_IDS.INVALID_NOTE_DATA_SHAPE>;
             INVALID_EVENT_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) => KPAError<ERROR_IDS.INVALID_EVENT_DATA_SHAPE>;
+            INVALID_NOISE_AREA_LIST: (pos: string, value: unknown) => KPAError<ERROR_IDS.INVALID_NOISE_AREA_LIST>;
+            INVALID_NOISE_AREA: (pos: string, value: unknown) => KPAError<ERROR_IDS.INVALID_NOISE_AREA>;
+            UNSUPPORTED_NOISE_AREA_FORMAT: (pos: string) => KPAError<ERROR_IDS.UNSUPPORTED_NOISE_AREA_FORMAT>;
+            AMBIGUOUS_NOISE_AREA_RECT: (pos: string) => KPAError<ERROR_IDS.AMBIGUOUS_NOISE_AREA_RECT>;
+            INVALID_NOISE_AREA_TIME: (pos: string, field: string, value: unknown) => KPAError<ERROR_IDS.INVALID_NOISE_AREA_TIME>;
+            INVALID_NOISE_AREA_INTERVALS: (pos: string, value: unknown) => KPAError<ERROR_IDS.INVALID_NOISE_AREA_INTERVALS>;
+            INVALID_NOISE_AREA_TRACK: (pos: string, field: string) => KPAError<ERROR_IDS.INVALID_NOISE_AREA_TRACK>;
+            INVALID_NOISE_AREA_SHAPE: (pos: string, value: unknown) => KPAError<ERROR_IDS.INVALID_NOISE_AREA_SHAPE>;
+            NOISE_AREA_EXPORT_LIMIT: (pos: string, strips: number, events: number, maxStrips: number, maxEvents: number) => KPAError<ERROR_IDS.NOISE_AREA_EXPORT_LIMIT>;
+            NOISE_AREA_EXPORT_UNSUPPORTED_SHAPE: (pos: string) => KPAError<ERROR_IDS.NOISE_AREA_EXPORT_UNSUPPORTED_SHAPE>;
         };
         freeze(): void;
     };
@@ -5320,6 +5804,32 @@ declare module "operation/line" {
      * **id 始终等于下标**（和 `judgeLines` 的约定一致），所以交换后区间内
      * 每条线都要重新编号，不只是这两条。
      */
+    /**
+     * 把一条判定线在 `judgeLines` 里从下标 `from` 移到 `to`。
+     *
+     * 移动后区间内的线整体移位，从靠前的下标开始重排 id 与 `sequenceMap`
+     * （同 {@linkcode JudgeLineSwapId} 的两阶段摘挂，避免新旧名字撞车），
+     * 并刷新所有判定线楼层位置。
+     *
+     * `from === to` 或任一下标越界时判为无效；撤销等价于一次反向移动，
+     * 整段重排仍然是一次操作，可一步撤销 / 重做。
+     *
+     * @example
+     * ```ts
+     * // 把第 0 条线拖到第 2 条后面
+     * operations.do(new JudgeLineReorderOperation(chart, 0, 2));
+     * ```
+     */
+    export class JudgeLineReorderOperation extends Operation {
+        chart: Chart;
+        from: number;
+        to: number;
+        updatesEditor: boolean;
+        constructor(chart: Chart, from: number, to: number);
+        do(chart: Chart): void;
+        undo(chart: Chart): void;
+        private move;
+    }
     export class JudgeLineSwapId extends Operation {
         a: JudgeLine;
         b: JudgeLine;
@@ -5856,6 +6366,37 @@ declare module "operation/effect" {
         do(): void;
         undo(): void;
     }
+    /**
+     * 着色器源码变化后，清理引用它的特效段上不再声明的 uniform 动画变量
+     *
+     * 按 `keepUniforms`（新着色器声明的 uniform 名）扫描整张谱面，只处理
+     * `node.value === shader` 的节点；撤销时按原对象恢复，所有节点合在一条操作里，
+     * 保存着色器后只需要一步撤销。
+     *
+     * 被删掉的变量序列如果已经没有任何特效段 / 视频引用，会一并从
+     * `chart.sequenceMap` 摘掉，避免之后重新添加同名变量时拿到 `.2` 后缀；
+     * 撤销时再挂回去（名字被新序列占用时按既有规则追加序号）。
+     *
+     * @example
+     * ```ts
+     * operations.do(new EffectShaderVarsPruneOperation(chart, "/shaders/glow.glsl", ["power", "offset"]));
+     * ```
+     * @since 3.0.1
+     */
+    export class EffectShaderVarsPruneOperation extends Operation {
+        chart: Chart;
+        shader: string;
+        updatesEditor: boolean;
+        /** 每个被清理的节点 -> 被删掉的变量 */
+        private removed;
+        /** 从 sequenceMap 摘掉的序列（撤销时挂回） */
+        private detached;
+        constructor(chart: Chart, shader: string, keepUniforms: readonly string[]);
+        do(): void;
+        undo(): void;
+        /** 被删掉的序列如果已经没有任何引用，从 sequenceMap 摘掉 */
+        private detachOrphans;
+    }
 }
 declare module "operation/video" {
     import type { Chart } from "chart";
@@ -6310,6 +6851,7 @@ declare module "index" {
     export * from "bpm";
     export * from "video";
     export * from "effect";
+    export * from "noiseArea";
     export * from "util";
     export * from "chart";
     export * from "jumparray";

@@ -38,6 +38,7 @@ const
     EFFECT = 0xE00,
     INTERNAL = 0xF00,
     VIDEO = 0x1000,
+    NOISE_AREA = 0x1100,
 
     OCCPIED = 0x10,
     INVALID_DATA = 0x20, // 一般是指读取谱面时的无效事件类型、缓动号等等
@@ -125,6 +126,17 @@ export enum ERROR_IDS {
 
     /** 视频路径为空串。Phira/PZP 里没有"空视频"这种语义，空 path 就是脏数据 */
     VIDEO_PATH_EMPTY =                              VIDEO      | INVALID_DATA  | 0,
+
+    INVALID_NOISE_AREA_LIST =                       NOISE_AREA | INVALID_DATA  | 0,
+    INVALID_NOISE_AREA =                            NOISE_AREA | INVALID_DATA  | 1,
+    UNSUPPORTED_NOISE_AREA_FORMAT =                 NOISE_AREA | INVALID_DATA  | 2,
+    AMBIGUOUS_NOISE_AREA_RECT =                     NOISE_AREA | INVALID_DATA  | 3,
+    INVALID_NOISE_AREA_TIME =                       NOISE_AREA | INVALID_DATA  | 4,
+    INVALID_NOISE_AREA_INTERVALS =                  NOISE_AREA | INVALID_DATA  | 5,
+    INVALID_NOISE_AREA_TRACK =                      NOISE_AREA | INVALID_DATA  | 6,
+    INVALID_NOISE_AREA_SHAPE =                      NOISE_AREA | INVALID_DATA  | 7,
+    NOISE_AREA_EXPORT_LIMIT =                       NOISE_AREA | INVALID_USAGE | 0,
+    NOISE_AREA_EXPORT_UNSUPPORTED_SHAPE =           NOISE_AREA | INVALID_USAGE | 1,
 }
 
 export const ERRORS = {
@@ -265,6 +277,27 @@ export const ERRORS = {
         `Invalid note data: '${field}' should be ${expected} but seen '${seen}'. At ${pos}`,
     INVALID_EVENT_DATA_SHAPE: (pos: string, field: string, expected: string, seen: string) =>
         `Invalid event data: '${field}' should be ${expected} but seen '${seen}'. At ${pos}`,
+
+    INVALID_NOISE_AREA_LIST: (pos: string, value: unknown) =>
+        `Invalid noise area list (expected an array but seen '${value}'). At ${pos}`,
+    INVALID_NOISE_AREA: (pos: string, value: unknown) =>
+        `Invalid noise area (expected an object but seen '${value}'). At ${pos}`,
+    UNSUPPORTED_NOISE_AREA_FORMAT: (pos: string) =>
+        `Unsupported noise area format (only rpe-next Next mode blockAreaList with bottomLeft/topRight is supported). At ${pos}`,
+    AMBIGUOUS_NOISE_AREA_RECT: (pos: string) =>
+        `Noise area has both bottomLeft/topRight and percentage rect fields. At ${pos}`,
+    INVALID_NOISE_AREA_TIME: (pos: string, field: string, value: unknown) =>
+        `Invalid noise area time '${field}' (expected [bar, numerator, denominator] but seen '${value}'). At ${pos}`,
+    INVALID_NOISE_AREA_INTERVALS: (pos: string, value: unknown) =>
+        `Invalid noise area activeIntervals (expected an array but seen '${value}'). At ${pos}`,
+    INVALID_NOISE_AREA_TRACK: (pos: string, field: string) =>
+        `Invalid noise area track '${field}'. At ${pos}`,
+    INVALID_NOISE_AREA_SHAPE: (pos: string, value: unknown) =>
+        `Invalid noise area shape. At ${pos}: ${value}`,
+    NOISE_AREA_EXPORT_LIMIT: (pos: string, strips: number, events: number, maxStrips: number, maxEvents: number) =>
+        `Noise area export exceeds limit (${strips} strips / ${events} events, limit ${maxStrips}/${maxEvents}). At ${pos}`,
+    NOISE_AREA_EXPORT_UNSUPPORTED_SHAPE: (pos: string) =>
+        `Noise area shape cannot be exported to RPE yet (only RectEasedEvaluator is supported). At ${pos}`,
 } satisfies Record<keyof typeof ERROR_IDS, (...args: any[]) => string>
 
 type EnumKeys<E extends Record<string, string | number>> = E[keyof E];

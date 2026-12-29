@@ -341,6 +341,15 @@ export class ExpressionEvaluator<T extends EventValueESType> extends Evaluator<T
             return this.func(current / timeDelta, startNode, getExpressionEvaluatorContext());
         }
     }
+    /**
+     * 脱离事件节点直接按给定参数求值
+     *
+     * 噪域的 `PathExpressionEvaluator` 需要按拍直接求值，而不是按事件进度；
+     * 表达式里的 `t` 就是传入的拍数。
+     */
+    evalAt(t: number): T {
+        return this.func(t, null as unknown as NonLastStartNode<T>, getExpressionEvaluatorContext());
+    }
     override dumpFor(): ExpressionEvaluatorDataKPA2 {
         return {
             type: EvaluatorType.expressionbased,

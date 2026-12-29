@@ -16,6 +16,13 @@ export interface ChartDataRPE {
     judgeLineGroup: string[];
     /** 判定线列表 */
     judgeLineList: JudgeLineDataRPE[];
+    /**
+     * rpe-next Next 模式的噪域列表（`META.RPEVersion >= 220`）
+     *
+     * 原生官谱的 BlockAreaList / Line2Area 使用百分比矩形和秒制时间，
+     * 不在这里支持；解析时按矩形字段区分。
+     */
+    blockAreaList?: BlockAreaDataRPE[];
     chartTime?: number;
     kpaChartTime?: number;
     multiLineString: string;
@@ -829,6 +836,190 @@ export interface WrapperEasingBodyData {
     id: string;
 }
 
+/* ------------------------------------------------------------------ *
+ * 噪域（NoiseArea）
+ * ------------------------------------------------------------------ */
+
+/** 噪域形状求值器类型 */
+export enum NoiseAreaShapeType {
+    /** 矩形：中心 XY、宽高、倾角（`RectEasedEvaluator`） */
+    rect,
+    /** JS 表达式按拍产出 SVG path（`PathExpressionEvaluator`） */
+    path,
+    /** 1-bit 黑白动图逐帧给出覆盖区域（`AnimatedBitmapEvaluator`） */
+    bitmap,
+}
+
+export type NoiseAreaFillRule = "nonzero" | "evenodd";
+
+export interface NoiseAreaOptionsDataKPA2 {
+    /**
+     * 反转矩形默认按奇偶覆盖（XOR）合成；打开后仅在反转覆盖计数恰好为 1 时生效
+     */
+    ignoreTripleInversion?: boolean;
+}
+
+export interface NoiseAreaActiveIntervalDataKPA3 {
+    startTime: TimeT;
+    endTime: TimeT;
+    /** 预警时长（秒），缺省 0.5 */
+    readyFlash?: number;
+}
+
+export interface NoiseAreaNumericEventDataKPA3 {
+    startTime: TimeT;
+    endTime: TimeT;
+    start: number;
+    end: number;
+    /** 缺省使用所属轨道的 easing，再缺省使用形状的 easing，最后线性 */
+    easing?: EasingDataKPA2;
+}
+
+export interface NoiseAreaNumericTrackDataKPA3 {
+    /** 该轨道默认缓动 */
+    easing?: EasingDataKPA2;
+    /** 按时间升序排列的事件，时间单位拍，允许早于噪域出现时间 */
+    events: NoiseAreaNumericEventDataKPA3[];
+}
+
+export type NoiseRectProperty = "x" | "y" | "width" | "height" | "rotation";
+
+export interface RectNoiseShapeDataKPA3 {
+    type: NoiseAreaShapeType.rect;
+    /** 矩形中心 X（1350×900 画布单位） */
+    x: number;
+    /** 矩形中心 Y */
+    y: number;
+    width: number;
+    height: number;
+    /** 倾角（度，顺时针为正） */
+    rotation: number;
+    /** 五个量共用的默认缓动 */
+    easing?: EasingDataKPA2;
+    /** 五个量各自的轨道（可选） */
+    tracks?: Partial<Record<NoiseRectProperty, NoiseAreaNumericTrackDataKPA3>>;
+}
+
+export interface PathNoiseShapeDataKPA3 {
+    type: NoiseAreaShapeType.path;
+    /** 按拍求值的 JS 表达式，返回 SVG path 字符串 */
+    jsExpr: string;
+    fillRule?: NoiseAreaFillRule;
+}
+
+export interface BitmapNoiseFrameDataKPA3 {
+    /** 该帧持续时间（拍） */
+    duration: number;
+    /** 1-bit 位图数据：按行、每行按字节对齐、高位在前的 base64；1 为覆盖 */
+    bits: string;
+    /** 帧位图宽（像素） */
+    width: number;
+    /** 帧位图高（像素） */
+    height: number;
+    /** 帧在位图画布中的位置（像素） */
+    x?: number;
+    y?: number;
+    /**
+     * 帧合成后的处置方式：
+     * 0/1 保留；2 清空本帧区域；3 恢复到上一帧
+     */
+    disposal?: 0 | 1 | 2 | 3;
+}
+
+export interface BitmapNoiseShapeDataKPA3 {
+    type: NoiseAreaShapeType.bitmap;
+    /** 逻辑位图画布宽（像素） */
+    canvasWidth: number;
+    canvasHeight: number;
+    frames: BitmapNoiseFrameDataKPA3[];
+    /** 是否循环，缺省 false（停在最后一帧） */
+    loop?: boolean;
+    fillRule?: NoiseAreaFillRule;
+    /** 位图画布映射到 1350×900 画布单位的位置与尺寸，缺省整张画布 */
+    drawX?: number;
+    drawY?: number;
+    drawWidth?: number;
+    drawHeight?: number;
+}
+
+export type NoiseShapeDataKPA3 =
+    | RectNoiseShapeDataKPA3
+    | PathNoiseShapeDataKPA3
+    | BitmapNoiseShapeDataKPA3;
+
+export interface NoiseAreaDataKPA3 {
+    /** 稳定标识符 */
+    id?: string;
+    /** 名称（编辑用） */
+    name?: string;
+    /** 编辑器位置 X */
+    editorPositionX?: number;
+    shape: NoiseShapeDataKPA3;
+    /** 反转覆盖 */
+    invert?: boolean;
+    /** 填充规则，缺省 nonzero */
+    fillRule?: NoiseAreaFillRule;
+    /** 出现时间（拍） */
+    appearTime: TimeT;
+    /** 消失时间（拍） */
+    disappearTime: TimeT;
+    /** 激活区间（拍），缺省空 */
+    activeIntervals?: NoiseAreaActiveIntervalDataKPA3[];
+}
+
+/** rpe-next Next 模式 blockAreaList 的轨道事件 */
+export interface NoiseAreaEventDataRPE {
+    startTime: TimeT;
+    endTime: TimeT;
+    start: number;
+    end: number;
+    /** 1–29 号普通缓动，缺省 1 */
+    easingType?: number;
+    easingLeft?: number;
+    easingRight?: number;
+    /** 1 表示贝塞尔缓动 */
+    bezier?: number;
+    bezierPoints?: number[];
+    inst?: number;
+    anchor?: [number, number];
+    /** rpe-next 的转换补丁字段，KPA 不采用 */
+    transformStart?: number;
+    transformEnd?: number;
+    transformStep?: number;
+    linkgroup?: number;
+}
+
+export interface NoiseAreaActiveIntervalDataRPE {
+    startTime: TimeT;
+    endTime: TimeT;
+    /** true = 0.5 秒，false = 0，数字取非负并四舍五入到毫秒 */
+    readyFlash?: boolean | number;
+}
+
+export interface BlockAreaDataRPE {
+    bottomLeft?: [number, number];
+    topRight?: [number, number];
+    /** 原生 BlockAreaList 的百分比矩形；出现即说明不是 Next 模式 */
+    bottomLeftPercentage?: [number, number];
+    topRightPercentage?: [number, number];
+    appearTime?: TimeT;
+    disappearTime?: TimeT;
+    activeIntervals?: NoiseAreaActiveIntervalDataRPE[];
+    isInvert?: boolean;
+    /** 原生 BlockAreaList 的反转字段 */
+    isSubtract?: boolean;
+    moveXEvents?: NoiseAreaEventDataRPE[];
+    moveYEvents?: NoiseAreaEventDataRPE[];
+    rotateEvents?: NoiseAreaEventDataRPE[];
+    scaleXEvents?: NoiseAreaEventDataRPE[];
+    scaleYEvents?: NoiseAreaEventDataRPE[];
+    Name?: string;
+    editorPositionX?: number;
+    /** 原生 BlockAreaList 的秒制生命周期字段 */
+    enableTime?: number;
+    disableTime?: number;
+}
+
 export interface MacroEvaluatorBodyData {
     macro: string;
     id: string;
@@ -901,6 +1092,18 @@ export interface ChartDataKPA2 {
         name?: number;
         level?: number;
     };
+    /**
+     * 噪域列表（3.1.0 起）
+     *
+     * 与 `judgeLineList` / `effects` 平级。KPA1 / 3.0.0 之前没有该字段。
+     * @since 3.1.0
+     */
+    noiseAreas?: NoiseAreaDataKPA3[];
+    /**
+     * 噪域全局选项
+     * @since 3.1.0
+     */
+    noiseAreaOptions?: NoiseAreaOptionsDataKPA2;
     /**
      * 谱面里的背景视频列表（3.0.0 起）
      *
